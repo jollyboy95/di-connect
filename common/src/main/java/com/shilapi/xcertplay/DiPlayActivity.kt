@@ -6643,6 +6643,75 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
      * The theme engine's screen: Android Auto and CarPlay tabs over one gallery grouped by
      * category. Each preview is drawn by the real renderer. A choice applies to the cluster at once.
      */
+    private fun projectedTextColorPicker() {
+        var draft = ClusterThemeStore.textColor(this)
+        val body = column().apply { setPadding(dp(24), dp(12), dp(24), dp(12)) }
+        val preview = label("88 km/h  ·  300 m", 32, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.BLACK)
+        }
+        body.addView(preview, LinearLayout.LayoutParams(-1, dp(76)))
+        val summary = label("", 15, MUTED)
+        body.addView(summary)
+        val channels = IntArray(3)
+        val sliders = mutableListOf<SeekBar>()
+        fun refresh() {
+            val color = draft
+            preview.setTextColor(color?.let(HudThemeStyle::lift) ?: Color.WHITE)
+            summary.text = if (color == null) "Original theme" else String.format(Locale.US, "#%06X", color and 0xFFFFFF)
+        }
+        fun pick(color: Int?) {
+            draft = color
+            val rgb = color ?: Color.WHITE
+            channels[0] = Color.red(rgb); channels[1] = Color.green(rgb); channels[2] = Color.blue(rgb)
+            sliders.forEachIndexed { i, slider -> slider.progress = channels[i] }
+            refresh()
+        }
+        val presets = listOf(
+            "White" to Color.WHITE, "Black (visible grey)" to Color.BLACK,
+            "Purple" to Color.rgb(190, 100, 255), "Turquoise" to Color.rgb(0, 230, 200),
+            "Blue" to Color.rgb(70, 150, 255), "Sport red" to Color.rgb(255, 65, 65),
+            "Amber" to Color.rgb(255, 190, 55), "Green" to Color.rgb(70, 240, 120),
+        )
+        presets.chunked(2).forEach { pair ->
+            body.addView(row().apply {
+                pair.forEachIndexed { i, (name, color) ->
+                    if (i > 0) addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
+                    addView(button(name, false) { pick(color) }, LinearLayout.LayoutParams(0, dp(52), 1f))
+                }
+            })
+        }
+        listOf("Red", "Green", "Blue").forEachIndexed { i, name ->
+            body.addView(label(name, 15, TEXT))
+            val slider = SeekBar(this).apply {
+                max = 255
+                contentDescription = name
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                        if (!fromUser) return
+                        channels[i] = value
+                        draft = Color.rgb(channels[0], channels[1], channels[2])
+                        refresh()
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                    override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                })
+            }
+            sliders.add(slider)
+            body.addView(slider, LinearLayout.LayoutParams(-1, dp(44)))
+        }
+        body.addView(button(getString(R.string.reset), false) { pick(null) }, matchButton(10, 52))
+        body.addView(label("Dark colors are brightened for projection. Adjust while parked.", 14, MUTED))
+        pick(draft)
+        appDialogBuilder().setTitle("Projected text color")
+            .setView(ScrollView(this).apply { addView(body) })
+            .setPositiveButton(getString(R.string.save)) { _, _ ->
+                ClusterThemeStore.saveTextColor(this, draft)
+                render()
+            }
+            .setNegativeButton(getString(R.string.cancel), null).show()
+    }
+
     private fun themes(content: LinearLayout) {
         val compact = isCompactLayout
         val same = ClusterThemeStore.sameForBoth(this)
@@ -6659,6 +6728,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             }
         })
         // Options in one row, then the actions in another, so the gallery starts higher on the screen.
+        content.addView(button("Projected text color", false) { projectedTextColorPicker() }, matchButton(CONTROL_GAP_DP, 56))
         val hudFollows = ClusterThemeStore.hudFollowsTheme(this)
         val directions = ClusterThemeStore.directionsCard(this)
         val rowHeight = dp(if (compact) 48 else 56)

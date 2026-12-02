@@ -156,7 +156,7 @@ internal class GwmClusterHudView(context: Context) : View(context) {
         text.typeface = face
         text.textSize = size
         text.letterSpacing = 0f
-        text.color = Color.WHITE
+        text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
     }
 
     // ---- lower row ------------------------------------------------------------------------

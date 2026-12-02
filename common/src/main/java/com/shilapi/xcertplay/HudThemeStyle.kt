@@ -28,10 +28,13 @@ internal data class HudThemeStyle(
 
         /** The style for the theme active on [connection], or [PLAIN] when the driver turned it off. */
         fun of(context: Context, connection: ClusterConnection): HudThemeStyle {
-            if (!ClusterThemeStore.hudFollowsTheme(context)) return PLAIN
-            val theme = ClusterThemeStore.selected(context, connection)
-            if (theme == cachedTheme) return cached
-            return forTheme(theme).also { cachedTheme = theme; cached = it }
+            val base = if (!ClusterThemeStore.hudFollowsTheme(context)) PLAIN else {
+                val theme = ClusterThemeStore.selected(context, connection)
+                if (theme == cachedTheme) cached
+                else forTheme(theme).also { cachedTheme = theme; cached = it }
+            }
+            val color = ClusterThemeStore.textColor(context)?.let(::lift) ?: return base
+            return base.copy(text = color, muted = color)
         }
 
         fun forTheme(theme: ClusterTheme): HudThemeStyle {

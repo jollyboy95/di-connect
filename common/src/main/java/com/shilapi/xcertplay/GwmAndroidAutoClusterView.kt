@@ -151,7 +151,7 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         text.typeface = face
         text.textSize = size
         text.letterSpacing = 0f
-        text.color = Color.WHITE
+        text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
     }
 
     /** One header surface behind the fixed factory gear; never redraw the gear itself. */
