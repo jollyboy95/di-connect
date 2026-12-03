@@ -1,0 +1,37 @@
+name: Android Auto climate prototype checks
+on:
+  push:
+    branches: ['dot/aa-climate-prototype']
+permissions:
+  contents: read
+concurrency:
+  group: dot-aa-climate-prototype
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358 ndk;29.0.14206865 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify slider preview and Park eligibility using fake data
+        run: |
+          bash ./gradlew :android-auto:testDebugUnitTest \
+            --tests '*ClimateSlider*Test' \
+            --tests '*ClimateStripReadoutTest' \
+            --tests '*ProjectionClimateInsetTest' \
+            --stacktrace --console=plain --no-configuration-cache
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DiConnect-climate-prototype-test-reports
+          path: android-auto/build/reports/tests/
