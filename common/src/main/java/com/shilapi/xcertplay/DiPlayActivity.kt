@@ -6598,6 +6598,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     /** The category the gallery shows; null until the driver picks one (then the theme in use decides). */
     private var themesCategory: ThemeCategory? = null
     private var themesFavouritesOnly = false
+    private var themesQuery = ""
 
     /** A theme file the driver picked: read it (small files only) and add its themes. */
     private val themeFilePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
@@ -6926,18 +6927,32 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val shown = themesCategory?.takeIf { it in categories }
             ?: selectedFamilyCategory ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
         val favourites = ClusterThemeStore.favourites(this)
-        val categoryRow = row()
+        val searching = themesQuery.isNotEmpty()
         val optionHeight = dp(if (compact) 44 else 52)
-        val favouritesTab = button(getString(R.string.di_connect_theme_favourites), themesFavouritesOnly) {
+        content.addView(row().apply {
+            addView(button(getString(R.string.di_connect_theme_search), searching) { showThemeSearch() },
+                LinearLayout.LayoutParams(0, optionHeight, 1f))
+            if (searching) {
+                addView(gap())
+                addView(button(getString(R.string.di_connect_theme_clear_search), false) {
+                    themesQuery = ""
+                    render()
+                }, LinearLayout.LayoutParams(-2, optionHeight))
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+        val categoryRow = row()
+        val favouritesTab = button(getString(R.string.di_connect_theme_favourites), themesFavouritesOnly && !searching) {
+            themesQuery = ""
             themesFavouritesOnly = true
             render()
-        }.apply { isSelected = themesFavouritesOnly }
+        }.apply { isSelected = themesFavouritesOnly && !searching }
         categoryRow.addView(favouritesTab, LinearLayout.LayoutParams(-2, optionHeight))
-        var selectedCategoryView: View? = favouritesTab.takeIf { themesFavouritesOnly }
+        var selectedCategoryView: View? = favouritesTab.takeIf { themesFavouritesOnly && !searching }
         categories.forEach { category ->
             categoryRow.addView(gap())
-            val active = !themesFavouritesOnly && category == shown
+            val active = !searching && !themesFavouritesOnly && category == shown
             val tab = button(getString(themeCategoryName(category)), active) {
+                themesQuery = ""
                 themesFavouritesOnly = false
                 themesCategory = category
                 render()
@@ -6947,19 +6962,22 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         content.addView(themeOptionStrip(categoryRow, selectedCategoryView),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
-        val visibleFamilies = if (themesFavouritesOnly) {
-            // Use the same compatibility filter as the rest of the gallery; keep distinct pinned colours.
-            families.flatten().filter { it.id in favourites }.map { listOf(it) }
-        } else {
-            families.filter { it.first().category == shown }
+        val visibleFamilies = when {
+            // Use the same compatibility filter for search and favourites as for category browsing.
+            // A variant result gets its own preview, even if it normally appears as a swatch.
+            searching -> families.flatten()
+                .filter { it.name.contains(themesQuery, ignoreCase = true) }.map { listOf(it) }
+            themesFavouritesOnly -> families.flatten().filter { it.id in favourites }.map { listOf(it) }
+            else -> families.filter { it.first().category == shown }
         }
-        if (themesFavouritesOnly && visibleFamilies.isEmpty()) {
-            content.addView(label(getString(R.string.di_connect_theme_favourites_empty), 16, MUTED).apply {
-                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
-            })
-        } else if (visibleFamilies.isNotEmpty()) {
-            val heading = if (themesFavouritesOnly) R.string.di_connect_theme_favourites else themeCategoryName(checkNotNull(shown))
-            content.addView(label(getString(heading), 18, TEXT, true).apply {
+        val heading = when {
+            searching -> getString(R.string.di_connect_theme_search_results, themesQuery)
+            themesFavouritesOnly && visibleFamilies.isNotEmpty() -> getString(R.string.di_connect_theme_favourites)
+            visibleFamilies.isNotEmpty() && shown != null -> getString(themeCategoryName(shown))
+            else -> null
+        }
+        if (heading != null) {
+            content.addView(label(heading, 18, TEXT, true).apply {
                 setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             })
             visibleFamilies.chunked(columns).forEach { group ->
@@ -6975,9 +6993,45 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 content.addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
             }
         }
+        if (visibleFamilies.isEmpty() && (searching || themesFavouritesOnly)) {
+            val message = if (searching) R.string.di_connect_theme_search_empty else R.string.di_connect_theme_favourites_empty
+            content.addView(label(getString(message), 16, MUTED).apply {
+                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+            })
+        }
         content.addView(label(getString(R.string.di_connect_themes_more), 15, MUTED).apply {
             setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
         })
+    }
+
+    private fun showThemeSearch() {
+        val field = android.widget.EditText(this).apply {
+            setHint(R.string.di_connect_theme_search_hint)
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setText(themesQuery)
+            setSelection(length())
+        }
+        val container = column().apply {
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(field, LinearLayout.LayoutParams(-1, -2))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.di_connect_theme_search)
+            .setView(container)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.settings_search) { _, _ ->
+                themesQuery = field.text.toString().trim()
+                render()
+            }.create()
+        field.setOnEditorActionListener { _, action, _ ->
+            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) false
+            else dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        }
+        field.requestFocus()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
     }
 
     /** Keep the chosen option on-screen when the gallery rebuilds, without clipping the rest. */

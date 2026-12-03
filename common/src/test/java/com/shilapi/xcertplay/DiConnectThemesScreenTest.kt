@@ -1,8 +1,10 @@
 package com.shilapi.xcertplay
 
+import android.app.AlertDialog
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,11 +24,13 @@ import org.robolectric.util.ReflectionHelpers
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1000dp-h700dp")
 class DiConnectThemesScreenTest {
-    private fun views(activity: DiPlayActivity): Sequence<View> {
-        val root = activity.findViewById<ViewGroup>(android.R.id.content)
-        fun walk(v: View): Sequence<View> = sequence { yield(v); if (v is ViewGroup) for (i in 0 until v.childCount) yieldAll(walk(v.getChildAt(i))) }
-        return walk(root)
+    private fun descendants(view: View): Sequence<View> = sequence {
+        yield(view)
+        if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(descendants(view.getChildAt(i)))
     }
+
+    private fun views(activity: DiPlayActivity) =
+        descendants(activity.findViewById<ViewGroup>(android.R.id.content))
 
     private fun texts(activity: DiPlayActivity) =
         views(activity).filterIsInstance<TextView>().map { it.text.toString() }.toList()
@@ -119,6 +123,48 @@ class DiConnectThemesScreenTest {
             assertFalse("Eucalypt Tour" in texts(activity))
             assertEquals(setOf(ClusterThemes.MODERN), ClusterThemeStore.favourites(activity))
             assertEquals(ClusterThemes.MODERN, ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
+            assertEquals(ClusterThemes.GLASS, ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w480dp-h320dp-land-xhdpi")
+    fun themeSearchFindsVariantsAndFiltersTheCurrentConnection() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, ClusterConnection.ANDROID_AUTO, ClusterThemes.MODERN)
+            ClusterThemeStore.select(activity, ClusterConnection.CARPLAY, ClusterThemes.GLASS)
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+
+            fun tap(resource: Int) {
+                val name = activity.getString(resource)
+                assertTrue(views(activity).filterIsInstance<TextView>()
+                    .first { it.isClickable && it.text.toString() == name }.performClick())
+            }
+            fun search(query: String) {
+                tap(R.string.di_connect_theme_search)
+                val dialog = ShadowAlertDialog.getLatestAlertDialog()
+                descendants(dialog.window!!.decorView).filterIsInstance<EditText>().single().setText(query)
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick())
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+
+            search("  EUCALYPT  ")
+            assertTrue("Eucalypt Tour" in texts(activity))
+            assertFalse("Horizon" in texts(activity))
+            assertEquals(ClusterThemes.MODERN, ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
+            search("Modern")
+            assertTrue(activity.getString(R.string.di_connect_theme_modern) in texts(activity))
+            tap(R.string.di_connect_carplay)
+            assertFalse(activity.getString(R.string.di_connect_theme_modern) in texts(activity))
+            assertTrue(activity.getString(R.string.di_connect_theme_search_empty) in texts(activity))
+            tap(R.string.di_connect_theme_clear_search)
+            assertTrue(activity.getString(R.string.di_connect_theme_glass) in texts(activity))
             assertEquals(ClusterThemes.GLASS, ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
         } finally {
             controller.pause().stop().destroy()

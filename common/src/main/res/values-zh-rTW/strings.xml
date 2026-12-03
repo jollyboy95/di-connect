@@ -1082,6 +1082,11 @@
     <string name="di_connect_off">關</string>
     <string name="di_connect_theme_choose_photo">選擇副駕駛照片</string>
     <string name="di_connect_theme_photo_failed">無法開啟這張圖片。請換一張照片。</string>
+    <string name="di_connect_theme_search">搜尋主題</string>
+    <string name="di_connect_theme_search_hint">輸入主題名稱或配色</string>
+    <string name="di_connect_theme_clear_search">清除搜尋</string>
+    <string name="di_connect_theme_search_results">「%1$s」的搜尋結果</string>
+    <string name="di_connect_theme_search_empty">此分頁沒有相符的主題。請試試其他名稱，或切換分頁。</string>
     <string name="di_connect_theme_favourites">收藏</string>
     <string name="di_connect_theme_favourites_empty">這個頁面還沒有收藏。開啟分類即可收藏主題或挑選喜歡的配色。</string>
     <string name="di_connect_theme_manage_favourites">收藏配色</string>

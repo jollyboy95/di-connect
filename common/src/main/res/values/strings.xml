@@ -1125,6 +1125,11 @@
     <string name="di_connect_off">Off</string>
     <string name="di_connect_theme_choose_photo">Choose co-pilot photo</string>
     <string name="di_connect_theme_photo_failed">That picture could not be opened. Try another photo.</string>
+    <string name="di_connect_theme_search">Search themes</string>
+    <string name="di_connect_theme_search_hint">Enter a theme name or colour</string>
+    <string name="di_connect_theme_clear_search">Clear search</string>
+    <string name="di_connect_theme_search_results">Results for “%1$s”</string>
+    <string name="di_connect_theme_search_empty">No matching themes on this tab. Try another name or switch tabs.</string>
     <string name="di_connect_theme_favourites">Favourites</string>
     <string name="di_connect_theme_favourites_empty">No favourites for this view yet. Open a category to add a theme or pick your favourite colours.</string>
     <string name="di_connect_theme_manage_favourites">Favourite colours</string>
