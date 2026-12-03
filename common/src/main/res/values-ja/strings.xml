@@ -1149,6 +1149,7 @@
     <string name="di_connect_update_wrong_signer">このダウンロードはあなたの鍵で署名された Di-Connect ではないため、インストールしませんでした。</string>
     <string name="settings_gwm_hotspot_5ghz">車のホットスポットの帯域を確認（実験的機能）</string>
     <string name="settings_gwm_hotspot_5ghz_description">起動時にホットスポットの帯域を確認し、5 GHz のみで動作しているかを表示します。帯域は車のホットスポット設定で変更できます。</string>
+    <string name="settings_gwm_hotspot_band_help">帯域が「自動」に戻る場合は、車のホットスポット設定を開き、選択できる場合は 5 GHz に設定してから、もう一度確認してください。この確認で帯域が変更されることはありません。</string>
     <string name="settings_gwm_hotspot_5ghz_now">今すぐ帯域を確認</string>
     <string name="settings_gwm_climate_test">エアコンテスト（実験的機能）</string>
     <string name="settings_gwm_climate_test_description">Di-Connect がエアコンを変更できるか確認します。運転席側の温度を 1 度、または A/C のオン/オフを変え、値を読み直します。停車中に使ってください。</string>

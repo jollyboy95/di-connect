@@ -1107,6 +1107,7 @@
     <string name="di_connect_update_wrong_signer">此下載不是用你的金鑰簽署的 Di-Connect 版本，因此未安裝。</string>
     <string name="settings_gwm_hotspot_5ghz">檢查車輛熱點頻段（實驗性）</string>
     <string name="settings_gwm_hotspot_5ghz_description">啟動時檢查熱點頻段，並回報熱點是否僅使用 5 GHz。請在車輛熱點設定中調整頻段。</string>
+    <string name="settings_gwm_hotspot_band_help">如果頻段重設為「自動」，請開啟車輛熱點設定，選擇 5 GHz（如有提供），然後再檢查一次。檢查不會變更頻段。</string>
     <string name="settings_gwm_hotspot_5ghz_now">立即檢查熱點頻段</string>
     <string name="settings_gwm_climate_test">空調測試（實驗性）</string>
     <string name="settings_gwm_climate_test_description">檢查 Di-Connect 能否調整空調：駕駛側溫度調 1 度，或開關 A/C，然後讀回數值。請在停車時使用。</string>

@@ -1492,13 +1492,21 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         card.addView(button(getString(R.string.settings_gwm_hotspot_5ghz_now), true) { checkHotspotBandNow() }, matchButton(10, 56))
         card.addView(button(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
             matchButton(CONTROL_GAP_DP, 56))
+        gwmScanResult?.let { result ->
+            card.addView(label(result, 15, TEXT).apply {
+                setTextIsSelectable(true)
+                setPadding(0, dp(8), 0, 0)
+            })
+        }
+        card.addView(label(getString(R.string.settings_gwm_hotspot_band_help), 14, MUTED).apply {
+            setPadding(0, dp(8), 0, dp(CONTROL_GAP_DP))
+        })
         toggle(card, getString(R.string.settings_gwm_wifi_off_during_aa), getString(R.string.settings_gwm_wifi_off_during_aa_description),
             com.andrerinas.openheadunit.gwm.GwmCarWifi.enabled(this)) { com.andrerinas.openheadunit.gwm.GwmCarWifi.setEnabled(this, it) }
         toggle(card, getString(R.string.settings_gwm_bt_music_off_during_aa), getString(R.string.settings_gwm_bt_music_off_during_aa_description),
             com.andrerinas.openheadunit.gwm.GwmBluetoothMedia.enabled(this)) { com.andrerinas.openheadunit.gwm.GwmBluetoothMedia.setEnabled(this, it) }
         toggle(card, getString(R.string.settings_gwm_voice_key), getString(R.string.settings_gwm_voice_key_description),
             com.andrerinas.openheadunit.gwm.GwmVoiceKey.enabled(this)) { com.andrerinas.openheadunit.gwm.GwmVoiceKey.setEnabled(this, it) }
-        gwmScanResult?.let { card.addView(label(it, 13, MUTED).apply { setTextIsSelectable(true); setPadding(0, dp(8), 0, 0) }) }
     }
 
     private fun checkHotspotBandNow() {
