@@ -6660,10 +6660,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         body.addView(preview, LinearLayout.LayoutParams(-1, dp(76)))
         val summary = label("", 15, MUTED)
         body.addView(summary)
+        val hex = EditText(this).apply {
+            hint = "#RRGGBB"
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setTextColor(TEXT)
+        }
+        body.addView(label("HEX colour code", 15, TEXT))
+        body.addView(hex, LinearLayout.LayoutParams(-1, dp(52)))
+        var syncing = false
         val channels = IntArray(3)
         val sliders = mutableListOf<SeekBar>()
         fun refresh() {
             val color = draft
+            syncing = true
+            hex.setText(String.format(Locale.US, "#%06X", (color ?: Color.WHITE) and 0xFFFFFF))
+            hex.error = null
+            syncing = false
             preview.setTextColor(color?.let(HudThemeStyle::lift) ?: Color.WHITE)
             summary.text = if (color == null) getString(R.string.settings_gwm_text_color_original) else String.format(Locale.US, "#%06X", color and 0xFFFFFF)
         }
@@ -6674,17 +6687,46 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             sliders.forEachIndexed { i, slider -> slider.progress = channels[i] }
             refresh()
         }
+        hex.doAfterTextChanged { value ->
+            if (!syncing) {
+                val code = value.toString().trim().removePrefix("#")
+                if (code.length == 6 && code.all { it in "0123456789abcdefABCDEF" }) {
+                    draft = Color.parseColor("#$code")
+                    val rgb = draft ?: Color.WHITE
+                    channels[0] = Color.red(rgb); channels[1] = Color.green(rgb); channels[2] = Color.blue(rgb)
+                    sliders.forEachIndexed { i, slider -> slider.progress = channels[i] }
+                    preview.setTextColor(HudThemeStyle.lift(rgb))
+                    summary.text = String.format(Locale.US, "#%06X", rgb and 0xFFFFFF)
+                    hex.error = null
+                } else hex.error = "Enter six hexadecimal digits"
+            }
+        }
         val presets = listOf(
-            "White" to Color.WHITE, "Black (visible grey)" to Color.BLACK,
-            "Purple" to Color.rgb(190, 100, 255), "Turquoise" to Color.rgb(0, 230, 200),
-            "Blue" to Color.rgb(70, 150, 255), "Sport red" to Color.rgb(255, 65, 65),
-            "Amber" to Color.rgb(255, 190, 55), "Green" to Color.rgb(70, 240, 120),
+            "White" to Color.WHITE, "Silver" to 0xFFC0C0C0.toInt(),
+            "Graphite" to 0xFF777777.toInt(), "Black" to Color.BLACK,
+            "Sport red" to 0xFFFF3030.toInt(), "Orange" to 0xFFFF8C00.toInt(),
+            "Amber" to 0xFFFFC107.toInt(), "Yellow" to 0xFFFFEB3B.toInt(),
+            "Lime" to 0xFFB4F000.toInt(), "Emerald" to 0xFF00D878.toInt(),
+            "Turquoise" to 0xFF00DFC4.toInt(), "Ice blue" to 0xFF80DEFF.toInt(),
+            "Electric blue" to 0xFF2979FF.toInt(), "Royal blue" to 0xFF4169E1.toInt(),
+            "Indigo" to 0xFF5045D8.toInt(), "Purple" to 0xFF8035E8.toInt(),
+            "Violet" to 0xFFA855F7.toInt(), "Lavender" to 0xFFC4B5FD.toInt(),
+            "Magenta" to 0xFFF020C0.toInt(), "Rose" to 0xFFFF6699.toInt(),
         )
         presets.chunked(2).forEach { pair ->
             body.addView(row().apply {
                 pair.forEachIndexed { i, (name, color) ->
                     if (i > 0) addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                    addView(button(name, false) { pick(color) }, LinearLayout.LayoutParams(0, dp(52), 1f))
+                    addView(button(name, false) { pick(color) }.apply {
+                        val swatch = GradientDrawable().apply {
+                            setColor(HudThemeStyle.lift(color))
+                            setStroke(dp(1), Color.GRAY)
+                            cornerRadius = dp(4).toFloat()
+                            setBounds(0, 0, dp(24), dp(24))
+                        }
+                        setCompoundDrawables(swatch, null, null, null)
+                        compoundDrawablePadding = dp(6)
+                    }, LinearLayout.LayoutParams(0, dp(52), 1f))
                 }
             })
         }
@@ -6707,6 +6749,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             sliders.add(slider)
             body.addView(slider, LinearLayout.LayoutParams(-1, dp(44)))
         }
+        body.addView(label("Shade: darker / lighter", 15, TEXT))
+        var shadeBase = draft ?: Color.WHITE
+        body.addView(SeekBar(this).apply {
+            max = 120
+            progress = 60
+            contentDescription = "Darker or lighter"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(bar: SeekBar) { shadeBase = draft ?: Color.WHITE }
+                override fun onStopTrackingTouch(bar: SeekBar) { bar.progress = 60 }
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val amount = (value - 60) / 100f
+                    fun shade(channel: Int): Int = (if (amount >= 0) channel + (255 - channel) * amount else channel * (1 + amount)).roundToInt().coerceIn(0, 255)
+                    pick(Color.rgb(shade(Color.red(shadeBase)), shade(Color.green(shadeBase)), shade(Color.blue(shadeBase))))
+                }
+            })
+        }, LinearLayout.LayoutParams(-1, dp(44)))
         body.addView(button(getString(R.string.reset), false) { pick(null) }, matchButton(10, 52))
         body.addView(label("Dark colors are brightened for projection. Adjust while parked.", 14, MUTED))
         pick(draft)
