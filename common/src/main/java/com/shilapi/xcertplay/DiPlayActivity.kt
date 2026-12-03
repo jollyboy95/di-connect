@@ -6917,7 +6917,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val families = ClusterThemes.availableFor(connection).filter { it.id != "split-test" }
             .groupBy { ClusterThemeFamilies.key(it) }.values.toList()
         val categories = ThemeCategory.entries.filter { c -> families.any { it.first().category == c } }
-        val shown = themesCategory?.takeIf { it in categories } ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
+        // Variants can belong to another category than their gallery tile.
+        val selectedFamilyCategory = families.firstOrNull { family -> family.any { it.id == selected.id } }
+            ?.firstOrNull()?.category
+        val shown = themesCategory?.takeIf { it in categories }
+            ?: selectedFamilyCategory ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
         val categoryRow = row()
         var selectedCategoryView: View? = null
         categories.forEachIndexed { index, category ->

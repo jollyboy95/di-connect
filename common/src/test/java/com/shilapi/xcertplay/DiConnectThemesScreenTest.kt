@@ -72,9 +72,12 @@ class DiConnectThemesScreenTest {
 
             val carPlayTab = activity.getString(R.string.di_connect_carplay)
             views(activity).filterIsInstance<TextView>().first { it.text.toString() == carPlayTab }.performClick()
-            val sportCategory = activity.getString(R.string.di_connect_theme_category_sport)
-            views(activity).filterIsInstance<TextView>().first { it.text.toString() == sportCategory }.performClick()
+            // Grand Tourer leads the twin-dial tile, including its Midnight Sapphire variant.
+            val luxuryCategory = activity.getString(R.string.di_connect_theme_category_luxury)
+            views(activity).filterIsInstance<TextView>().first { it.text.toString() == luxuryCategory }.performClick()
             assertTrue(swatch("Midnight Sapphire").performClick())
+            ReflectionHelpers.setField(activity, "themesCategory", null as ThemeCategory?)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
             assertTrue(swatch("Midnight Sapphire").isSelected)
             assertEquals("midnight-sapphire", ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
             assertEquals("eucalypt-tour", ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
