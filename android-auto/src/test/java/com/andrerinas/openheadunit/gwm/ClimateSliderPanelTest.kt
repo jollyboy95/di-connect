@@ -12,8 +12,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(sdk = [29], application = Application::class, manifest = Config.NONE, qualifiers = "en-w480dp-h320dp-land-xhdpi")
 class ClimateSliderPanelTest {
     @Test fun compactTemperaturePreviewShowsCurrentValueAndLimitsWithoutSendingAnAction() {
