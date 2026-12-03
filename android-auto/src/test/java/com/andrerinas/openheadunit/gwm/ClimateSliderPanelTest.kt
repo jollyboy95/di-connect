@@ -1,5 +1,6 @@
 package com.andrerinas.openheadunit.gwm
 
+import android.app.Application
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
@@ -13,7 +14,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [29], qualifiers = "en-w480dp-h320dp-land-xhdpi")
+@Config(sdk = [29], application = Application::class, manifest = Config.NONE, qualifiers = "en-w480dp-h320dp-land-xhdpi")
 class ClimateSliderPanelTest {
     @Test fun compactTemperaturePreviewShowsCurrentValueAndLimitsWithoutSendingAnAction() {
         val panel = ClimateSliderPanel(RuntimeEnvironment.getApplication(), "Driver temperature",
