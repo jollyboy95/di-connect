@@ -218,7 +218,14 @@ internal object ClusterThemeStore {
 
     // Keep dark choices readable on the cluster without changing other paint colors.
     fun projectedTextColor(context: Context, original: Int): Int =
-        textColor(context, hud = false)?.let { HudThemeStyle.lift(it) } ?: original
+        textColor(context, hud = false) ?: original
+
+    fun textOutline(context: Context, hud: Boolean): Int = prefs(context).getInt(textColorKey(hud) + "_outline", 1).coerceIn(0, 3)
+    fun textGradient(context: Context, hud: Boolean): Boolean = prefs(context).getBoolean(textColorKey(hud) + "_gradient", false)
+    fun saveTextFinish(context: Context, hud: Boolean, outline: Int, gradient: Boolean) {
+        prefs(context).edit().putInt(textColorKey(hud) + "_outline", outline.coerceIn(0, 3))
+            .putBoolean(textColorKey(hud) + "_gradient", gradient).apply()
+    }
 
     private const val KEY_PACKS = "cluster_theme_packs_changed"
     private const val KEY_DIRECTIONS = "cluster_theme_directions_card"
@@ -316,7 +323,7 @@ internal object ClusterThemeStore {
         val prefs = prefs(context)
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == KEY_ANDROID_AUTO || key == KEY_CARPLAY || key == KEY_SAME || key == KEY_HUD ||
-                key == KEY_HUD_TEXT_COLOR || key == KEY_CLUSTER_TEXT_COLOR || key == KEY_PACKS || key == KEY_DIRECTIONS || key == CO_PILOT_FILE ||
+                key?.startsWith(KEY_HUD_TEXT_COLOR) == true || key?.startsWith(KEY_CLUSTER_TEXT_COLOR) == true || key == KEY_PACKS || key == KEY_DIRECTIONS || key == CO_PILOT_FILE ||
                 key?.startsWith(KEY_CARD_PREFIX) == true) changed()
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)

@@ -6652,6 +6652,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
      */
     private fun projectedTextColorPicker(hud: Boolean) {
         var draft = ClusterThemeStore.textColor(this, hud)
+        var outline = ClusterThemeStore.textOutline(this, hud)
+        var gradient = ClusterThemeStore.textGradient(this, hud)
         val body = column().apply { setPadding(dp(24), dp(12), dp(24), dp(12)) }
         val preview = label(if (hud) "300 m  ·  9:45" else "88 km/h  ·  523 km", 32, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
@@ -6671,13 +6673,20 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         var syncing = false
         val channels = IntArray(3)
         val sliders = mutableListOf<SeekBar>()
+        fun updateFinish() {
+            val color = draft?.let { if (hud) HudThemeStyle.lift(it) else it } ?: Color.WHITE
+            preview.setTextColor(color)
+            preview.setShadowLayer(if (outline > 0) dp(outline).toFloat() else 0f, 0f, 0f, ProjectedTextFinish.edge(color, hud))
+            preview.paint.shader = if (gradient) android.graphics.LinearGradient(0f, 0f, 0f, preview.textSize, ProjectedTextFinish.highlight(color), color, android.graphics.Shader.TileMode.CLAMP) else null
+            preview.invalidate()
+        }
         fun refresh() {
             val color = draft
             syncing = true
             hex.setText(String.format(Locale.US, "#%06X", (color ?: Color.WHITE) and 0xFFFFFF))
             hex.error = null
             syncing = false
-            preview.setTextColor(color?.let(HudThemeStyle::lift) ?: Color.WHITE)
+            updateFinish()
             summary.text = if (color == null) getString(R.string.settings_gwm_text_color_original) else String.format(Locale.US, "#%06X", color and 0xFFFFFF)
         }
         fun pick(color: Int?) {
@@ -6695,7 +6704,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     val rgb = draft ?: Color.WHITE
                     channels[0] = Color.red(rgb); channels[1] = Color.green(rgb); channels[2] = Color.blue(rgb)
                     sliders.forEachIndexed { i, slider -> slider.progress = channels[i] }
-                    preview.setTextColor(HudThemeStyle.lift(rgb))
+                    updateFinish()
                     summary.text = String.format(Locale.US, "#%06X", rgb and 0xFFFFFF)
                     hex.error = null
                 } else hex.error = "Enter six hexadecimal digits"
@@ -6719,7 +6728,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     if (i > 0) addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
                     addView(button(name, false) { pick(color) }.apply {
                         val swatch = GradientDrawable().apply {
-                            setColor(HudThemeStyle.lift(color))
+                            setColor(if (hud) HudThemeStyle.lift(color) else color)
                             setStroke(dp(1), Color.GRAY)
                             cornerRadius = dp(4).toFloat()
                             setBounds(0, 0, dp(24), dp(24))
@@ -6766,13 +6775,53 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 }
             })
         }, LinearLayout.LayoutParams(-1, dp(44)))
-        body.addView(button(getString(R.string.reset), false) { pick(null) }, matchButton(10, 52))
-        body.addView(label("Dark colors are brightened for projection. Adjust while parked.", 14, MUTED))
+        val outlineSwitch = android.widget.CheckBox(this).apply {
+            text = "Contrasting text outline"
+            setTextColor(TEXT)
+            isChecked = outline > 0
+        }
+        body.addView(outlineSwitch)
+        val thickness = SeekBar(this).apply {
+            max = 2
+            progress = (outline - 1).coerceAtLeast(0)
+            contentDescription = "Outline thickness"
+            isEnabled = outline > 0
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                    if (fromUser && outlineSwitch.isChecked) { outline = value + 1; updateFinish() }
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+            })
+        }
+        body.addView(label("Outline thickness", 15, TEXT))
+        body.addView(thickness, LinearLayout.LayoutParams(-1, dp(44)))
+        outlineSwitch.setOnCheckedChangeListener { _, checked ->
+            outline = if (checked) thickness.progress + 1 else 0
+            thickness.isEnabled = checked
+            updateFinish()
+        }
+        val gradientSwitch = android.widget.CheckBox(this).apply {
+            text = "Gradient text"
+            setTextColor(TEXT)
+            isChecked = gradient
+            setOnCheckedChangeListener { _, checked -> gradient = checked; updateFinish() }
+        }
+        body.addView(gradientSwitch)
+        body.addView(button(getString(R.string.reset), false) {
+            outlineSwitch.isChecked = true
+            thickness.progress = 0
+            outline = 1
+            gradientSwitch.isChecked = false
+            pick(null)
+        }, matchButton(10, 52))
+        body.addView(label("HUD colors have a minimum brightness. Adjust while parked.", 14, MUTED))
         pick(draft)
         appDialogBuilder().setTitle(getString(if (hud) R.string.settings_gwm_hud_text_color else R.string.settings_gwm_cluster_text_color))
             .setView(ScrollView(this).apply { addView(body) })
             .setPositiveButton(getString(R.string.save)) { _, _ ->
                 ClusterThemeStore.saveTextColor(this, hud, draft)
+                ClusterThemeStore.saveTextFinish(this, hud, outline, gradient)
                 render()
             }
             .setNegativeButton(getString(R.string.cancel), null).show()

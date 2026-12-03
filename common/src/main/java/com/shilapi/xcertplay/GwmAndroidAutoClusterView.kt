@@ -169,9 +169,9 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         drawGlass(canvas, box, box.height() / 2f)
         val baseline = box.centerY() - (text.ascent() + text.descent()) / 2f
         text.textAlign = Paint.Align.RIGHT
-        canvas.drawText(temperature, gear - gap, baseline, text)
+        ProjectedTextFinish.draw(context, false, canvas, temperature, gear - gap, baseline, text)
         text.textAlign = Paint.Align.LEFT
-        canvas.drawText(time, gear + gap, baseline, text)
+        ProjectedTextFinish.draw(context, false, canvas, time, gear + gap, baseline, text)
     }
 
     /** Panels clear all factory telltales, including ECO at 79% and READY at the bottom centre. */
@@ -187,9 +187,9 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
             canvas.restore()
             valuePaint(h * .22f, medium)
             text.textAlign = Paint.Align.CENTER
-            canvas.drawText(speed.roundToInt().toString(), w * .15f, h * .53f, text)
+            ProjectedTextFinish.draw(context, false, canvas, speed.roundToInt().toString(), w * .15f, h * .53f, text)
             valuePaint(h * .032f)
-            canvas.drawText("km/h", w * .15f, h * .59f, text)
+            ProjectedTextFinish.draw(context, false, canvas, "km/h", w * .15f, h * .59f, text)
         }
 
         drawBatteryFlow(canvas, data.batteryCurrentA, w, h)
@@ -218,10 +218,10 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         }
         valuePaint(size)
         text.textAlign=Paint.Align.LEFT
-        canvas.drawText(data.fuelPercent?.let { "${it.roundToInt()}%" } ?: "—%",
+        ProjectedTextFinish.draw(context, false, canvas, data.fuelPercent?.let { "${it.roundToInt()}%" } ?: "—%",
             barLeft+barWidth+w*.012f,baseline,text)
         text.textAlign=Paint.Align.RIGHT
-        canvas.drawText(data.rangeKm?.let { "${it.roundToInt()} km" } ?: "— km",
+        ProjectedTextFinish.draw(context, false, canvas, data.rangeKm?.let { "${it.roundToInt()} km" } ?: "— km",
             fuel.right-h*.025f,baseline,text)
         text.textAlign=Paint.Align.LEFT
 
@@ -235,9 +235,9 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         drawGlass(canvas,odo,odo.height()/2f)
         labelPaint(h*.022f)
         text.textAlign=Paint.Align.LEFT
-        canvas.drawText("ODO", odo.left + h*.022f, baseline, text)
+        ProjectedTextFinish.draw(context, false, canvas, "ODO", odo.left + h*.022f, baseline, text)
         valuePaint(size)
-        canvas.drawText(odoValue, odo.left + h*.022f + odoLabel + w*.012f, baseline, text)
+        ProjectedTextFinish.draw(context, false, canvas, odoValue, odo.left + h*.022f + odoLabel + w*.012f, baseline, text)
         text.letterSpacing=0f
     }
 
@@ -268,17 +268,17 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         val textWidth = left + cw - ch * 0.12f - textLeft
         text.textAlign = Paint.Align.LEFT
         valuePaint(ch * 0.205f, medium)
-        canvas.drawText(fit(distanceLabel(next.distanceMeters), textWidth), textLeft, top + ch * 0.31f, text)
+        ProjectedTextFinish.draw(context, false, canvas, fit(distanceLabel(next.distanceMeters), textWidth), textLeft, top + ch * 0.31f, text)
         valuePaint(ch * 0.15f, light)
         val road = if (next.roundaboutExit in 1..9) context.getString(R.string.turn_card_exit, next.roundaboutExit) else next.road
-        if (road.isNotEmpty()) canvas.drawText(fit(road, textWidth), textLeft, top + ch * 0.53f, text)
+        if (road.isNotEmpty()) ProjectedTextFinish.draw(context, false, canvas, fit(road, textWidth), textLeft, top + ch * 0.53f, text)
 
         canvas.drawRect(left + ch * 0.13f, top + ch * 0.655f, left + cw - ch * 0.13f, top + ch * 0.655f + 1.2f, hairline)
         val info = infoParts(next).joinToString("   ·   ")
         if (info.isNotEmpty()) {
             valuePaint(ch * 0.128f)
             text.color = ClusterThemeStore.projectedTextColor(context, secondary)
-            canvas.drawText(fit(info, left + cw - ch * 0.13f - (left + ch * 0.13f)), left + ch * 0.13f, top + ch * 0.86f, text)
+            ProjectedTextFinish.draw(context, false, canvas, fit(info, left + cw - ch * 0.13f - (left + ch * 0.13f)), left + ch * 0.13f, top + ch * 0.86f, text)
             text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
         }
     }
@@ -319,12 +319,12 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         }
         text.textAlign = Paint.Align.CENTER
         valuePaint(h * .034f, medium)
-        canvas.drawText(fit(title, inner), box.centerX(), barTop + h * .047f, text)
+        ProjectedTextFinish.draw(context, false, canvas, fit(title, inner), box.centerX(), barTop + h * .047f, text)
         info.artist?.takeIf { it.isNotBlank() }?.let { artist ->
             valuePaint(h * .022f, regular)
             text.letterSpacing = .03f
             text.color = ClusterThemeStore.projectedTextColor(context, secondary)
-            canvas.drawText(fit(artist.uppercase(Locale.getDefault()), inner), box.centerX(), barTop + h * .08f, text)
+            ProjectedTextFinish.draw(context, false, canvas, fit(artist.uppercase(Locale.getDefault()), inner), box.centerX(), barTop + h * .08f, text)
             text.letterSpacing = 0f
             text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
         }
@@ -394,9 +394,9 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         text.color = ClusterThemeStore.projectedTextColor(context, label)
         text.letterSpacing = .12f
         text.textAlign = Paint.Align.LEFT
-        canvas.drawText("CHARGE", meter.left, h*.684f, text)
+        ProjectedTextFinish.draw(context, false, canvas, "CHARGE", meter.left, h*.684f, text)
         text.textAlign = Paint.Align.RIGHT
-        canvas.drawText("POWER", meter.right, h*.684f, text)
+        ProjectedTextFinish.draw(context, false, canvas, "POWER", meter.right, h*.684f, text)
         text.letterSpacing = 0f
         valuePaint(h*.024f, medium)
         text.textAlign = Paint.Align.CENTER
@@ -405,7 +405,7 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
             kw >= 0f -> DISCHARGE_TEXT
             else -> CHARGE_TEXT
         }
-        canvas.drawText(kw?.let { formatKw(it) } ?: "—", meter.centerX(), h*.687f, text)
+        ProjectedTextFinish.draw(context, false, canvas, kw?.let { formatKw(it) } ?: "—", meter.centerX(), h*.687f, text)
         text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
     }
 

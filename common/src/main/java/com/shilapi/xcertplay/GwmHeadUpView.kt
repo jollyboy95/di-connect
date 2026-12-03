@@ -140,14 +140,14 @@ internal class GwmHeadUpView(context: Context) : View(context) {
         glyph?.draw(canvas)
 
         val textLeft = left + arrow + gap
-        canvas.drawText(distance, textLeft, midY + unit * 0.05f, distancePaint)
+        ProjectedTextFinish.draw(context, true, canvas, distance, textLeft, midY + unit * 0.05f, distancePaint)
         if (road.isNotEmpty()) {
-            canvas.drawText(ellipsize(road, unit * 3.2f, roadPaint), textLeft, midY + unit * 0.48f, roadPaint)
+            ProjectedTextFinish.draw(context, true, canvas, ellipsize(road, unit * 3.2f, roadPaint), textLeft, midY + unit * 0.48f, roadPaint)
         }
         eta?.let {
             val etaLeft = textLeft + textW + gap * 2f
-            canvas.drawText(etaLabel, etaLeft, midY - unit * 0.18f, etaLabelPaint)
-            canvas.drawText(it, etaLeft, midY + unit * 0.30f, etaPaint)
+            ProjectedTextFinish.draw(context, true, canvas, etaLabel, etaLeft, midY - unit * 0.18f, etaLabelPaint)
+            ProjectedTextFinish.draw(context, true, canvas, it, etaLeft, midY + unit * 0.30f, etaPaint)
         }
     }
 
@@ -179,7 +179,7 @@ internal class GwmHeadUpView(context: Context) : View(context) {
         distancePaint.textSize = lineOne * 0.48f
         while (distancePaint.textSize > 8f && distancePaint.measureText(distance) > textWidth) distancePaint.textSize *= 0.92f
         val distanceBaseline = top + lineOne / 2f - (distancePaint.descent() + distancePaint.ascent()) / 2f
-        canvas.drawText(distance, textLeft, distanceBaseline, distancePaint)
+        ProjectedTextFinish.draw(context, true, canvas, distance, textLeft, distanceBaseline, distancePaint)
 
         eta?.let {
             val lineTwoTop = top + lineOne
@@ -195,9 +195,9 @@ internal class GwmHeadUpView(context: Context) : View(context) {
             }
             while (etaPaint.textSize > 8f && rowWidth() > boxW) etaPaint.textSize *= 0.92f
             val etaBaseline = lineTwoTop + lineTwo / 2f - (etaPaint.descent() + etaPaint.ascent()) / 2f
-            canvas.drawText(label, left, etaBaseline, etaLabelPaint)
+            ProjectedTextFinish.draw(context, true, canvas, label, left, etaBaseline, etaLabelPaint)
             val timeLeft = left + etaLabelPaint.measureText(label) + etaPaint.textSize * 0.3f
-            canvas.drawText(it, timeLeft, etaBaseline, etaPaint)
+            ProjectedTextFinish.draw(context, true, canvas, it, timeLeft, etaBaseline, etaPaint)
         }
     }
 
@@ -230,13 +230,13 @@ internal class GwmHeadUpView(context: Context) : View(context) {
         distancePaint.textSize = unit * 0.55f
         distancePaint.textAlign = Paint.Align.CENTER
         val shown = ellipsize(distance, regionWidth * 0.96f, distancePaint)
-        canvas.drawText(shown, cx, y + unit * 0.62f, distancePaint)
+        ProjectedTextFinish.draw(context, true, canvas, shown, cx, y + unit * 0.62f, distancePaint)
         distancePaint.textAlign = Paint.Align.LEFT
         y += unit * 0.75f
         eta?.let {
             etaPaint.textSize = unit * 0.36f
             etaPaint.textAlign = Paint.Align.CENTER
-            canvas.drawText(ellipsize("$etaLabel $it", regionWidth * 0.96f, etaPaint), cx, y + unit * 0.42f, etaPaint)
+            ProjectedTextFinish.draw(context, true, canvas, ellipsize("$etaLabel $it", regionWidth * 0.96f, etaPaint), cx, y + unit * 0.42f, etaPaint)
             etaPaint.textAlign = Paint.Align.LEFT
         }
     }

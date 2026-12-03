@@ -178,11 +178,11 @@ internal class GwmClusterHudView(context: Context) : View(context) {
             val number = speed.roundToInt().toString()
             valuePaint(h * 0.105f, light)
             text.textAlign = Paint.Align.CENTER
-            canvas.drawText(number, cx, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, number, cx, baseline, text)
             val half = text.measureText(number) / 2f
             labelPaint(labelSize)
             text.textAlign = Paint.Align.LEFT
-            canvas.drawText("KM/H", cx + half + h * 0.018f, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, "KM/H", cx + half + h * 0.018f, baseline, text)
         }
 
         // Fuel and range between the car's lane icon (about 18 %) and the speed.
@@ -204,10 +204,10 @@ internal class GwmClusterHudView(context: Context) : View(context) {
             text.textAlign = Paint.Align.LEFT
             val x = fuelLeft + icon * 1.25f + w * 0.07f + w * 0.012f
             val value = String.format(Locale.getDefault(), "%d", range.roundToInt())
-            canvas.drawText(value, x, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, value, x, baseline, text)
             val valueWidth = text.measureText(value)
             labelPaint(labelSize)
-            canvas.drawText(" KM", x + valueWidth, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, " KM", x + valueWidth, baseline, text)
         }
 
         // Outside temperature between the speed and the car's ECO lamp.
@@ -215,10 +215,10 @@ internal class GwmClusterHudView(context: Context) : View(context) {
             val x = w * 0.585f
             labelPaint(labelSize)
             text.textAlign = Paint.Align.LEFT
-            canvas.drawText("OUTSIDE", x, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, "OUTSIDE", x, baseline, text)
             val labelWidth = text.measureText("OUTSIDE  ")
             valuePaint(valueSize)
-            canvas.drawText(String.format(Locale.getDefault(), "%d°C", temp.roundToInt()), x + labelWidth, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, String.format(Locale.getDefault(), "%d°C", temp.roundToInt()), x + labelWidth, baseline, text)
         }
 
         // Odometer right of ECO.
@@ -229,14 +229,14 @@ internal class GwmClusterHudView(context: Context) : View(context) {
             val value = NumberFormat.getIntegerInstance().format(odo.roundToInt())
             labelPaint(labelSize)
             val unitWidth = text.measureText(" KM")
-            canvas.drawText(" KM", right, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, " KM", right, baseline, text)
             valuePaint(valueSize)
             text.textAlign = Paint.Align.RIGHT
-            canvas.drawText(value, right - unitWidth, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, value, right - unitWidth, baseline, text)
             val valueWidth = text.measureText(value)
             labelPaint(labelSize)
             text.textAlign = Paint.Align.RIGHT
-            canvas.drawText("ODO  ", right - unitWidth - valueWidth, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, "ODO  ", right - unitWidth - valueWidth, baseline, text)
         }
         text.letterSpacing = 0f
     }
@@ -268,17 +268,17 @@ internal class GwmClusterHudView(context: Context) : View(context) {
         val textWidth = left + cw - ch * 0.12f - textLeft
         text.textAlign = Paint.Align.LEFT
         valuePaint(ch * 0.205f, medium)
-        canvas.drawText(fit(distanceLabel(next.distanceMeters), textWidth), textLeft, top + ch * 0.31f, text)
+        ProjectedTextFinish.draw(context, false, canvas, fit(distanceLabel(next.distanceMeters), textWidth), textLeft, top + ch * 0.31f, text)
         valuePaint(ch * 0.15f, light)
         val road = if (next.roundaboutExit in 1..9) context.getString(R.string.turn_card_exit, next.roundaboutExit) else next.road
-        if (road.isNotEmpty()) canvas.drawText(fit(road, textWidth), textLeft, top + ch * 0.53f, text)
+        if (road.isNotEmpty()) ProjectedTextFinish.draw(context, false, canvas, fit(road, textWidth), textLeft, top + ch * 0.53f, text)
 
         canvas.drawRect(left + ch * 0.13f, top + ch * 0.655f, left + cw - ch * 0.13f, top + ch * 0.655f + 1.2f, hairline)
         val info = infoParts(next).joinToString("   ·   ")
         if (info.isNotEmpty()) {
             valuePaint(ch * 0.128f)
             text.color = ClusterThemeStore.projectedTextColor(context, secondary)
-            canvas.drawText(fit(info, left + cw - ch * 0.13f - (left + ch * 0.13f)), left + ch * 0.13f, top + ch * 0.86f, text)
+            ProjectedTextFinish.draw(context, false, canvas, fit(info, left + cw - ch * 0.13f - (left + ch * 0.13f)), left + ch * 0.13f, top + ch * 0.86f, text)
             text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
         }
     }
@@ -312,11 +312,11 @@ internal class GwmClusterHudView(context: Context) : View(context) {
         if (textWidth <= 0f) return
         text.textAlign = Paint.Align.LEFT
         valuePaint(mh * 0.155f, medium)
-        canvas.drawText(fit(title, textWidth), textLeft, top + mh * 0.36f, text)
+        ProjectedTextFinish.draw(context, false, canvas, fit(title, textWidth), textLeft, top + mh * 0.36f, text)
         info.artist?.takeIf { it.isNotBlank() }?.let { artist ->
             valuePaint(mh * 0.13f, light)
             text.color = ClusterThemeStore.projectedTextColor(context, secondary)
-            canvas.drawText(fit(artist, textWidth), textLeft, top + mh * 0.57f, text)
+            ProjectedTextFinish.draw(context, false, canvas, fit(artist, textWidth), textLeft, top + mh * 0.57f, text)
             text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
         }
         val duration = info.durationMillis?.takeIf { it > 0 } ?: return

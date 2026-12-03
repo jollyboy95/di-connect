@@ -325,8 +325,8 @@ internal class ThemedClusterView(
         rect.set(gear - half, .012f * h, gear + half, .104f * h)
         panel(canvas, rect, rect.height() / 2f)
         val baseline = .058f * h - (text.descent() + text.ascent()) / 2f
-        text.textAlign = Paint.Align.RIGHT; canvas.drawText(temp, gear - gap, baseline, text)
-        text.textAlign = Paint.Align.LEFT; canvas.drawText(time, gear + gap, baseline, text)
+        text.textAlign = Paint.Align.RIGHT; ProjectedTextFinish.draw(context, false, canvas, temp, gear - gap, baseline, text)
+        text.textAlign = Paint.Align.LEFT; ProjectedTextFinish.draw(context, false, canvas, time, gear + gap, baseline, text)
     }
 
     // ---- speed ----------------------------------------------------------------------------
@@ -350,8 +350,8 @@ internal class ThemedClusterView(
         when (theme.speed) {
             ClusterTheme.Speed.PLAIN -> {
                 type(.22f * h, theme.text, if (theme.dim > 0) 200 else 500, Paint.Align.CENTER)
-                canvas.drawText(value, cx, .53f * h, text)
-                type(.032f * h, theme.secondary, 400, Paint.Align.CENTER); canvas.drawText(unit, cx, .59f * h, text)
+                ProjectedTextFinish.draw(context, false, canvas, value, cx, .53f * h, text)
+                type(.032f * h, theme.secondary, 400, Paint.Align.CENTER); ProjectedTextFinish.draw(context, false, canvas, unit, cx, .59f * h, text)
             }
             ClusterTheme.Speed.DIAL -> {
                 val cy = .385f * h
@@ -371,48 +371,48 @@ internal class ThemedClusterView(
                         cx + cos(a).toFloat() * inner, cy + sin(a).toFloat() * inner, line)
                     if (major && v % 40 == 0) {
                         type(.018f * h, theme.secondary, 500, Paint.Align.CENTER)
-                        canvas.drawText(v.toString(), cx + cos(a).toFloat() * (r - 48f * s), cy + sin(a).toFloat() * (r - 48f * s) + .006f * h, text)
+                        ProjectedTextFinish.draw(context, false, canvas, v.toString(), cx + cos(a).toFloat() * (r - 48f * s), cy + sin(a).toFloat() * (r - 48f * s) + .006f * h, text)
                     }
                 }
                 val an = a0 + (a1 - a0) * shown.coerceIn(0f, 180f) / 180.0
                 line.color = theme.accent; line.strokeWidth = 3f * s
                 canvas.drawLine(cx + cos(an).toFloat() * (r - 58f * s), cy + sin(an).toFloat() * (r - 58f * s),
                     cx + cos(an).toFloat() * (r - 14f * s), cy + sin(an).toFloat() * (r - 14f * s), line)
-                type(.16f * h, theme.text, 300, Paint.Align.CENTER); canvas.drawText(value, cx, cy + .055f * h, text)
-                type(.024f * h, theme.accent, 500, Paint.Align.CENTER, .2f); canvas.drawText("KM/H", cx, cy + .11f * h, text)
+                type(.16f * h, theme.text, 300, Paint.Align.CENTER); ProjectedTextFinish.draw(context, false, canvas, value, cx, cy + .055f * h, text)
+                type(.024f * h, theme.accent, 500, Paint.Align.CENTER, .2f); ProjectedTextFinish.draw(context, false, canvas, "KM/H", cx, cy + .11f * h, text)
             }
             ClusterTheme.Speed.ITALIC -> {
                 rect.set(.07f * w, .255f * h, .255f * w, coverBottom(.715f) * h)
                 panel(canvas, rect, 0f)
                 type(.25f * h, theme.text, 900, Paint.Align.CENTER); text.textSkewX = -.2f
-                canvas.drawText(value, cx, .53f * h, text)
+                ProjectedTextFinish.draw(context, false, canvas, value, cx, .53f * h, text)
                 type(.026f * h, theme.accent, 800, Paint.Align.CENTER); text.textSkewX = -.2f
-                canvas.drawText(unit, cx + .06f * w, .585f * h, text)
+                ProjectedTextFinish.draw(context, false, canvas, unit, cx + .06f * w, .585f * h, text)
             }
             ClusterTheme.Speed.TAPE -> drawTape(canvas, w, h, speedKph, value)
             ClusterTheme.Speed.GLOW -> {
                 darkGlow(canvas, cx, .44f * h, .16f * h, 1.25f, .8f, Color.rgb(10, 14, 40))
                 type(.24f * h, theme.text, 300, Paint.Align.CENTER)
                 if (ClusterThemeStore.textColor(context, hud = false) == null) text.shader = LinearGradient(0f, .3f * h, 0f, .55f * h, Color.WHITE, Color.rgb(185, 198, 255), Shader.TileMode.CLAMP)
-                canvas.drawText(value, cx, .53f * h, text)
-                type(.03f * h, theme.secondary, 400, Paint.Align.CENTER); canvas.drawText(unit, cx, .59f * h, text)
+                ProjectedTextFinish.draw(context, false, canvas, value, cx, .53f * h, text)
+                type(.03f * h, theme.secondary, 400, Paint.Align.CENTER); ProjectedTextFinish.draw(context, false, canvas, unit, cx, .59f * h, text)
             }
             ClusterTheme.Speed.HEADED -> {
                 rect.set(.05f * w, .2f * h, .25f * w, coverBottom(.72f) * h)
                 panel(canvas, rect, .03f * h)
-                type(.022f * h, theme.secondary, 600); canvas.drawText(context.getString(R.string.di_connect_theme_speed), rect.left + 26f * s, rect.top + 38f * s, text)
-                type(.19f * h, theme.text, 800); canvas.drawText(value, rect.left + 24f * s, .5f * h, text)
+                type(.022f * h, theme.secondary, 600); ProjectedTextFinish.draw(context, false, canvas, context.getString(R.string.di_connect_theme_speed), rect.left + 26f * s, rect.top + 38f * s, text)
+                type(.19f * h, theme.text, 800); ProjectedTextFinish.draw(context, false, canvas, value, rect.left + 24f * s, .5f * h, text)
                 val dw = text.measureText(value)
-                type(.03f * h, theme.secondary, 600); canvas.drawText(unit, rect.left + 32f * s + dw, .5f * h, text)
+                type(.03f * h, theme.secondary, 600); ProjectedTextFinish.draw(context, false, canvas, unit, rect.left + 32f * s + dw, .5f * h, text)
             }
             ClusterTheme.Speed.CONDENSED -> {
                 darkGlow(canvas, cx, .44f * h, .15f * h, 1.3f, .75f, Color.BLACK)
                 type(.26f * h, theme.text, 900, Paint.Align.CENTER); text.textScaleX = .82f
-                canvas.drawText(value, cx - .012f * w, .53f * h, text)
+                ProjectedTextFinish.draw(context, false, canvas, value, cx - .012f * w, .53f * h, text)
                 rect.set(cx + .055f * w, .5f * h, cx + .105f * w, .545f * h)
                 fill.shader = null; fill.color = theme.surface; canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, fill)
                 type(.022f * h, theme.accent, 800, Paint.Align.CENTER)
-                canvas.drawText("KM/H", rect.centerX(), rect.centerY() - (text.descent() + text.ascent()) / 2f, text)
+                ProjectedTextFinish.draw(context, false, canvas, "KM/H", rect.centerX(), rect.centerY() - (text.descent() + text.ascent()) / 2f, text)
             }
             ClusterTheme.Speed.DOTS -> {
                 rect.set(.05f * w, .2f * h, .25f * w, coverBottom(.72f) * h)
@@ -423,13 +423,13 @@ internal class ThemedClusterView(
                 fill.color = theme.charge; canvas.drawCircle(rect.right - 30f * s, rect.top + 30f * s, 6f * s, fill)
                 val p = .024f * h
                 dotDigits(canvas, value, cx - (value.length * 6 - 1) * p / 2f, .27f * h, p, ClusterThemeStore.projectedTextColor(context, theme.text))
-                type(.024f * h, theme.secondary, 400, Paint.Align.CENTER); canvas.drawText("KM/H", cx, .5f * h, text)
+                type(.024f * h, theme.secondary, 400, Paint.Align.CENTER); ProjectedTextFinish.draw(context, false, canvas, "KM/H", cx, .5f * h, text)
             }
             ClusterTheme.Speed.SEGMENT -> {
                 rect.set(.05f * w, .2f * h, .25f * w, coverBottom(.72f) * h)
                 panel(canvas, rect, .03f * h)
                 segmentDigits(canvas, value.replace('—', '-'), cx, .25f * h, .2f * h)
-                type(.024f * h, theme.secondary, 700, Paint.Align.CENTER, .2f); canvas.drawText("KM/H", cx, .51f * h, text)
+                type(.024f * h, theme.secondary, 700, Paint.Align.CENTER, .2f); ProjectedTextFinish.draw(context, false, canvas, "KM/H", cx, .51f * h, text)
             }
             ClusterTheme.Speed.DOG_TAG -> {
                 val ty = .43f * h
@@ -445,8 +445,8 @@ internal class ThemedClusterView(
                     rect.set(cx - pr, py - pr, cx + pr, py + pr); canvas.drawBitmap(photo, null, rect, art); canvas.restore()
                     line.color = theme.edge; line.strokeWidth = 4f * s; canvas.drawCircle(cx, py, pr, line)
                 } else pugFace(canvas, cx, py, .16f * h)
-                type(.14f * h, theme.text, 900, Paint.Align.CENTER); canvas.drawText(value, cx, ty + .05f * h, text)
-                type(.022f * h, theme.text, 700, Paint.Align.CENTER); canvas.drawText(unit, cx, ty + .095f * h, text)
+                type(.14f * h, theme.text, 900, Paint.Align.CENTER); ProjectedTextFinish.draw(context, false, canvas, value, cx, ty + .05f * h, text)
+                type(.022f * h, theme.text, 700, Paint.Align.CENTER); ProjectedTextFinish.draw(context, false, canvas, unit, cx, ty + .095f * h, text)
             }
         }
     }
@@ -468,7 +468,7 @@ internal class ThemedClusterView(
             if (y < top - 10f * s || y > bottom + 10f * s) continue
             val major = v % 10 == 0
             canvas.drawLine(tx + .05f * w, y, tx + .05f * w - (if (major) 22f else 11f) * s, y, line)
-            if (major) canvas.drawText(v.toString(), tx, y - (text.descent() + text.ascent()) / 2f, text)
+            if (major) ProjectedTextFinish.draw(context, false, canvas, v.toString(), tx, y - (text.descent() + text.ascent()) / 2f, text)
         }
         canvas.restore()
         canvas.drawLine(tx - 6f * s, top, tx - 6f * s, bottom, line)
@@ -479,8 +479,8 @@ internal class ThemedClusterView(
         path.lineTo(bx + bw, cy + bh / 2f); path.lineTo(bx, cy + bh / 2f); path.close()
         fill.color = Color.argb(217, 2, 14, 8); canvas.drawPath(path, fill); canvas.drawPath(path, line)
         type(.13f * h, theme.text, 700, Paint.Align.CENTER)
-        canvas.drawText(value, bx + bw / 2f, cy - (text.descent() + text.ascent()) / 2f, text)
-        type(.022f * h, theme.secondary, 400, Paint.Align.CENTER); canvas.drawText("KM/H", bx + bw / 2f, cy + bh / 2f + .03f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, value, bx + bw / 2f, cy - (text.descent() + text.ascent()) / 2f, text)
+        type(.022f * h, theme.secondary, 400, Paint.Align.CENTER); ProjectedTextFinish.draw(context, false, canvas, "KM/H", bx + bw / 2f, cy + bh / 2f + .03f * h, text)
     }
 
     private fun darkGlow(canvas: Canvas, cx: Float, cy: Float, r: Float, sx: Float, sy: Float, color: Int) {
@@ -650,14 +650,14 @@ internal class ThemedClusterView(
             else if (theme.flow == ClusterTheme.Flow.PAWS) y + .055f * h else .684f * h
         type(.017f * h, theme.secondary, 600, Paint.Align.LEFT, .12f)
         if (theme.flow == ClusterTheme.Flow.PAWS) text.color = theme.charge
-        canvas.drawText(left, if (theme.flow == ClusterTheme.Flow.PAWS) l - 12f * s else l, labelY, text)
+        ProjectedTextFinish.draw(context, false, canvas, left, if (theme.flow == ClusterTheme.Flow.PAWS) l - 12f * s else l, labelY, text)
         text.textAlign = Paint.Align.RIGHT
         if (theme.flow == ClusterTheme.Flow.PAWS) text.color = theme.accent
-        canvas.drawText(right, if (theme.flow == ClusterTheme.Flow.PAWS) r + 12f * s else r, labelY, text)
+        ProjectedTextFinish.draw(context, false, canvas, right, if (theme.flow == ClusterTheme.Flow.PAWS) r + 12f * s else r, labelY, text)
         type(.024f * h, when { kw == null -> theme.secondary; f >= 0 -> theme.accent; else -> theme.charge }, 700, Paint.Align.CENTER)
         if (theme.flow == ClusterTheme.Flow.LED) text.textSkewX = -.2f
         if (theme.flow == ClusterTheme.Flow.PAWS) text.color = ClusterThemeStore.projectedTextColor(context, theme.text)
-        canvas.drawText(label, mid, if (theme.flow == ClusterTheme.Flow.LADDER) .693f * h else if (theme.flow == ClusterTheme.Flow.PAWS) y + .06f * h else kwY, text)
+        ProjectedTextFinish.draw(context, false, canvas, label, mid, if (theme.flow == ClusterTheme.Flow.LADDER) .693f * h else if (theme.flow == ClusterTheme.Flow.PAWS) y + .06f * h else kwY, text)
     }
 
     private fun paw(canvas: Canvas, x: Float, y: Float, s: Float, color: Int) {
@@ -694,10 +694,10 @@ internal class ThemedClusterView(
                 fill.color = if (fuel < 15f) Color.rgb(255, 159, 10) else theme.charge; canvas.drawRoundRect(rect, 4f * s, 4f * s, fill)
             }
             type(.034f * h, theme.text, 500)
-            canvas.drawText(fuel?.let { "${it.roundToInt()}%" } ?: "—", barLeft + barW + .01f * w, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, fuel?.let { "${it.roundToInt()}%" } ?: "—", barLeft + barW + .01f * w, baseline, text)
             data.rangeKm?.let {
                 text.textAlign = Paint.Align.RIGHT
-                canvas.drawText("${it.roundToInt()} km", fuelRight - (if (theme.panel == ClusterTheme.Panel.BONE) .045f else .024f) * h, baseline, text)
+                ProjectedTextFinish.draw(context, false, canvas, "${it.roundToInt()} km", fuelRight - (if (theme.panel == ClusterTheme.Panel.BONE) .045f else .024f) * h, baseline, text)
             }
         }
         if(showOdometer) data.odometerKm?.let { odo ->
@@ -710,9 +710,9 @@ internal class ThemedClusterView(
             rect.set(ODO_LEFT * w, top, ODO_LEFT * w + inset * 2f + labelWidth + .012f * w + valueWidth, bottom)
             panel(canvas, rect, rect.height() / 2f)
             type(.02f * h, theme.secondary, 600, Paint.Align.LEFT, .15f)
-            canvas.drawText("ODO", rect.left + inset, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, "ODO", rect.left + inset, baseline, text)
             type(.034f * h, theme.text, 500)
-            canvas.drawText(value, rect.left + inset + labelWidth + .012f * w, baseline, text)
+            ProjectedTextFinish.draw(context, false, canvas, value, rect.left + inset + labelWidth + .012f * w, baseline, text)
         }
     }
 
@@ -769,10 +769,10 @@ internal class ThemedClusterView(
             wavyProgress(canvas, ax, ax + side, ay + side + 10f * s, done)
         }
         type(.03f * h, theme.text, 700, Paint.Align.CENTER)
-        canvas.drawText(fit(title, box.width() - 24f * s), box.centerX(), ay + side + 42f * s, text)
+        ProjectedTextFinish.draw(context, false, canvas, fit(title, box.width() - 24f * s), box.centerX(), ay + side + 42f * s, text)
         music.info.artist?.takeIf { it.isNotBlank() }?.let { artist ->
             type(.018f * h, theme.secondary, 500, Paint.Align.CENTER)
-            canvas.drawText(fit(artist, box.width() - 24f * s), box.centerX(), ay + side + 64f * s, text)
+            ProjectedTextFinish.draw(context, false, canvas, fit(artist, box.width() - 24f * s), box.centerX(), ay + side + 64f * s, text)
         }
     }
 
@@ -787,21 +787,21 @@ internal class ThemedClusterView(
         val data = snapshot
         type(.07f * h, theme.text, 700)
         val speed = data?.speedKph?.roundToInt()?.toString() ?: "—"
-        canvas.drawText(speed, .2f * w, y, text)
+        ProjectedTextFinish.draw(context, false, canvas, speed, .2f * w, y, text)
         val sw = text.measureText(speed)
-        type(.022f * h, theme.secondary, 500); canvas.drawText("km/h", .2f * w + sw + 8f * s, y, text)
+        type(.022f * h, theme.secondary, 500); ProjectedTextFinish.draw(context, false, canvas, "km/h", .2f * w + sw + 8f * s, y, text)
         val kw = kwNow()
-        type(.026f * h, theme.accent, 500); canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", .29f * w, y, text)
+        type(.026f * h, theme.accent, 500); ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", .29f * w, y, text)
         type(.026f * h, theme.secondary, 500)
         val fuel = listOfNotNull(data?.fuelPercent?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" }).joinToString(" · ")
-        canvas.drawText(fuel, .36f * w, y, text)
+        ProjectedTextFinish.draw(context, false, canvas, fuel, .36f * w, y, text)
         if (showMusic) music.info.title?.takeIf { it.isNotBlank() }?.let { title ->
             type(.026f * h, theme.text, 500)
-            canvas.drawText(fit(listOfNotNull(title, music.info.artist).joinToString(" — "), .2f * w), .58f * w, y, text)
+            ProjectedTextFinish.draw(context, false, canvas, fit(listOfNotNull(title, music.info.artist).joinToString(" — "), .2f * w), .58f * w, y, text)
         }
         type(.026f * h, theme.secondary, 500)
-        canvas.drawText(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()), .83f * w, y, text)
-        data?.outsideTempC?.let { canvas.drawText("${it.roundToInt()}°C", .9f * w, y, text) }
+        ProjectedTextFinish.draw(context, false, canvas, SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()), .83f * w, y, text)
+        data?.outsideTempC?.let { ProjectedTextFinish.draw(context, false, canvas, "${it.roundToInt()}°C", .9f * w, y, text) }
         val l = .2f * w
         val r = .74f * w
         val mid = (l + r) / 2f
@@ -813,7 +813,7 @@ internal class ThemedClusterView(
         fill.color = theme.text; canvas.drawRect(mid - 1f * s, y + 12f * s, mid + 1f * s, y + 26f * s, fill)
         data?.odometerKm?.let {
             type(.02f * h, theme.secondary, 500, Paint.Align.RIGHT)
-            canvas.drawText("ODO " + NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km", .97f * w, .97f * h, text)
+            ProjectedTextFinish.draw(context, false, canvas, "ODO " + NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km", .97f * w, .97f * h, text)
         }
     }
 
@@ -844,14 +844,14 @@ internal class ThemedClusterView(
             if (major && v % 40 == 0) {
                 type(.026f * h, theme.secondary, 500, Paint.Align.CENTER)
                 val tr = inner - 22f * s
-                canvas.drawText(v.toString(), scx + cos(a).toFloat() * tr, scy + sin(a).toFloat() * tr + .009f * h, text)
+                ProjectedTextFinish.draw(context, false, canvas, v.toString(), scx + cos(a).toFloat() * tr, scy + sin(a).toFloat() * tr + .009f * h, text)
             }
         }
         needle(canvas, scx, scy, sr - 20f * s, a0 + sweep * ((speed ?: 0f).coerceIn(0f, 200f) / 200f))
         type(.075f * h, theme.text, 700, Paint.Align.CENTER)
-        canvas.drawText(speed?.roundToInt()?.toString() ?: "—", scx, scy + .14f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, speed?.roundToInt()?.toString() ?: "—", scx, scy + .14f * h, text)
         type(.02f * h, theme.secondary, 600, Paint.Align.CENTER, .15f)
-        canvas.drawText("KM/H", scx, scy + .175f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, "KM/H", scx, scy + .175f * h, text)
 
         // Charge / power meter: needle up at zero, left for charge, right for power.
         val pcx = .29f * w
@@ -875,11 +875,11 @@ internal class ThemedClusterView(
         line.strokeCap = Paint.Cap.ROUND
         needle(canvas, pcx, pcy, pr - 26f * s, up + half * f)
         type(.017f * h, theme.charge, 700, Paint.Align.LEFT, .12f)
-        canvas.drawText("CHG", pcx - pr + 26f * s, pcy + .07f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, "CHG", pcx - pr + 26f * s, pcy + .07f * h, text)
         type(.017f * h, theme.accent, 700, Paint.Align.RIGHT, .12f)
-        canvas.drawText("PWR", pcx + pr - 26f * s, pcy + .07f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, "PWR", pcx + pr - 26f * s, pcy + .07f * h, text)
         type(.03f * h, theme.text, 700, Paint.Align.CENTER)
-        canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", pcx, pcy + .1f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", pcx, pcy + .1f * h, text)
         data?.let { drawBottomRow(canvas, w, h, it) }
         if (showMusic) drawMusic(canvas, w, h)
     }
@@ -921,22 +921,22 @@ internal class ThemedClusterView(
         val inner = right - .02f * w
         val data = snapshot
         // Time and temperature.
-        type(.05f * h, theme.text, 600); canvas.drawText(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()), left, .09f * h, text)
-        data?.outsideTempC?.let { type(.032f * h, theme.secondary, 500, Paint.Align.RIGHT); canvas.drawText("${it.roundToInt()}°C", inner, .09f * h, text) }
+        type(.05f * h, theme.text, 600); ProjectedTextFinish.draw(context, false, canvas, SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()), left, .09f * h, text)
+        data?.outsideTempC?.let { type(.032f * h, theme.secondary, 500, Paint.Align.RIGHT); ProjectedTextFinish.draw(context, false, canvas, "${it.roundToInt()}°C", inner, .09f * h, text) }
         divider(canvas, left, inner, .125f * h)
         // Speed.
         sideLabel(canvas, context.getString(R.string.di_connect_theme_speed), left, .175f * h)
         type(.17f * h, theme.text, 800)
         val speed = data?.speedKph?.roundToInt()?.toString() ?: "—"
-        canvas.drawText(speed, left - 4f * s, .335f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, speed, left - 4f * s, .335f * h, text)
         val sw = text.measureText(speed)
-        type(.03f * h, theme.secondary, 600); canvas.drawText("km/h", left + sw + 6f * s, .335f * h, text)
+        type(.03f * h, theme.secondary, 600); ProjectedTextFinish.draw(context, false, canvas, "km/h", left + sw + 6f * s, .335f * h, text)
         divider(canvas, left, inner, .375f * h)
         // Power.
         val kw = kwNow()
         sideLabel(canvas, "POWER", left, .425f * h)
         type(.036f * h, when { kw == null -> theme.secondary; kw >= 0 -> theme.accent; else -> theme.charge }, 700, Paint.Align.RIGHT)
-        canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", inner, .43f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", inner, .43f * h, text)
         val mid = (left + inner) / 2f
         rect.set(left, .465f * h, inner, .465f * h + 10f * s); fill.color = Color.argb(46, 255, 255, 255)
         canvas.drawRoundRect(rect, 5f * s, 5f * s, fill)
@@ -951,7 +951,7 @@ internal class ThemedClusterView(
         sideLabel(canvas, "FUEL", left, .58f * h)
         val fuel = data?.fuelPercent
         type(.036f * h, theme.text, 700, Paint.Align.RIGHT)
-        canvas.drawText(listOfNotNull(fuel?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" })
+        ProjectedTextFinish.draw(context, false, canvas, listOfNotNull(fuel?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" })
             .joinToString("  ").ifEmpty { "—" }, inner, .585f * h, text)
         rect.set(left, .62f * h, inner, .62f * h + 10f * s); fill.color = Color.argb(46, 255, 255, 255)
         canvas.drawRoundRect(rect, 5f * s, 5f * s, fill)
@@ -961,7 +961,7 @@ internal class ThemedClusterView(
         }
         data?.odometerKm?.let {
             type(.024f * h, theme.secondary, 500)
-            canvas.drawText("ODO  " + NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km", left, .69f * h, text)
+            ProjectedTextFinish.draw(context, false, canvas, "ODO  " + NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km", left, .69f * h, text)
         }
         divider(canvas, left, inner, .735f * h)
         // Now playing.
@@ -974,8 +974,8 @@ internal class ThemedClusterView(
             canvas.restore()
             val tx = left + side + .012f * w
             val tw = inner - tx
-            type(.03f * h, theme.text, 700); canvas.drawText(fit(title, tw), tx, .82f * h, text)
-            music.info.artist?.takeIf { it.isNotBlank() }?.let { type(.024f * h, theme.secondary, 500); canvas.drawText(fit(it, tw), tx, .865f * h, text) }
+            type(.03f * h, theme.text, 700); ProjectedTextFinish.draw(context, false, canvas, fit(title, tw), tx, .82f * h, text)
+            music.info.artist?.takeIf { it.isNotBlank() }?.let { type(.024f * h, theme.secondary, 500); ProjectedTextFinish.draw(context, false, canvas, fit(it, tw), tx, .865f * h, text) }
             progress()?.let { done ->
                 wavyProgress(canvas, tx, inner, .895f * h + 2f * s, done)
             }
@@ -987,7 +987,7 @@ internal class ThemedClusterView(
     }
 
     private fun sideLabel(canvas: Canvas, label: String, x: Float, y: Float) {
-        type(.019f * height, theme.secondary, 700, Paint.Align.LEFT, .18f); canvas.drawText(label.uppercase(), x, y, text)
+        type(.019f * height, theme.secondary, 700, Paint.Align.LEFT, .18f); ProjectedTextFinish.draw(context, false, canvas, label.uppercase(), x, y, text)
     }
 
     // ---- bottom deck -----------------------------------------------------------------------
@@ -1018,9 +1018,9 @@ internal class ThemedClusterView(
         // Everything here keeps out of those spots.
         val value = data?.speedKph?.roundToInt()?.toString() ?: "—"
         type(.13f * h, theme.text, 800, Paint.Align.CENTER)
-        canvas.drawText(value, .5f * w, .875f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, value, .5f * w, .875f * h, text)
         val half = text.measureText(value) / 2f
-        type(.022f * h, theme.secondary, 600, Paint.Align.LEFT, .2f); canvas.drawText("KM/H", .5f * w + half + .006f * w, .875f * h, text)
+        type(.022f * h, theme.secondary, 600, Paint.Align.LEFT, .2f); ProjectedTextFinish.draw(context, false, canvas, "KM/H", .5f * w + half + .006f * w, .875f * h, text)
         // Left wing, all on the bottom line under the car's indicators: fuel, then power.
         val row = .962f * h
         val kw = kwNow()
@@ -1029,7 +1029,7 @@ internal class ThemedClusterView(
         type(.03f * h, theme.text, 600)
         val fuelText = listOfNotNull(data?.fuelPercent?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" })
             .joinToString("  ·  ").ifEmpty { "—" }
-        canvas.drawText(fuelText, fl + .03f * h, row, text)
+        ProjectedTextFinish.draw(context, false, canvas, fuelText, fl + .03f * h, row, text)
         val l = maxOf(fl + .03f * h + text.measureText(fuelText) + .025f * w, .17f * w)
         val r = l + .11f * w
         val mid = (l + r) / 2f
@@ -1042,19 +1042,19 @@ internal class ThemedClusterView(
         }
         fill.color = theme.text; canvas.drawRect(mid - 1f * s, by - 10f * s, mid + 1f * s, by + 10f * s, fill)
         type(.028f * h, when { kw == null -> theme.secondary; kw >= 0 -> theme.accent; else -> theme.charge }, 700)
-        canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", r + .01f * w, row, text)
+        ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", r + .01f * w, row, text)
         // Right wing, right-aligned so it ends clear of the drive-mode label: music, then the rest.
         val rr = .97f * w
         val room = rr - .8f * w
         if (showMusic) music.info.title?.takeIf { it.isNotBlank() }?.let { title ->
             type(.03f * h, theme.text, 700, Paint.Align.RIGHT)
-            canvas.drawText(fit(listOfNotNull(title, music.info.artist?.takeIf { it.isNotBlank() }).joinToString(" — "), rr - .66f * w), rr, .9f * h, text)
+            ProjectedTextFinish.draw(context, false, canvas, fit(listOfNotNull(title, music.info.artist?.takeIf { it.isNotBlank() }).joinToString(" — "), rr - .66f * w), rr, .9f * h, text)
         }
         type(.026f * h, theme.secondary, 500, Paint.Align.RIGHT)
         val info = listOfNotNull(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()),
             data?.outsideTempC?.let { "${it.roundToInt()}°C" },
             data?.odometerKm?.let { NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km" }).joinToString("   ")
-        canvas.drawText(fit(info, room), rr, row, text)
+        ProjectedTextFinish.draw(context, false, canvas, fit(info, room), rr, row, text)
     }
 
     // ---- segment display -------------------------------------------------------------------
@@ -1185,9 +1185,9 @@ internal class ThemedClusterView(
         val title = music.info.title?.takeIf { it.isNotBlank() } ?: return
         val right = .96f * w
         type(.026f * h, theme.text, 600, Paint.Align.RIGHT, .14f)
-        canvas.drawText(fit(title.uppercase(), .2f * w), right, .1f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, fit(title.uppercase(), .2f * w), right, .1f * h, text)
         music.info.artist?.takeIf { it.isNotBlank() }?.let {
-            type(.019f * h, theme.secondary, 500, Paint.Align.RIGHT, .1f); canvas.drawText(fit(it, .2f * w), right, .14f * h, text)
+            type(.019f * h, theme.secondary, 500, Paint.Align.RIGHT, .1f); ProjectedTextFinish.draw(context, false, canvas, fit(it, .2f * w), right, .14f * h, text)
         }
         val bars = 34
         val width = .13f * w
@@ -1267,15 +1267,15 @@ internal class ThemedClusterView(
                 cx + cos(a).toFloat() * (sr - k), cy + sin(a).toFloat() * (sr - k), line)
             if (major) {
                 type(.018f * h, theme.secondary, 500, Paint.Align.CENTER)
-                canvas.drawText(v.toString(), cx + cos(a).toFloat() * (sr - 32f * s), cy + sin(a).toFloat() * (sr - 32f * s) + .006f * h, text)
+                ProjectedTextFinish.draw(context, false, canvas, v.toString(), cx + cos(a).toFloat() * (sr - 32f * s), cy + sin(a).toFloat() * (sr - 32f * s) + .006f * h, text)
             }
         }
         type(.2f * h, theme.text, 300, Paint.Align.CENTER)
-        canvas.drawText(speed?.roundToInt()?.toString() ?: "—", cx + .02f * w, cy + .07f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, speed?.roundToInt()?.toString() ?: "—", cx + .02f * w, cy + .07f * h, text)
         type(.026f * h, theme.secondary, 500, Paint.Align.CENTER, .1f)
-        canvas.drawText("km/h", cx + .02f * w, cy + .115f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, "km/h", cx + .02f * w, cy + .115f * h, text)
         type(.024f * h, kwColor(kw), 700, Paint.Align.CENTER)
-        canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", cx + .02f * w, cy + .16f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", cx + .02f * w, cy + .16f * h, text)
         drawHeader(canvas, w, h)
         data?.let { drawBottomRow(canvas, w, h, it) }
         if (showMusic) drawMusicLine(canvas, w, h)
@@ -1320,11 +1320,11 @@ internal class ThemedClusterView(
         }
         canvas.restore()
         type(.21f * h, theme.text, 200, Paint.Align.CENTER)
-        canvas.drawText(data?.speedKph?.roundToInt()?.toString() ?: "—", cx, cy + .075f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, data?.speedKph?.roundToInt()?.toString() ?: "—", cx, cy + .075f * h, text)
         type(.02f * h, theme.secondary, 500, Paint.Align.CENTER, .3f)
-        canvas.drawText("KM/H", cx, cy - .11f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, "KM/H", cx, cy - .11f * h, text)
         type(.024f * h, kwColor(kw), 600, Paint.Align.CENTER)
-        canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", cx, cy + .15f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", cx, cy + .15f * h, text)
         drawHeader(canvas, w, h)
         data?.let { drawBottomRow(canvas, w, h, it) }
         if (showMusic) drawMusicLine(canvas, w, h)
@@ -1351,11 +1351,11 @@ internal class ThemedClusterView(
             line.shader = null; line.color = theme.accent; line.strokeWidth = 3f * s; canvas.drawPath(path, line)
         }
         type(.16f * h, theme.text, 300, Paint.Align.CENTER)
-        canvas.drawText(data?.speedKph?.roundToInt()?.toString() ?: "—", cx, cy + .055f * h, text)
-        type(.024f * h, theme.secondary, 500, Paint.Align.CENTER); canvas.drawText("km/h", cx, cy + .1f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, data?.speedKph?.roundToInt()?.toString() ?: "—", cx, cy + .055f * h, text)
+        type(.024f * h, theme.secondary, 500, Paint.Align.CENTER); ProjectedTextFinish.draw(context, false, canvas, "km/h", cx, cy + .1f * h, text)
         val kw = kwNow()
         type(.022f * h, kwColor(kw), 700, Paint.Align.CENTER)
-        canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", cx, cy - .085f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", cx, cy - .085f * h, text)
         // Power: up from the middle for power, down for charge.
         line.strokeCap = Paint.Cap.ROUND
         val inner = RectF(cx - .27f * h, cy - .27f * h, cx + .27f * h, cy + .27f * h)
@@ -1387,7 +1387,7 @@ internal class ThemedClusterView(
         val reading = listOfNotNull(data?.fuelPercent?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" }).joinToString("  •  ")
         if (reading.isNotEmpty()) {
             canvas.save(); canvas.rotate(-90f, cx + .43f * h, cy)
-            type(.03f * h, theme.text, 600, Paint.Align.CENTER, .06f); canvas.drawText(reading, cx + .43f * h, cy + .01f * h, text)
+            type(.03f * h, theme.text, 600, Paint.Align.CENTER, .06f); ProjectedTextFinish.draw(context, false, canvas, reading, cx + .43f * h, cy + .01f * h, text)
             canvas.restore()
         }
         drawHeader(canvas, w, h)
@@ -1429,11 +1429,11 @@ internal class ThemedClusterView(
             val a = Math.toRadians((start + sweep * v / 200f).toDouble())
             type(.022f * h, theme.secondary, 600, Paint.Align.CENTER)
             val tr = r - .07f * h
-            canvas.drawText(v.toString(), cx + cos(a).toFloat() * tr, cy + sin(a).toFloat() * tr + .008f * h, text)
+            ProjectedTextFinish.draw(context, false, canvas, v.toString(), cx + cos(a).toFloat() * tr, cy + sin(a).toFloat() * tr + .008f * h, text)
         }
         type(.17f * h, theme.text, 800, Paint.Align.CENTER); text.textSkewX = -.08f
-        canvas.drawText(data?.speedKph?.roundToInt()?.toString() ?: "—", cx, cy + .05f * h, text)
-        type(.024f * h, theme.accent, 700, Paint.Align.CENTER, .2f); canvas.drawText("KM/H", cx, cy + .095f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, data?.speedKph?.roundToInt()?.toString() ?: "—", cx, cy + .05f * h, text)
+        type(.024f * h, theme.accent, 700, Paint.Align.CENTER, .2f); ProjectedTextFinish.draw(context, false, canvas, "KM/H", cx, cy + .095f * h, text)
         // Power in the gap at the bottom of the gauge.
         val kw = kwNow()
         val l = cx - .1f * w * .55f
@@ -1447,7 +1447,7 @@ internal class ThemedClusterView(
         }
         fill.color = theme.text; canvas.drawRect(mid - 1f * s, y - 9f * s, mid + 1f * s, y + 9f * s, fill)
         type(.024f * h, kwColor(kw), 700, Paint.Align.CENTER)
-        canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", cx, y - .025f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", cx, y - .025f * h, text)
         drawHeader(canvas, w, h)
         data?.let { drawBottomRow(canvas, w, h, it) }
         if (showMusic) drawMusic(canvas, w, h)
@@ -1473,18 +1473,18 @@ internal class ThemedClusterView(
         val right = edge - .03f * w
         // Clock and temperature.
         type(.045f * h, theme.text, 600)
-        canvas.drawText(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()), left, .1f * h, text)
-        data?.outsideTempC?.let { type(.04f * h, theme.secondary, 500, Paint.Align.RIGHT); canvas.drawText("${it.roundToInt()}°C", right, .1f * h, text) }
+        ProjectedTextFinish.draw(context, false, canvas, SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()), left, .1f * h, text)
+        data?.outsideTempC?.let { type(.04f * h, theme.secondary, 500, Paint.Align.RIGHT); ProjectedTextFinish.draw(context, false, canvas, "${it.roundToInt()}°C", right, .1f * h, text) }
         // Speed, large, on the left of the panel.
         val speedX = .14f * w
         type(.3f * h, theme.text, 700, Paint.Align.CENTER)
-        canvas.drawText(data?.speedKph?.roundToInt()?.toString() ?: "—", speedX, .5f * h, text)
-        type(.03f * h, theme.secondary, 600, Paint.Align.CENTER, .2f); canvas.drawText("KM/H", speedX, .57f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, data?.speedKph?.roundToInt()?.toString() ?: "—", speedX, .5f * h, text)
+        type(.03f * h, theme.secondary, 600, Paint.Align.CENTER, .2f); ProjectedTextFinish.draw(context, false, canvas, "KM/H", speedX, .57f * h, text)
         // Power and fuel on the right of the panel.
         val col = .29f * w
         val kw = kwNow()
         sideLabel(canvas, "POWER", col, .25f * h)
-        type(.05f * h, kwColor(kw), 700); canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", col, .32f * h, text)
+        type(.05f * h, kwColor(kw), 700); ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", col, .32f * h, text)
         val mid = (col + right) / 2f
         rect.set(col, .355f * h, right, .355f * h + 10f * s); fill.color = withAlpha(theme.text, 46); canvas.drawRoundRect(rect, 5f * s, 5f * s, fill)
         if (kw != null) {
@@ -1494,8 +1494,8 @@ internal class ThemedClusterView(
         fill.color = theme.text; canvas.drawRect(mid - 1.5f * s, .345f * h, mid + 1.5f * s, .355f * h + 20f * s, fill)
         sideLabel(canvas, "FUEL", col, .46f * h)
         val fuel = data?.fuelPercent
-        type(.05f * h, theme.text, 700); canvas.drawText(fuel?.let { "${it.roundToInt()}%" } ?: "—", col, .53f * h, text)
-        data?.rangeKm?.let { type(.032f * h, theme.secondary, 500, Paint.Align.RIGHT); canvas.drawText("${it.roundToInt()} km", right, .53f * h, text) }
+        type(.05f * h, theme.text, 700); ProjectedTextFinish.draw(context, false, canvas, fuel?.let { "${it.roundToInt()}%" } ?: "—", col, .53f * h, text)
+        data?.rangeKm?.let { type(.032f * h, theme.secondary, 500, Paint.Align.RIGHT); ProjectedTextFinish.draw(context, false, canvas, "${it.roundToInt()} km", right, .53f * h, text) }
         rect.set(col, .565f * h, right, .565f * h + 10f * s); fill.color = withAlpha(theme.text, 46); canvas.drawRoundRect(rect, 5f * s, 5f * s, fill)
         if (fuel != null) {
             rect.right = col + (right - col) * (fuel / 100f).coerceIn(.03f, 1f)
@@ -1512,8 +1512,8 @@ internal class ThemedClusterView(
             if (cover != null) canvas.drawBitmap(cover, null, rect, art) else { fill.color = withAlpha(theme.text, 50); canvas.drawRect(rect, fill) }
             canvas.restore()
             val tx = left + side + .015f * w
-            type(.034f * h, theme.text, 700); canvas.drawText(fit(title, right - tx), tx, top + .05f * h, text)
-            music.info.artist?.takeIf { it.isNotBlank() }?.let { type(.026f * h, theme.secondary, 500); canvas.drawText(fit(it, right - tx), tx, top + .095f * h, text) }
+            type(.034f * h, theme.text, 700); ProjectedTextFinish.draw(context, false, canvas, fit(title, right - tx), tx, top + .05f * h, text)
+            music.info.artist?.takeIf { it.isNotBlank() }?.let { type(.026f * h, theme.secondary, 500); ProjectedTextFinish.draw(context, false, canvas, fit(it, right - tx), tx, top + .095f * h, text) }
             progress()?.let { done ->
                 wavyProgress(canvas, tx, right, top + .112f * h + 2f * s, done)
             }
@@ -1522,7 +1522,7 @@ internal class ThemedClusterView(
         data?.odometerKm?.let {
             type(.028f * h, theme.secondary, 500, Paint.Align.RIGHT)
             // READY sits from 46 % across on the bottom line, so end well before it.
-            canvas.drawText("ODO  " + NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km", .43f * w, .955f * h, text)
+            ProjectedTextFinish.draw(context, false, canvas, "ODO  " + NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km", .43f * w, .955f * h, text)
         }
     }
 
@@ -1566,7 +1566,7 @@ internal class ThemedClusterView(
             if (major) {
                 type(.026f * h, theme.text, 600, Paint.Align.CENTER)
                 val tr = dr - 54f * s
-                canvas.drawText(v.toString(), sx + cos(a).toFloat() * tr, cy + sin(a).toFloat() * tr + .009f * h, text)
+                ProjectedTextFinish.draw(context, false, canvas, v.toString(), sx + cos(a).toFloat() * tr, cy + sin(a).toFloat() * tr + .009f * h, text)
             }
         }
         // A sweep of colour along the rim up to the current speed.
@@ -1577,8 +1577,8 @@ internal class ThemedClusterView(
         line.strokeCap = Paint.Cap.ROUND
         needle(canvas, sx, cy, dr - 34f * s, a0 + sweep * ((speed ?: 0f).coerceIn(0f, 220f) / 220f))
         type(.11f * h, theme.text, 700, Paint.Align.CENTER)
-        canvas.drawText(speed?.roundToInt()?.toString() ?: "—", sx, cy + .2f * h, text)
-        type(.022f * h, theme.secondary, 600, Paint.Align.CENTER, .2f); canvas.drawText("KM/H", sx, cy + .245f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, speed?.roundToInt()?.toString() ?: "—", sx, cy + .2f * h, text)
+        type(.022f * h, theme.secondary, 600, Paint.Align.CENTER, .2f); ProjectedTextFinish.draw(context, false, canvas, "KM/H", sx, cy + .245f * h, text)
 
         // Power dial: needle up at zero, left for charge, right for power.
         val px = .875f * w
@@ -1607,11 +1607,11 @@ internal class ThemedClusterView(
         }
         needle(canvas, px, cy, dr - 30f * s, Math.toRadians(270.0 + 110.0 * f))
         type(.02f * h, theme.charge, 700, Paint.Align.CENTER, .12f)
-        canvas.drawText("CHG", px + cos(Math.toRadians(150.0)).toFloat() * (dr - 46f * s), cy + sin(Math.toRadians(150.0)).toFloat() * (dr - 46f * s), text)
+        ProjectedTextFinish.draw(context, false, canvas, "CHG", px + cos(Math.toRadians(150.0)).toFloat() * (dr - 46f * s), cy + sin(Math.toRadians(150.0)).toFloat() * (dr - 46f * s), text)
         type(.02f * h, theme.accent, 700, Paint.Align.CENTER, .12f)
-        canvas.drawText("PWR", px + cos(Math.toRadians(30.0)).toFloat() * (dr - 46f * s), cy + sin(Math.toRadians(30.0)).toFloat() * (dr - 46f * s), text)
+        ProjectedTextFinish.draw(context, false, canvas, "PWR", px + cos(Math.toRadians(30.0)).toFloat() * (dr - 46f * s), cy + sin(Math.toRadians(30.0)).toFloat() * (dr - 46f * s), text)
         type(.034f * h, kwColor(kw), 700, Paint.Align.CENTER)
-        canvas.drawText(kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", px, cy + .23f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", px, cy + .23f * h, text)
 
         // Fuel under the speedometer and odometer under the power dial, on the bottom line below
         // the car's own icons.
@@ -1626,11 +1626,11 @@ internal class ThemedClusterView(
             fill.color = if (fuel < 15f) Color.rgb(255, 159, 10) else theme.charge; canvas.drawRoundRect(rect, 4f * s, 4f * s, fill)
         }
         type(.03f * h, theme.text, 600)
-        canvas.drawText(listOfNotNull(data?.fuelPercent?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" })
+        ProjectedTextFinish.draw(context, false, canvas, listOfNotNull(data?.fuelPercent?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" })
             .joinToString("  ").ifEmpty { "—" }, bl + bw + .01f * w, row, text)
         data?.odometerKm?.let {
             type(.028f * h, theme.secondary, 500, Paint.Align.RIGHT)
-            canvas.drawText("ODO  " + NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km", .975f * w, row, text)
+            ProjectedTextFinish.draw(context, false, canvas, "ODO  " + NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km", .975f * w, row, text)
         }
         drawHeader(canvas, w, h)
         if (showMusic) studioMusic(canvas, RectF(.78f * w, .77f * h, .97f * w, .84f * h), false)
@@ -1650,7 +1650,7 @@ internal class ThemedClusterView(
         color: Int = theme.text, weight: Int = 500, width: Float = Float.MAX_VALUE,
         align: Paint.Align = Paint.Align.LEFT) {
         type(size, color, weight, align)
-        canvas.drawText(fit(value, width), x, y, text)
+        ProjectedTextFinish.draw(context, false, canvas, fit(value, width), x, y, text)
     }
 
     /** Shared real fuel/odometer row below the H7's immovable telltales. */
@@ -4195,11 +4195,11 @@ internal class ThemedClusterView(
         val textLeft = gx + side + .025f * h
         val textWidth = box.right - .03f * h - textLeft
         type(.055f * h, theme.text, 700)
-        canvas.drawText(fit(distanceLabel(next.distanceMeters), textWidth), textLeft, gy + .06f * h, text)
+        ProjectedTextFinish.draw(context, false, canvas, fit(distanceLabel(next.distanceMeters), textWidth), textLeft, gy + .06f * h, text)
         val road = if (next.roundaboutExit in 1..9) context.getString(R.string.turn_card_exit, next.roundaboutExit) else next.road
         if (road.isNotEmpty()) {
             type(.032f * h, theme.text, 400)
-            canvas.drawText(fit(road, textWidth), textLeft, gy + .11f * h, text)
+            ProjectedTextFinish.draw(context, false, canvas, fit(road, textWidth), textLeft, gy + .11f * h, text)
         }
         // Android Auto sends no arrival time with the turn, so the short card stops at the road.
         if (box.height() < .25f * h) return
@@ -4207,7 +4207,7 @@ internal class ThemedClusterView(
         canvas.drawRect(box.left + .03f * h, box.top + .19f * h, box.right - .03f * h, box.top + .19f * h + 1.2f * s, fill)
         journeyLine(next)?.let { info ->
             type(.028f * h, theme.secondary, 500)
-            canvas.drawText(fit(info, box.width() - .06f * h), box.left + .03f * h, box.top + .25f * h, text)
+            ProjectedTextFinish.draw(context, false, canvas, fit(info, box.width() - .06f * h), box.left + .03f * h, box.top + .25f * h, text)
         }
     }
 
