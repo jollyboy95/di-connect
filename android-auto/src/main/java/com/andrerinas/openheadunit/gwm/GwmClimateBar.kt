@@ -18,6 +18,7 @@ import android.os.Parcel
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.AppLog
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -160,7 +161,7 @@ object GwmClimateBar {
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val text = Paint(Paint.ANTI_ALIAS_FLAG)
         private val accent = Color.rgb(47, 212, 240)
-        private val cool = Color.rgb(90, 170, 255)
+        private val muted = Color.rgb(184, 204, 225)
         private val buttons = ArrayList<Pair<RectF, () -> Unit>>()
         private var pressed: RectF? = null
 
@@ -265,33 +266,48 @@ object GwmClimateBar {
                 canvas.drawRoundRect(box, pillH / 2f, pillH / 2f, stroke)
             }
             fun label(t: String, x: Float, y: Float, size: Float, color: Int = Color.rgb(235, 240, 248), bold: Boolean = false,
-                      align: Paint.Align = Paint.Align.CENTER) {
+                      align: Paint.Align = Paint.Align.CENTER, maxWidth: Float = Float.POSITIVE_INFINITY) {
                 text.textSize = size; text.color = color; text.textAlign = align
                 text.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+                val measured = text.measureText(t)
+                if (measured > maxWidth && maxWidth > 0f) text.textSize = size * maxWidth / measured
                 canvas.drawText(t, x, y, text)
             }
             fun button(x: Float, sign: String, action: () -> Unit) {
                 val r = 30f * u
                 val box = RectF(x - r, cy - r, x + r, cy + r)
-                fill.color = if (pressed == box) Color.rgb(60, 80, 110) else Color.rgb(32, 44, 64); canvas.drawOval(box, fill)
+                // Keep the existing hit target; use that same rectangle for pressed feedback.
+                val target = RectF(x - r * 1.5f, 0f, x + r * 1.5f, h)
+                fill.color = if (pressed == target) Color.rgb(68, 95, 125) else Color.rgb(39, 53, 74)
+                canvas.drawOval(box, fill)
                 label(sign, x, cy + 15f * u, 44f * u, bold = true)
-                // A wider touch target than the drawn circle, for a moving car.
-                buttons += RectF(x - r * 1.5f, 0f, x + r * 1.5f, h) to action
+                buttons += target to action
             }
-            fun caption(t: String, l: Float, r: Float) = label(t, (l + r) / 2f, cy - pillH / 2f - 6f * u, 16f * u, Color.rgb(150, 170, 195))
+            fun caption(t: String, l: Float, r: Float, highlighted: Boolean = false) =
+                label(t, (l + r) / 2f, cy - pillH / 2f - 6f * u, 19f * u,
+                    if (highlighted) accent else muted, bold = true, maxWidth = (r - l - 8f * u).coerceAtLeast(u))
+            fun readout(t: String, l: Float, r: Float) =
+                label(t, (l + r) / 2f, cy + 15f * u, 42f * u, bold = true,
+                    maxWidth = (r - l - 156f * u).coerceAtLeast(24f * u))
             fun temp(key: String, l: Float, r: Float, name: String) {
                 pill(l, r); caption(name, l, r)
                 button(l + 46f * u, "−") { stepTemp(key, -.5f) }
                 button(r - 46f * u, "+") { stepTemp(key, .5f) }
-                val t = value(key)?.let { if (it % 1f == 0f) "${it.toInt()}.0°" else String.format(Locale.US, "%.1f°", it) } ?: "—"
-                label(t, (l + r) / 2f, cy + 16f * u, 44f * u, bold = true)
+                readout(ClimateStripReadout.temperature(value(key)), l, r)
             }
             fun vent(key: String, l: Float, r: Float, name: String) {
-                val level = value(key)?.toInt() ?: 0
-                pill(l, r, level > 0); caption(name, l, r)
+                val level = value(key)?.toInt()?.takeIf { it in 0..3 }
+                val active = level != null && level > 0
+                pill(l, r, active); caption(name, l, r)
+                buttons += RectF(l, 0f, r, h) to { cycleVent(key) }
+                if (level == null || level == 0) {
+                    val state = if (level == 0) context.getString(R.string.aa_gwm_climate_seat_off) else ClimateStripReadout.UNAVAILABLE
+                    label(state, (l + r) / 2f, cy + 10f * u, 27f * u, muted, bold = true, maxWidth = (r - l - 12f * u).coerceAtLeast(u))
+                    return
+                }
                 val x = (l + r) / 2f
                 // Seat outline with air marks, then one bar per level.
-                stroke.color = if (level > 0) accent else Color.rgb(190, 200, 215); stroke.strokeWidth = 4f * u
+                stroke.color = accent; stroke.strokeWidth = 4f * u
                 canvas.drawLine(x - 34f * u, cy + 18f * u, x - 10f * u, cy + 18f * u, stroke)
                 canvas.drawLine(x - 34f * u, cy + 18f * u, x - 38f * u, cy - 18f * u, stroke)
                 for (i in 0 until 3) {
@@ -300,26 +316,20 @@ object GwmClimateBar {
                     val bh = (12f + i * 8f) * u
                     canvas.drawRoundRect(RectF(bx, cy + 18f * u - bh, bx + 9f * u, cy + 18f * u), 3f * u, 3f * u, fill)
                 }
-                buttons += RectF(l, 0f, r, h) to { cycleVent(key) }
             }
 
             fun fan(l: Float, r: Float) {
-                val ac = (value(AC) ?: 0f) > .5f
-                pill(l, r); caption(if (ac) "FAN  ·  A/C ON" else "FAN", l, r)
+                val ac = ClimateStripReadout.acState(value(AC))
+                val captionId = when (ac) {
+                    true -> R.string.aa_gwm_climate_fan_ac_on
+                    false -> R.string.aa_gwm_climate_fan_ac_off
+                    null -> R.string.aa_gwm_climate_fan
+                }
+                pill(l, r)
+                caption(context.getString(captionId), l, r, highlighted = ac == true)
                 button(l + 46f * u, "−") { stepFan(-1) }
                 button(r - 46f * u, "+") { stepFan(1) }
-                val speed = value(FAN)?.toInt() ?: 0
-                val bars = 7
-                val bw = 10f * u
-                val gap = 6f * u
-                val total = bars * bw + (bars - 1) * gap
-                var bx = (l + r) / 2f - total / 2f
-                for (i in 0 until bars) {
-                    val bh = (10f + i * 4.5f) * u
-                    fill.color = if (i < speed) accent else Color.rgb(50, 66, 90)
-                    canvas.drawRoundRect(RectF(bx, cy + 20f * u - bh, bx + bw, cy + 20f * u), 3f * u, 3f * u, fill)
-                    bx += bw + gap
-                }
+                readout(ClimateStripReadout.fan(value(FAN)), l, r)
             }
 
             // Evenly across the width. Right-hand drive: passenger on the left, driver on the right.
@@ -333,7 +343,7 @@ object GwmClimateBar {
 
             // Volume uses the car's own volume keys, so no level here; the car shows its own.
             val (vl, vr) = edges[0]
-            pill(vl, vr); caption("VOLUME", vl, vr)
+            pill(vl, vr); caption(context.getString(R.string.aa_gwm_climate_volume), vl, vr)
             button(vl + 46f * u, "−") { stepVolume(-1) }
             button(vr - 46f * u, "+") { stepVolume(1) }
             val sx = (vl + vr) / 2f
@@ -345,11 +355,11 @@ object GwmClimateBar {
             canvas.drawPath(speaker, fill)
             stroke.color = Color.rgb(235, 240, 248); stroke.strokeWidth = 3f * u
             for (r in listOf(12f, 22f)) canvas.drawArc(RectF(sx + 4f * u - r * u, cy - r * u, sx + 4f * u + r * u, cy + r * u), -45f, 90f, false, stroke)
-            temp(PASS_TEMP, edges[1].first, edges[1].second, "PASSENGER")
-            vent(PASS_VENT, edges[2].first, edges[2].second, "SEAT")
+            temp(PASS_TEMP, edges[1].first, edges[1].second, context.getString(R.string.aa_gwm_climate_passenger))
+            vent(PASS_VENT, edges[2].first, edges[2].second, context.getString(R.string.aa_gwm_climate_seat))
             fan(edges[3].first, edges[3].second)
-            vent(DRIVER_VENT, edges[4].first, edges[4].second, "SEAT")
-            temp(DRIVER_TEMP, edges[5].first, edges[5].second, "DRIVER")
+            vent(DRIVER_VENT, edges[4].first, edges[4].second, context.getString(R.string.aa_gwm_climate_seat))
+            temp(DRIVER_TEMP, edges[5].first, edges[5].second, context.getString(R.string.aa_gwm_climate_driver))
         }
 
         @SuppressLint("ClickableViewAccessibility")
@@ -362,5 +372,21 @@ object GwmClimateBar {
             }
             return true
         }
+    }
+}
+
+/** Display-only formatting. Missing readings should never look like a confirmed Off state. */
+internal object ClimateStripReadout {
+    const val UNAVAILABLE = "—"
+    fun temperature(value: Float?): String = value?.takeIf { it in 16f..32f }
+        ?.let { String.format(Locale.US, "%.1f°C", it) } ?: UNAVAILABLE
+
+    fun fan(value: Float?): String = value?.takeIf { it in 0f..7f && it % 1f == 0f }
+        ?.let { "${it.toInt()}/7" } ?: UNAVAILABLE
+
+    fun acState(value: Float?): Boolean? = when (value) {
+        0f -> false
+        1f -> true
+        else -> null
     }
 }

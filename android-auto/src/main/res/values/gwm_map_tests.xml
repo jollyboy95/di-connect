@@ -33,4 +33,12 @@
     <string name="aa_gwm_cluster_hevc_note">Asks the phone for the dashboard map as H.265, using the car’s hardware HEVC decoder. Sharper for the same data. Turn off if the dashboard map goes black or stutters. Restart the head unit to apply.</string>
     <string name="aa_gwm_climate_bar">Climate strip on the centre screen (experimental)</string>
     <string name="aa_gwm_climate_bar_note">A slim strip under Android Auto with temperature and seat ventilation for both seats, and volume for the passenger. Android Auto keeps its controls above it. Restart the head unit to apply.</string>
+    <string name="aa_gwm_climate_fan">Fan</string>
+    <string name="aa_gwm_climate_fan_ac_on">Fan · A/C on</string>
+    <string name="aa_gwm_climate_fan_ac_off">Fan · A/C off</string>
+    <string name="aa_gwm_climate_volume">Volume</string>
+    <string name="aa_gwm_climate_passenger">Passenger</string>
+    <string name="aa_gwm_climate_driver">Driver</string>
+    <string name="aa_gwm_climate_seat">Seat</string>
+    <string name="aa_gwm_climate_seat_off">Off</string>
 </resources>
