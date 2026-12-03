@@ -77,6 +77,21 @@ class DiConnectUiPreviewTest {
 
     @Test fun themes() = capture("themes") { ReflectionHelpers.setField(it, "page", "themes") }
 
+    @Test fun themeGalleryFullLargeFont() = captureThemeGallery("full", "eucalypt-tour")
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w600dp-h360dp-land-xhdpi")
+    fun themeGalleryCompactArabicLargeFont() = captureThemeGallery("compact-ar", "midnight-sapphire")
+
+    private fun captureThemeGallery(size: String, theme: String) {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        capture("themes-gallery-$size", scrollTo = com.shilapi.xcertplay.host.R.string.di_connect_theme_in_use,
+            afterAnchorDp = 72) {
+            ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, theme)
+            ReflectionHelpers.setField(it, "page", "themes")
+        }
+    }
+
     // Di-Connect 2.0 Home preview (phase 1): drawn directly at the head unit's 1920x1080.
     private fun home2(name: String, width: Int = 1920, height: Int = 1080, setup: (HomeDashboardView) -> Unit) {
         val view = HomeDashboardView(org.robolectric.RuntimeEnvironment.getApplication())
@@ -357,7 +372,7 @@ class DiConnectUiPreviewTest {
         return try { view.onTouchEvent(event) } finally { event.recycle() }
     }
 
-    private fun capture(name: String, scrollTo: Int? = null, open: (DiPlayActivity) -> Unit) {
+    private fun capture(name: String, scrollTo: Int? = null, afterAnchorDp: Int = 0, open: (DiPlayActivity) -> Unit) {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
         try {
@@ -384,7 +399,8 @@ class DiConnectUiPreviewTest {
                 val scroll = generateSequence(row.parent) { it.parent }.filterIsInstance<ScrollView>().first()
                 val rect = Rect(0, 0, row.width, row.height)
                 scroll.offsetDescendantRectToMyCoords(row, rect)
-                scroll.scrollTo(0, (rect.bottom - scroll.height + scroll.paddingBottom).coerceAtLeast(0))
+                val afterAnchorPx = (afterAnchorDp * metrics.density).toInt()
+                scroll.scrollTo(0, (rect.bottom - scroll.height + scroll.paddingBottom + afterAnchorPx).coerceAtLeast(0))
                 assertTrue(rect.top >= scroll.scrollY)
                 assertTrue(rect.bottom <= scroll.scrollY + scroll.height)
             }

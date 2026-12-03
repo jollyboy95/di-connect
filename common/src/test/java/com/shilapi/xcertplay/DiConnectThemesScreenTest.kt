@@ -2,8 +2,10 @@ package com.shilapi.xcertplay
 
 import android.view.View
 import android.view.ViewGroup
+import android.widget.HorizontalScrollView
 import android.widget.TextView
 import com.shilapi.xcertplay.host.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,11 +17,14 @@ import org.robolectric.util.ReflectionHelpers
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "en-w1000dp-h700dp")
 class DiConnectThemesScreenTest {
-    private fun texts(activity: DiPlayActivity): List<String> {
+    private fun views(activity: DiPlayActivity): Sequence<View> {
         val root = activity.findViewById<ViewGroup>(android.R.id.content)
         fun walk(v: View): Sequence<View> = sequence { yield(v); if (v is ViewGroup) for (i in 0 until v.childCount) yieldAll(walk(v.getChildAt(i))) }
-        return walk(root).filterIsInstance<TextView>().map { it.text.toString() }.toList()
+        return walk(root)
     }
+
+    private fun texts(activity: DiPlayActivity) =
+        views(activity).filterIsInstance<TextView>().map { it.text.toString() }.toList()
 
     @Test fun homeHasThemesAndRestartAndTheTabsSwitchTheGallery() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
@@ -42,6 +47,37 @@ class DiConnectThemesScreenTest {
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
             shown = texts(activity)
             assertTrue(activity.getString(R.string.di_connect_theme_glass) in shown)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w480dp-h320dp-land-xhdpi")
+    fun newSwatchesAreReachableAndKeepProjectionChoicesIndependent() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, ClusterConnection.ANDROID_AUTO, ClusterThemes.MODERN)
+            ClusterThemeStore.select(activity, ClusterConnection.CARPLAY, ClusterThemes.GLASS)
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+
+            fun swatch(name: String) = views(activity).filterIsInstance<TextView>()
+                .first { it.contentDescription?.toString() == name && it.parent.parent is HorizontalScrollView }
+            assertTrue(swatch("Eucalypt Tour").performClick())
+            assertTrue(swatch("Eucalypt Tour").isSelected)
+            assertEquals("eucalypt-tour", ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
+
+            val carPlayTab = activity.getString(R.string.di_connect_carplay)
+            views(activity).filterIsInstance<TextView>().first { it.text.toString() == carPlayTab }.performClick()
+            val sportCategory = activity.getString(R.string.di_connect_theme_category_sport)
+            views(activity).filterIsInstance<TextView>().first { it.text.toString() == sportCategory }.performClick()
+            assertTrue(swatch("Midnight Sapphire").performClick())
+            assertTrue(swatch("Midnight Sapphire").isSelected)
+            assertEquals("midnight-sapphire", ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
+            assertEquals("eucalypt-tour", ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
         } finally {
             controller.pause().stop().destroy()
         }

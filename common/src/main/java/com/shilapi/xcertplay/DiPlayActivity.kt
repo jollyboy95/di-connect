@@ -6918,16 +6918,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             .groupBy { ClusterThemeFamilies.key(it) }.values.toList()
         val categories = ThemeCategory.entries.filter { c -> families.any { it.first().category == c } }
         val shown = themesCategory?.takeIf { it in categories } ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
-        content.addView(android.widget.HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row().apply {
-                categories.forEachIndexed { index, category ->
-                    if (index > 0) addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                    addView(button(getString(themeCategoryName(category)), category == shown) { themesCategory = category; render() },
-                        LinearLayout.LayoutParams(-2, dp(if (compact) 44 else 52)))
-                }
-            })
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+        val categoryRow = row()
+        var selectedCategoryView: View? = null
+        categories.forEachIndexed { index, category ->
+            if (index > 0) categoryRow.addView(gap())
+            val active = category == shown
+            val tab = button(getString(themeCategoryName(category)), active) { themesCategory = category; render() }
+                .apply { isSelected = active }
+            if (active) selectedCategoryView = tab
+            categoryRow.addView(tab, LinearLayout.LayoutParams(-2, dp(if (compact) 44 else 52)))
+        }
+        content.addView(themeOptionStrip(categoryRow, selectedCategoryView),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
         ThemeCategory.entries.forEach { category ->
             if (category != shown) return@forEach
             val themes = families.filter { it.first().category == category }
@@ -6951,6 +6953,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
         })
     }
+
+    /** Keep the chosen option on-screen when the gallery rebuilds, without clipping the rest. */
+    private fun themeOptionStrip(options: LinearLayout, selectedOption: View?) =
+        android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(options, android.widget.FrameLayout.LayoutParams(-2, -2))
+            if (selectedOption != null) doOnLayout {
+                scrollTo(selectedOption.left - (width - selectedOption.width) / 2, 0)
+            }
+        }
 
     private fun themeCategoryName(category: ThemeCategory) = when (category) {
         ThemeCategory.EVERYDAY -> R.string.di_connect_theme_category_everyday
@@ -7003,19 +7015,22 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             addView(label(theme.name, 17, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
             if (selected) addView(label(getString(R.string.di_connect_theme_in_use), 14, ACCENT, true))
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        // Colour choices for a design: one numbered dot per theme, filled with its accent colour.
-        if (family.size > 1) card.addView(row().apply {
-            gravity = Gravity.CENTER_VERTICAL
+        // Colour choices stay reachable when the card is narrower than the swatches.
+        if (family.size > 1) {
+            val swatches = row().apply { gravity = Gravity.CENTER_VERTICAL }
+            var selectedSwatch: View? = null
             family.forEachIndexed { i, variant ->
-                if (i > 0) addView(View(this@DiPlayActivity), LinearLayout.LayoutParams(dp(10), 1))
+                if (i > 0) swatches.addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
                 val current = variant.id == theme.id
                 val accent = variant.accent or 0xFF000000.toInt()
-                addView(android.widget.TextView(this@DiPlayActivity).apply {
+                val swatch = android.widget.TextView(this).apply {
                     text = "${i + 1}"
                     gravity = Gravity.CENTER
                     textSize = 15f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    setTextColor(if (androidx.core.graphics.ColorUtils.calculateLuminance(accent) > .5) Color.BLACK else Color.WHITE)
+                    val darkContrast = androidx.core.graphics.ColorUtils.calculateContrast(Color.BLACK, accent)
+                    val lightContrast = androidx.core.graphics.ColorUtils.calculateContrast(Color.WHITE, accent)
+                    setTextColor(if (darkContrast >= lightContrast) Color.BLACK else Color.WHITE)
                     background = android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL
                         setColor(accent)
@@ -7024,10 +7039,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     contentDescription = variant.name
                     isClickable = true
                     isFocusable = true
+                    isSelected = current
                     setOnClickListener { chooseTheme(variant, connection) }
-                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                }
+                if (current) selectedSwatch = swatch
+                swatches.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)))
             }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            card.addView(themeOptionStrip(swatches, selectedSwatch),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        }
         // The photo button lives on the Co-Pilot card itself, so it is right where the driver taps.
         if (theme.speed == ClusterTheme.Speed.DOG_TAG) {
             card.addView(button(getString(R.string.di_connect_theme_choose_photo), true) {
