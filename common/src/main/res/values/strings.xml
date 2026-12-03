@@ -1125,6 +1125,7 @@
     <string name="di_connect_off">Off</string>
     <string name="di_connect_theme_choose_photo">Choose co-pilot photo</string>
     <string name="di_connect_theme_photo_failed">That picture could not be opened. Try another photo.</string>
+    <string name="di_connect_theme_open_in_use">In use: %1$s</string>
     <string name="di_connect_theme_search">Search themes</string>
     <string name="di_connect_theme_search_hint">Enter a theme name or colour</string>
     <string name="di_connect_theme_clear_search">Clear search</string>

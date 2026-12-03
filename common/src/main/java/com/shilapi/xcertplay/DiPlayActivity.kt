@@ -964,7 +964,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun render() = render(appearanceOnly = false)
 
-    private fun render(appearanceOnly: Boolean, preferredFocusTag: Any? = null) {
+    private fun render(appearanceOnly: Boolean, preferredFocusTag: Any? = null, revealThemeId: String? = null) {
         enforceInterfaceSize()
         refreshAppearance()
         applyWindowAppearance()
@@ -984,7 +984,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // A restore still waiting for layout keeps its target: the old page was never laid out.
         val sameDestination = renderedPage == page &&
             (page != "settings" || renderedSettingsCategory == settingsCategory)
-        val previousScrollY = (pendingScrollY ?: rootScroll?.scrollY)?.takeIf { sameDestination }
+        val previousScrollY = (pendingScrollY ?: rootScroll?.scrollY)?.takeIf { sameDestination && revealThemeId == null }
         // The rail is one destination even when its selected category changes.
         val keepRailPosition = renderedPage == "settings" && page == "settings"
         val previousRailScrollY = (pendingRailScrollY ?: settingsRailScroll?.scrollY)
@@ -1034,7 +1034,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             when (page) {
                 "connection" -> connectionSetup(content)
                 "setup" -> setupGuide(content)
-                "themes" -> themes(content)
+                "themes" -> themes(content, revealThemeId)
                 "settings" -> settingsCategoryContent(content)
                 "backup" -> backup(content)
                 else -> home(content)
@@ -6831,7 +6831,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             .setNegativeButton(getString(R.string.cancel), null).show()
     }
 
-    private fun themes(content: LinearLayout) {
+    private fun themes(content: LinearLayout, revealThemeId: String?) {
         val compact = isCompactLayout
         val same = ClusterThemeStore.sameForBoth(this)
         val connection = if (themesTab == 0) ClusterConnection.ANDROID_AUTO else ClusterConnection.CARPLAY
@@ -6929,6 +6929,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val favourites = ClusterThemeStore.favourites(this)
         val searching = themesQuery.isNotEmpty()
         val optionHeight = dp(if (compact) 44 else 52)
+        if (selectedFamilyCategory != null) {
+            content.addView(button(getString(R.string.di_connect_theme_open_in_use, selected.name), false) {
+                themesQuery = ""
+                themesFavouritesOnly = false
+                themesCategory = selectedFamilyCategory
+                render(appearanceOnly = false, revealThemeId = selected.id)
+            }, matchButton(SETTINGS_BLOCK_GAP_DP, if (compact) 48 else 56))
+        }
         content.addView(row().apply {
             addView(button(getString(R.string.di_connect_theme_search), searching) { showThemeSearch() },
                 LinearLayout.LayoutParams(0, optionHeight, 1f))
@@ -6989,6 +6997,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     val tile = if (family == null || theme == null) View(this)
                         else themeCard(theme, connection, theme.id == selected.id, family, favourites)
                     line.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
+                    if (theme != null && theme.id == revealThemeId) {
+                        rootScroll?.let { scroll ->
+                            scroll.doOnLayout {
+                                if (rootScroll === scroll && tile.isAttachedToWindow) {
+                                    val bounds = android.graphics.Rect()
+                                    tile.getDrawingRect(bounds)
+                                    scroll.offsetDescendantRectToMyCoords(tile, bounds)
+                                    scroll.scrollTo(0, bounds.top - scroll.paddingTop)
+                                }
+                            }
+                        }
+                    }
                 }
                 content.addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
             }

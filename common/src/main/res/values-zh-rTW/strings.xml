@@ -1082,6 +1082,7 @@
     <string name="di_connect_off">關</string>
     <string name="di_connect_theme_choose_photo">選擇副駕駛照片</string>
     <string name="di_connect_theme_photo_failed">無法開啟這張圖片。請換一張照片。</string>
+    <string name="di_connect_theme_open_in_use">使用中：%1$s</string>
     <string name="di_connect_theme_search">搜尋主題</string>
     <string name="di_connect_theme_search_hint">輸入主題名稱或配色</string>
     <string name="di_connect_theme_clear_search">清除搜尋</string>

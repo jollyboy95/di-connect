@@ -173,6 +173,40 @@ class DiConnectThemesScreenTest {
 
     @Test
     @Config(qualifiers = "en-w480dp-h320dp-land-xhdpi")
+    fun inUseShortcutReturnsToTheSelectedVariantInItsFamilyCategory() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, ClusterConnection.ANDROID_AUTO, ClusterThemes.MODERN)
+            ClusterThemeStore.select(activity, ClusterConnection.CARPLAY, "midnight-sapphire")
+            ClusterThemeStore.setFavourites(activity, mapOf(ClusterThemes.MODERN to true))
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+
+            fun tap(text: String) {
+                assertTrue(views(activity).filterIsInstance<TextView>()
+                    .first { it.isClickable && it.text.toString() == text }.performClick())
+            }
+            tap(activity.getString(R.string.di_connect_carplay))
+            tap(activity.getString(R.string.di_connect_theme_favourites))
+            assertTrue(activity.getString(R.string.di_connect_theme_favourites_empty) in texts(activity))
+            tap(activity.getString(R.string.di_connect_theme_open_in_use, "Midnight Sapphire"))
+            val luxury = activity.getString(R.string.di_connect_theme_category_luxury)
+            assertTrue(views(activity).filterIsInstance<TextView>()
+                .any { it.isSelected && it.text.toString() == luxury })
+            assertTrue(views(activity).filterIsInstance<TextView>()
+                .any { it.isSelected && it.contentDescription?.toString() == "Midnight Sapphire" })
+            assertEquals(ClusterThemes.MODERN, ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
+            assertEquals("midnight-sapphire", ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
+            assertEquals(setOf(ClusterThemes.MODERN), ClusterThemeStore.favourites(activity))
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w480dp-h320dp-land-xhdpi")
     fun newSwatchesAreReachableAndKeepProjectionChoicesIndependent() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()

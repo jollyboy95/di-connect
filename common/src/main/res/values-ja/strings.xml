@@ -1124,6 +1124,7 @@
     <string name="di_connect_off">オフ</string>
     <string name="di_connect_theme_choose_photo">副操縦士の写真を選ぶ</string>
     <string name="di_connect_theme_photo_failed">この画像を開けませんでした。別の写真をお試しください。</string>
+    <string name="di_connect_theme_open_in_use">使用中：%1$s</string>
     <string name="di_connect_theme_search">テーマを検索</string>
     <string name="di_connect_theme_search_hint">テーマ名や色を入力</string>
     <string name="di_connect_theme_clear_search">検索をクリア</string>
