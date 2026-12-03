@@ -6597,6 +6597,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private var themesTab = 0
     /** The category the gallery shows; null until the driver picks one (then the theme in use decides). */
     private var themesCategory: ThemeCategory? = null
+    private var themesFavouritesOnly = false
 
     /** A theme file the driver picked: read it (small files only) and add its themes. */
     private val themeFilePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
@@ -6924,33 +6925,52 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             ?.firstOrNull()?.category
         val shown = themesCategory?.takeIf { it in categories }
             ?: selectedFamilyCategory ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
+        val favourites = ClusterThemeStore.favourites(this)
         val categoryRow = row()
-        var selectedCategoryView: View? = null
-        categories.forEachIndexed { index, category ->
-            if (index > 0) categoryRow.addView(gap())
-            val active = category == shown
-            val tab = button(getString(themeCategoryName(category)), active) { themesCategory = category; render() }
-                .apply { isSelected = active }
+        val optionHeight = dp(if (compact) 44 else 52)
+        val favouritesTab = button(getString(R.string.di_connect_theme_favourites), themesFavouritesOnly) {
+            themesFavouritesOnly = true
+            render()
+        }.apply { isSelected = themesFavouritesOnly }
+        categoryRow.addView(favouritesTab, LinearLayout.LayoutParams(-2, optionHeight))
+        var selectedCategoryView: View? = favouritesTab.takeIf { themesFavouritesOnly }
+        categories.forEach { category ->
+            categoryRow.addView(gap())
+            val active = !themesFavouritesOnly && category == shown
+            val tab = button(getString(themeCategoryName(category)), active) {
+                themesFavouritesOnly = false
+                themesCategory = category
+                render()
+            }.apply { isSelected = active }
             if (active) selectedCategoryView = tab
-            categoryRow.addView(tab, LinearLayout.LayoutParams(-2, dp(if (compact) 44 else 52)))
+            categoryRow.addView(tab, LinearLayout.LayoutParams(-2, optionHeight))
         }
         content.addView(themeOptionStrip(categoryRow, selectedCategoryView),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
-        ThemeCategory.entries.forEach { category ->
-            if (category != shown) return@forEach
-            val themes = families.filter { it.first().category == category }
-            if (themes.isEmpty()) return@forEach
-            content.addView(label(getString(themeCategoryName(category)), 18, TEXT, true).apply {
+        val visibleFamilies = if (themesFavouritesOnly) {
+            // Use the same compatibility filter as the rest of the gallery; keep distinct pinned colours.
+            families.flatten().filter { it.id in favourites }.map { listOf(it) }
+        } else {
+            families.filter { it.first().category == shown }
+        }
+        if (themesFavouritesOnly && visibleFamilies.isEmpty()) {
+            content.addView(label(getString(R.string.di_connect_theme_favourites_empty), 16, MUTED).apply {
                 setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             })
-            themes.chunked(columns).forEach { group ->
+        } else if (visibleFamilies.isNotEmpty()) {
+            val heading = if (themesFavouritesOnly) R.string.di_connect_theme_favourites else themeCategoryName(checkNotNull(shown))
+            content.addView(label(getString(heading), 18, TEXT, true).apply {
+                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+            })
+            visibleFamilies.chunked(columns).forEach { group ->
                 val line = row()
                 for (index in 0 until columns) {
-                    if (index > 0) line.addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
+                    if (index > 0) line.addView(gap())
                     val family = group.getOrNull(index)
                     val theme = family?.firstOrNull { it.id == selected.id } ?: family?.first()
-                    line.addView(if (family == null || theme == null) View(this) else themeCard(theme, connection, theme.id == selected.id, family),
-                        LinearLayout.LayoutParams(0, -2, 1f))
+                    val tile = if (family == null || theme == null) View(this)
+                        else themeCard(theme, connection, theme.id == selected.id, family, favourites)
+                    line.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
                 }
                 content.addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
             }
@@ -6991,7 +7011,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun themeCard(theme: ClusterTheme, connection: ClusterConnection, selected: Boolean,
-                          family: List<ClusterTheme> = listOf(theme)): View {
+                          family: List<ClusterTheme>, favourites: Set<String>): View {
         val card = column().apply {
             background = rounded(SURFACE, if (selected) ACCENT else BORDER)
             setPadding(dp(10), dp(10), dp(10), dp(12))
@@ -7054,6 +7074,37 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             card.addView(themeOptionStrip(swatches, selectedSwatch),
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
         }
+        val pinned = theme.id in favourites
+        val favouriteAction = when {
+            family.size > 1 -> R.string.di_connect_theme_manage_favourites
+            pinned -> R.string.di_connect_theme_unpin
+            else -> R.string.di_connect_theme_pin
+        }
+        card.addView(button(getString(favouriteAction), false) {
+            if (family.size > 1) {
+                val checked = BooleanArray(family.size) { family[it].id in favourites }
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.di_connect_theme_manage_favourites)
+                    .setMultiChoiceItems(family.map { it.name }.toTypedArray(), checked) { _, index, value ->
+                        checked[index] = value
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        val pins = family.mapIndexed { index, variant -> variant.id to checked[index] }.toMap()
+                        ClusterThemeStore.setFavourites(this, pins)
+                        render()
+                    }.show()
+            } else {
+                ClusterThemeStore.setFavourites(this, mapOf(theme.id to !pinned))
+                render()
+            }
+        }.apply {
+            contentDescription = getString(when (favouriteAction) {
+                R.string.di_connect_theme_manage_favourites -> R.string.di_connect_theme_manage_favourites_named
+                R.string.di_connect_theme_unpin -> R.string.di_connect_theme_unpin_named
+                else -> R.string.di_connect_theme_pin_named
+            }, theme.name)
+        }, matchButton(CONTROL_GAP_DP, 48))
         // The photo button lives on the Co-Pilot card itself, so it is right where the driver taps.
         if (theme.speed == ClusterTheme.Speed.DOG_TAG) {
             card.addView(button(getString(R.string.di_connect_theme_choose_photo), true) {

@@ -243,6 +243,19 @@ internal object ClusterThemeStore {
     private const val CO_PILOT_SIZE = 384
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    // Gallery-only preference: pin the exact variant, without touching either active theme.
+    private const val KEY_FAVOURITES = "cluster_theme_favourites"
+
+    fun favourites(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_FAVOURITES, emptySet()).orEmpty().toSet()
+
+    fun setFavourites(context: Context, pins: Map<String, Boolean>) {
+        val current = favourites(context)
+        val updated = current.toMutableSet()
+        pins.forEach { (id, pinned) -> if (pinned) updated.add(id) else updated.remove(id) }
+        if (updated != current) prefs(context).edit().putStringSet(KEY_FAVOURITES, updated).apply()
+    }
+
     private fun key(connection: ClusterConnection) =
         if (connection == ClusterConnection.ANDROID_AUTO) KEY_ANDROID_AUTO else KEY_CARPLAY
 

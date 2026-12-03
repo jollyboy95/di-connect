@@ -1,5 +1,7 @@
 package com.shilapi.xcertplay
 
+import android.app.AlertDialog
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
@@ -7,11 +9,14 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.shilapi.xcertplay.host.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
@@ -65,6 +70,58 @@ class DiConnectThemesScreenTest {
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
             shown = texts(activity)
             assertTrue(activity.getString(R.string.di_connect_theme_glass) in shown)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test fun favouritesPinAnExactColourWithoutApplyingItAndFilterForTheConnection() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, ClusterConnection.ANDROID_AUTO, ClusterThemes.MODERN)
+            ClusterThemeStore.select(activity, ClusterConnection.CARPLAY, ClusterThemes.GLASS)
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+
+            fun clickText(title: Int) {
+                assertTrue(views(activity).filterIsInstance<TextView>()
+                    .first { it.isClickable && it.text.toString() == activity.getString(title) }.performClick())
+            }
+            fun clickAction(description: Int, name: String) {
+                assertTrue(views(activity).first {
+                    it.isClickable && it.contentDescription?.toString() == activity.getString(description, name)
+                }.performClick())
+            }
+            val modern = activity.getString(R.string.di_connect_theme_modern)
+            clickText(R.string.di_connect_theme_favourites)
+            assertTrue(activity.getString(R.string.di_connect_theme_favourites_empty) in texts(activity))
+            clickText(R.string.di_connect_theme_category_everyday)
+            clickAction(R.string.di_connect_theme_pin_named, modern)
+            clickAction(R.string.di_connect_theme_manage_favourites_named, "Horizon")
+            val dialog = ShadowAlertDialog.getLatestAlertDialog()
+            val colours = dialog.listView
+            val index = (0 until colours.count).first { colours.getItemAtPosition(it).toString() == "Eucalypt Tour" }
+            colours.setItemChecked(index, true)
+            colours.performItemClick(null, index, colours.adapter.getItemId(index))
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(setOf(ClusterThemes.MODERN, "eucalypt-tour"), ClusterThemeStore.favourites(activity))
+            clickText(R.string.di_connect_theme_favourites)
+            assertTrue("Eucalypt Tour" in texts(activity))
+            assertFalse("Horizon" in texts(activity))
+            clickText(R.string.di_connect_carplay)
+            assertFalse(views(activity).any {
+                it.contentDescription?.toString() == activity.getString(R.string.di_connect_theme_unpin_named, modern)
+            })
+            clickText(R.string.di_connect_android_auto)
+            clickAction(R.string.di_connect_theme_unpin_named, "Eucalypt Tour")
+            assertFalse("Eucalypt Tour" in texts(activity))
+            assertEquals(setOf(ClusterThemes.MODERN), ClusterThemeStore.favourites(activity))
+            assertEquals(ClusterThemes.MODERN, ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
+            assertEquals(ClusterThemes.GLASS, ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
         } finally {
             controller.pause().stop().destroy()
         }

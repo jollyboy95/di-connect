@@ -1125,6 +1125,14 @@
     <string name="di_connect_off">Off</string>
     <string name="di_connect_theme_choose_photo">Choose co-pilot photo</string>
     <string name="di_connect_theme_photo_failed">That picture could not be opened. Try another photo.</string>
+    <string name="di_connect_theme_favourites">Favourites</string>
+    <string name="di_connect_theme_favourites_empty">No favourites for this view yet. Open a category to add a theme or pick your favourite colours.</string>
+    <string name="di_connect_theme_manage_favourites">Favourite colours</string>
+    <string name="di_connect_theme_manage_favourites_named">Choose favourite colours for %1$s</string>
+    <string name="di_connect_theme_pin">Add to favourites</string>
+    <string name="di_connect_theme_unpin">Remove from favourites</string>
+    <string name="di_connect_theme_pin_named">Add %1$s to favourites</string>
+    <string name="di_connect_theme_unpin_named">Remove %1$s from favourites</string>
     <string name="di_connect_theme_category_everyday">Everyday</string>
     <string name="di_connect_theme_category_tech">Tech-inspired</string>
     <string name="di_connect_theme_category_luxury">Luxury car-inspired</string>
