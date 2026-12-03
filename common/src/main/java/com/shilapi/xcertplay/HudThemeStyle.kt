@@ -33,7 +33,7 @@ internal data class HudThemeStyle(
                 if (theme == cachedTheme) cached
                 else forTheme(theme).also { cachedTheme = theme; cached = it }
             }
-            val color = ClusterThemeStore.textColor(context)?.let(::lift) ?: return base
+            val color = ClusterThemeStore.textColor(context, hud = true)?.let(::lift) ?: return base
             return base.copy(text = color, muted = color)
         }
 

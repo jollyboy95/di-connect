@@ -144,7 +144,7 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         text.typeface = medium
         text.textSize = size
         text.letterSpacing = 0.14f
-        text.color = label
+        text.color = ClusterThemeStore.projectedTextColor(context, label)
     }
 
     private fun valuePaint(size: Float, face: Typeface = regular) {
@@ -277,9 +277,9 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         val info = infoParts(next).joinToString("   ·   ")
         if (info.isNotEmpty()) {
             valuePaint(ch * 0.128f)
-            text.color = secondary
+            text.color = ClusterThemeStore.projectedTextColor(context, secondary)
             canvas.drawText(fit(info, left + cw - ch * 0.13f - (left + ch * 0.13f)), left + ch * 0.13f, top + ch * 0.86f, text)
-            text.color = Color.WHITE
+            text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
         }
     }
 
@@ -323,10 +323,10 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         info.artist?.takeIf { it.isNotBlank() }?.let { artist ->
             valuePaint(h * .022f, regular)
             text.letterSpacing = .03f
-            text.color = secondary
+            text.color = ClusterThemeStore.projectedTextColor(context, secondary)
             canvas.drawText(fit(artist.uppercase(Locale.getDefault()), inner), box.centerX(), barTop + h * .08f, text)
             text.letterSpacing = 0f
-            text.color = Color.WHITE
+            text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
         }
         text.textAlign = Paint.Align.LEFT
     }
@@ -391,7 +391,7 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         canvas.drawLine(meter.centerX(), meter.top-h*.006f, meter.centerX(),
             meter.bottom+h*.006f, stroke.apply { strokeWidth = h*.003f })
         valuePaint(h*.018f, medium)
-        text.color = label
+        text.color = ClusterThemeStore.projectedTextColor(context, label)
         text.letterSpacing = .12f
         text.textAlign = Paint.Align.LEFT
         canvas.drawText("CHARGE", meter.left, h*.684f, text)
@@ -406,7 +406,7 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
             else -> CHARGE_TEXT
         }
         canvas.drawText(kw?.let { formatKw(it) } ?: "—", meter.centerX(), h*.687f, text)
-        text.color = Color.WHITE
+        text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
     }
 
     private fun drawPump(canvas: Canvas, left: Float, top: Float, size: Float) {

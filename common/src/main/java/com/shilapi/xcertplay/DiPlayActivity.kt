@@ -593,6 +593,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         if (!GwmMode.active(this)) return
 
+        listOf(false, true).forEach { hud ->
+            val title = getString(if (hud) R.string.settings_gwm_hud_text_color else R.string.settings_gwm_cluster_text_color)
+            val value = ClusterThemeStore.textColor(this, hud)?.let { String.format(Locale.US, "#%06X", it and 0xFFFFFF) }
+                ?: getString(R.string.settings_gwm_text_color_original)
+            card.addView(button("$title · $value", false) { projectedTextColorPicker(hud) }, matchButton(CONTROL_GAP_DP, 56))
+        }
+
         val displays = getSystemService(android.hardware.display.DisplayManager::class.java)?.displays.orEmpty()
             .filter { it.displayId != android.view.Display.DEFAULT_DISPLAY }
         val selected = GwmMode.selectedClusterDisplayId(this)
@@ -6643,10 +6650,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
      * The theme engine's screen: Android Auto and CarPlay tabs over one gallery grouped by
      * category. Each preview is drawn by the real renderer. A choice applies to the cluster at once.
      */
-    private fun projectedTextColorPicker() {
-        var draft = ClusterThemeStore.textColor(this)
+    private fun projectedTextColorPicker(hud: Boolean) {
+        var draft = ClusterThemeStore.textColor(this, hud)
         val body = column().apply { setPadding(dp(24), dp(12), dp(24), dp(12)) }
-        val preview = label("88 km/h  ·  300 m", 32, Color.WHITE, true).apply {
+        val preview = label(if (hud) "300 m  ·  9:45" else "88 km/h  ·  523 km", 32, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             setBackgroundColor(Color.BLACK)
         }
@@ -6658,7 +6665,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         fun refresh() {
             val color = draft
             preview.setTextColor(color?.let(HudThemeStyle::lift) ?: Color.WHITE)
-            summary.text = if (color == null) "Original theme" else String.format(Locale.US, "#%06X", color and 0xFFFFFF)
+            summary.text = if (color == null) getString(R.string.settings_gwm_text_color_original) else String.format(Locale.US, "#%06X", color and 0xFFFFFF)
         }
         fun pick(color: Int?) {
             draft = color
@@ -6703,10 +6710,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         body.addView(button(getString(R.string.reset), false) { pick(null) }, matchButton(10, 52))
         body.addView(label("Dark colors are brightened for projection. Adjust while parked.", 14, MUTED))
         pick(draft)
-        appDialogBuilder().setTitle("Projected text color")
+        appDialogBuilder().setTitle(getString(if (hud) R.string.settings_gwm_hud_text_color else R.string.settings_gwm_cluster_text_color))
             .setView(ScrollView(this).apply { addView(body) })
             .setPositiveButton(getString(R.string.save)) { _, _ ->
-                ClusterThemeStore.saveTextColor(this, draft)
+                ClusterThemeStore.saveTextColor(this, hud, draft)
                 render()
             }
             .setNegativeButton(getString(R.string.cancel), null).show()
@@ -6728,7 +6735,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             }
         })
         // Options in one row, then the actions in another, so the gallery starts higher on the screen.
-        content.addView(button("Projected text color", false) { projectedTextColorPicker() }, matchButton(CONTROL_GAP_DP, 56))
+        listOf(false, true).forEach { hud ->
+            val title = getString(if (hud) R.string.settings_gwm_hud_text_color else R.string.settings_gwm_cluster_text_color)
+            val value = ClusterThemeStore.textColor(this, hud)?.let { String.format(Locale.US, "#%06X", it and 0xFFFFFF) }
+                ?: getString(R.string.settings_gwm_text_color_original)
+            content.addView(button("$title · $value", false) { projectedTextColorPicker(hud) }, matchButton(CONTROL_GAP_DP, 56))
+        }
         val hudFollows = ClusterThemeStore.hudFollowsTheme(this)
         val directions = ClusterThemeStore.directionsCard(this)
         val rowHeight = dp(if (compact) 48 else 56)

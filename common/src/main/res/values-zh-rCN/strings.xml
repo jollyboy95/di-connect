@@ -1147,4 +1147,7 @@
     <string name="settings_home_theme_night">夜间</string>
     <string name="settings_home_theme_headlights">跟随车灯</string>
     <string name="settings_home_theme_description">如果车辆未报告车灯状态，此选项会在 19:00 至 06:00 使用夜间主题。</string>
+    <string name="settings_gwm_cluster_text_color">仪表盘文字颜色</string>
+    <string name="settings_gwm_hud_text_color">抬头显示文字颜色</string>
+    <string name="settings_gwm_text_color_original">原始主题</string>
 </resources>

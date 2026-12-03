@@ -1177,4 +1177,7 @@
     <string name="settings_home_theme_night">Notte</string>
     <string name="settings_home_theme_headlights">Segui i fari</string>
     <string name="settings_home_theme_description">Se l’auto non comunica lo stato dei fari, questa opzione usa il tema notturno dalle 19:00 alle 06:00.</string>
+    <string name="settings_gwm_cluster_text_color">Colore testo quadro strumenti</string>
+    <string name="settings_gwm_hud_text_color">Colore testo HUD</string>
+    <string name="settings_gwm_text_color_original">Tema originale</string>
 </resources>

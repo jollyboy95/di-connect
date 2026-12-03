@@ -1189,4 +1189,7 @@
     <string name="settings_home_theme_night">夜間</string>
     <string name="settings_home_theme_headlights">ヘッドライトに連動</string>
     <string name="settings_home_theme_description">車両がヘッドライトの状態を通知しない場合、この設定では19:00から06:00まで夜間テーマを使います。</string>
+    <string name="settings_gwm_cluster_text_color">メーターパネルの文字色</string>
+    <string name="settings_gwm_hud_text_color">HUDの文字色</string>
+    <string name="settings_gwm_text_color_original">元のテーマ</string>
 </resources>

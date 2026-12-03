@@ -42,6 +42,18 @@ internal class GwmClusterLayerView(context: Context, private val settings: GwmSe
     private var guidance: BydGuidance? = null
     private var music = GwmMusicState.Snapshot()
     private var stopMusic: (() -> Unit)? = null
+    // The host and embedded AA renderer share this application preference.
+    private val colorPrefs = context.applicationContext.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE)
+    private val colorListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "cluster_display_text_color") post { invalidate() }
+    }
+    private fun textColor(original: Int): Int {
+        if (!colorPrefs.contains("cluster_display_text_color")) return original
+        val hsv = FloatArray(3)
+        Color.colorToHSV(colorPrefs.getInt("cluster_display_text_color", Color.WHITE), hsv)
+        hsv[2] = maxOf(hsv[2], .85f)
+        return Color.HSVToColor(255, hsv)
+    }
 
     private val sans = Typeface.create("sans-serif", Typeface.NORMAL)
     private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -86,6 +98,7 @@ internal class GwmClusterLayerView(context: Context, private val settings: GwmSe
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        colorPrefs.registerOnSharedPreferenceChangeListener(colorListener)
         stopMusic = GwmMusicState.observe {
             music = it
             invalidate()
@@ -93,6 +106,7 @@ internal class GwmClusterLayerView(context: Context, private val settings: GwmSe
     }
 
     override fun onDetachedFromWindow() {
+        colorPrefs.unregisterOnSharedPreferenceChangeListener(colorListener)
         stopMusic?.invoke()
         stopMusic = null
         removeCallbacks(tick)
@@ -129,12 +143,12 @@ internal class GwmClusterLayerView(context: Context, private val settings: GwmSe
         text.textSize = bh * 0.70f
         text.textAlign = Paint.Align.RIGHT
         val speed = data?.speedKph
-        text.color = if (speed != null) Color.WHITE else faint
+        text.color = if (speed != null) textColor(Color.WHITE) else faint
         canvas.drawText(speed?.roundToInt()?.toString() ?: DASH, cx + bh * 0.30f, baseline, text)
         text.typeface = medium
         text.textSize = bh * 0.24f
         text.textAlign = Paint.Align.LEFT
-        text.color = dim
+        text.color = textColor(dim)
         // The adapter can answer with no values at all; that is "no data", not a live reading.
         val anyValue = data != null && (data.speedKph != null || data.fuelPercent != null ||
             data.rangeKm != null || data.odometerKm != null)
@@ -150,7 +164,7 @@ internal class GwmClusterLayerView(context: Context, private val settings: GwmSe
         val left = w * FUEL_LEFT
         val icon = bh * 0.38f
         val fuel = data?.fuelPercent
-        drawPump(canvas, left, mid - icon / 2f, icon, if (fuel != null) Color.WHITE else faint)
+        drawPump(canvas, left, mid - icon / 2f, icon, if (fuel != null) textColor(Color.WHITE) else faint)
         val barLeft = left + icon * 1.35f
         val barW = w * 0.07f
         val barH = bh * 0.07f
@@ -164,7 +178,7 @@ internal class GwmClusterLayerView(context: Context, private val settings: GwmSe
         text.typeface = medium
         text.textSize = bh * 0.28f
         text.textAlign = Paint.Align.LEFT
-        text.color = if (range != null) Color.WHITE else faint
+        text.color = if (range != null) textColor(Color.WHITE) else faint
         canvas.drawText(range?.let { String.format(Locale.getDefault(), "%d km", it.roundToInt()) } ?: "$DASH km",
             barLeft + barW + w * 0.014f, mid + bh * 0.10f, text)
 
@@ -174,11 +188,11 @@ internal class GwmClusterLayerView(context: Context, private val settings: GwmSe
         text.textAlign = Paint.Align.RIGHT
         val value = odo?.let { NumberFormat.getIntegerInstance().format(it.roundToInt()) + " km" } ?: "$DASH km"
         val right = w - w * 0.022f
-        text.color = if (odo != null) Color.WHITE else faint
+        text.color = if (odo != null) textColor(Color.WHITE) else faint
         canvas.drawText(value, right, mid + bh * 0.09f, text)
-        text.color = dim
+        text.color = textColor(dim)
         canvas.drawText("ODO  ", right - text.measureText(value), mid + bh * 0.09f, text)
-        text.color = Color.WHITE
+        text.color = textColor(Color.WHITE)
     }
 
     private fun drawNavigation(canvas: Canvas, next: BydGuidance, w: Float, h: Float) {
@@ -209,7 +223,7 @@ internal class GwmClusterLayerView(context: Context, private val settings: GwmSe
 
         val textLeft = left + ch * 0.66f
         val textWidth = left + cw - ch * 0.10f - textLeft
-        text.color = Color.WHITE
+        text.color = textColor(Color.WHITE)
         text.textAlign = Paint.Align.LEFT
         text.typeface = bold
         text.textSize = ch * 0.20f
@@ -256,16 +270,16 @@ internal class GwmClusterLayerView(context: Context, private val settings: GwmSe
         val textWidth = left + mw - mh * 0.10f - textLeft
         if (textWidth <= 0f) return
         text.textAlign = Paint.Align.LEFT
-        text.color = Color.WHITE
+        text.color = textColor(Color.WHITE)
         text.typeface = bold
         text.textSize = mh * 0.16f
         canvas.drawText(fit(title, textWidth), textLeft, top + mh * 0.36f, text)
         info.artist?.takeIf { it.isNotBlank() }?.let { artist ->
             text.typeface = sans
             text.textSize = mh * 0.135f
-            text.color = dim
+            text.color = textColor(dim)
             canvas.drawText(fit(artist, textWidth), textLeft, top + mh * 0.58f, text)
-            text.color = Color.WHITE
+            text.color = textColor(Color.WHITE)
         }
         val duration = info.durationMillis?.takeIf { it > 0 } ?: return
         val elapsed = info.positionNow() ?: return

@@ -198,21 +198,27 @@ internal object ClusterThemeStore {
     private const val KEY_CARPLAY = "cluster_theme_carplay"
     private const val KEY_SAME = "cluster_theme_same_for_both"
     private const val KEY_HUD = "cluster_theme_hud_follows"
-    private const val KEY_TEXT_COLOR = "cluster_projected_text_color"
+    // Preserve the previous shared choice on the HUD, where it was already visible.
+    private const val KEY_HUD_TEXT_COLOR = "cluster_projected_text_color"
+    private const val KEY_CLUSTER_TEXT_COLOR = "cluster_display_text_color"
 
-    fun textColor(context: Context): Int? = prefs(context).let {
-        if (it.contains(KEY_TEXT_COLOR)) it.getInt(KEY_TEXT_COLOR, -1) else null
+    private fun textColorKey(hud: Boolean) = if (hud) KEY_HUD_TEXT_COLOR else KEY_CLUSTER_TEXT_COLOR
+
+    fun textColor(context: Context, hud: Boolean): Int? = prefs(context).let {
+        val key = textColorKey(hud)
+        if (it.contains(key)) it.getInt(key, -1) else null
     }
 
-    fun saveTextColor(context: Context, color: Int?) {
+    fun saveTextColor(context: Context, hud: Boolean, color: Int?) {
         val edit = prefs(context).edit()
-        if (color == null) edit.remove(KEY_TEXT_COLOR) else edit.putInt(KEY_TEXT_COLOR, color or 0xFF000000.toInt())
+        val key = textColorKey(hud)
+        if (color == null) edit.remove(key) else edit.putInt(key, color or 0xFF000000.toInt())
         edit.apply()
     }
 
-    // Black cannot emit light on the HUD. Keep dark choices readable instead of hiding digits.
+    // Keep dark choices readable on the cluster without changing other paint colors.
     fun projectedTextColor(context: Context, original: Int): Int =
-        textColor(context)?.let { HudThemeStyle.lift(it) } ?: original
+        textColor(context, hud = false)?.let { HudThemeStyle.lift(it) } ?: original
 
     private const val KEY_PACKS = "cluster_theme_packs_changed"
     private const val KEY_DIRECTIONS = "cluster_theme_directions_card"
@@ -310,7 +316,7 @@ internal object ClusterThemeStore {
         val prefs = prefs(context)
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == KEY_ANDROID_AUTO || key == KEY_CARPLAY || key == KEY_SAME || key == KEY_HUD ||
-                key == KEY_TEXT_COLOR || key == KEY_PACKS || key == KEY_DIRECTIONS || key == CO_PILOT_FILE ||
+                key == KEY_HUD_TEXT_COLOR || key == KEY_CLUSTER_TEXT_COLOR || key == KEY_PACKS || key == KEY_DIRECTIONS || key == CO_PILOT_FILE ||
                 key?.startsWith(KEY_CARD_PREFIX) == true) changed()
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)

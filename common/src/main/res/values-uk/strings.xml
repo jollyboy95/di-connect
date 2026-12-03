@@ -1099,4 +1099,7 @@
     <string name="settings_home_theme_night">Ніч</string>
     <string name="settings_home_theme_headlights">За станом фар</string>
     <string name="settings_home_theme_description">Якщо авто не передає стан фар, цей режим вмикає нічну тему з 19:00 до 06:00.</string>
+    <string name="settings_gwm_cluster_text_color">Колір тексту панелі приладів</string>
+    <string name="settings_gwm_hud_text_color">Колір тексту HUD</string>
+    <string name="settings_gwm_text_color_original">Початкова тема</string>
 </resources>

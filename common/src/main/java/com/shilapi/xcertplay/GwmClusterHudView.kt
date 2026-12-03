@@ -149,7 +149,7 @@ internal class GwmClusterHudView(context: Context) : View(context) {
         text.typeface = medium
         text.textSize = size
         text.letterSpacing = 0.14f
-        text.color = label
+        text.color = ClusterThemeStore.projectedTextColor(context, label)
     }
 
     private fun valuePaint(size: Float, face: Typeface = regular) {
@@ -277,9 +277,9 @@ internal class GwmClusterHudView(context: Context) : View(context) {
         val info = infoParts(next).joinToString("   ·   ")
         if (info.isNotEmpty()) {
             valuePaint(ch * 0.128f)
-            text.color = secondary
+            text.color = ClusterThemeStore.projectedTextColor(context, secondary)
             canvas.drawText(fit(info, left + cw - ch * 0.13f - (left + ch * 0.13f)), left + ch * 0.13f, top + ch * 0.86f, text)
-            text.color = Color.WHITE
+            text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
         }
     }
 
@@ -315,9 +315,9 @@ internal class GwmClusterHudView(context: Context) : View(context) {
         canvas.drawText(fit(title, textWidth), textLeft, top + mh * 0.36f, text)
         info.artist?.takeIf { it.isNotBlank() }?.let { artist ->
             valuePaint(mh * 0.13f, light)
-            text.color = secondary
+            text.color = ClusterThemeStore.projectedTextColor(context, secondary)
             canvas.drawText(fit(artist, textWidth), textLeft, top + mh * 0.57f, text)
-            text.color = Color.WHITE
+            text.color = ClusterThemeStore.projectedTextColor(context, Color.WHITE)
         }
         val duration = info.durationMillis?.takeIf { it > 0 } ?: return
         var elapsed = info.elapsedMillis ?: return

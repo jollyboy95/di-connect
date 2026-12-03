@@ -1190,4 +1190,7 @@
     <string name="settings_home_theme_night">Night</string>
     <string name="settings_home_theme_headlights">Follow headlights</string>
     <string name="settings_home_theme_description">Follow headlights switches Home to night from 7 pm to 6 am when the car does not report headlight state.</string>
+    <string name="settings_gwm_cluster_text_color">Cluster text color</string>
+    <string name="settings_gwm_hud_text_color">HUD text color</string>
+    <string name="settings_gwm_text_color_original">Original theme</string>
 </resources>

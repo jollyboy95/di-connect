@@ -1087,4 +1087,7 @@
     <string name="settings_home_theme_night">Noche</string>
     <string name="settings_home_theme_headlights">Seguir los faros</string>
     <string name="settings_home_theme_description">Si el coche no informa del estado de los faros, esta opción activa el tema nocturno de 19:00 a 06:00.</string>
+    <string name="settings_gwm_cluster_text_color">Color del texto del cuadro de instrumentos</string>
+    <string name="settings_gwm_hud_text_color">Color del texto del HUD</string>
+    <string name="settings_gwm_text_color_original">Tema original</string>
 </resources>
