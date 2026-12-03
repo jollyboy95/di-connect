@@ -184,6 +184,30 @@ class ClusterThemesRenderTest {
         }
     }
 
+    @Test fun galleryArtworkExamples() {
+        val output = File("build/reports/gwm-cluster/themes/gallery").apply { mkdirs() }
+        val cases = listOf(
+            ClusterThemes.MODERN to ClusterConnection.ANDROID_AUTO,
+            ClusterThemes.GLASS to ClusterConnection.CARPLAY,
+            "eucalypt-tour" to ClusterConnection.ANDROID_AUTO,
+            "midnight-sapphire" to ClusterConnection.CARPLAY,
+            "centre-stage" to ClusterConnection.ANDROID_AUTO,
+        )
+        cases.forEach { (id, connection) ->
+            val theme = requireNotNull(ClusterThemes.byId(id))
+            val image = ClusterThemePreview.render(context, theme, connection, 720, 270)
+            try {
+                for (x in 0 until image.width step 24) for (y in 0 until image.height step 24)
+                    assertEquals("Transparent gallery pixel for $id at ($x, $y)", 255, Color.alpha(image.getPixel(x, y)))
+                File(output, "$id.png").outputStream().use {
+                    assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally {
+                image.recycle()
+            }
+        }
+    }
+
     @Test fun theHudTakesEachThemesColourButStaysReadable() {
         for (theme in ClusterThemes.all) {
             val style = HudThemeStyle.forTheme(theme)

@@ -50,6 +50,14 @@ jobs:
             common/build/reports/tests/
             common/build/reports/gwm-cluster/themes/
             common/build/reports/di-connect-ui/
+      - name: Upload gallery artwork examples
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiConnect-H7-gallery-artwork
+          path: |
+            common/build/reports/gwm-cluster/themes/gallery/*.png
+            common/build/reports/di-connect-ui/themes-gallery-*.png
       - name: Upload source-only APK
         uses: actions/upload-artifact@v4
         with:

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import android.os.SystemClock
 import android.view.View
@@ -120,14 +121,14 @@ internal object ClusterThemePreview {
     fun render(context: Context, theme: ClusterTheme, connection: ClusterConnection, width: Int, height: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        drawMap(canvas, width.toFloat(), height.toFloat(), connection)
+        drawMap(canvas, width.toFloat(), height.toFloat(), theme.mapWindow)
         val view = ClusterThemeFrame.create(context, theme, connection, preview = true)
         val sample = GwmVehicleData.Snapshot(54f, "D", 58f, 523f, 19f, SystemClock.elapsedRealtime(), 34868f, 35f)
-        val guidance = ClusterTurnGuidance(3, 0, 300, "Pacific Hwy", arrivalEpochSeconds = System.currentTimeMillis() / 1000 + 1500)
+        val guidance = ClusterTurnGuidance(3, 0, 300, "Harbour Road", arrivalEpochSeconds = System.currentTimeMillis() / 1000 + 1500)
         when (view) {
             is ThemedClusterView -> {
                 view.setSnapshot(sample); view.setGuidance(guidance)
-                view.setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title = "Joy.", artist = "RAYE",
+                view.setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title = "Blue Hour", artist = "Demo Track",
                     durationMillis = 200_000L, elapsedMillis = 90_000L, playing = false)))
             }
             is GwmAndroidAutoClusterView -> view.setSnapshot(sample)
@@ -141,46 +142,80 @@ internal object ClusterThemePreview {
     }
 
     /**
-     * A quiet night map: dark water and land, faint streets, the route and, on Android Auto, a dim
-     * stand-in for Google's card. Kept dark on purpose so each theme's own instruments stand out.
+     * A fictional harbour map in a low-contrast palette. The road hierarchy and map window
+     * resemble a projection without imitating either provider's UI or inventing a provider card.
      */
-    private fun drawMap(canvas: Canvas, w: Float, h: Float, connection: ClusterConnection) {
+    private fun drawMap(canvas: Canvas, width: Float, h: Float, window: Pair<Float, Float>?) {
+        val left = width * (window?.first ?: 0f)
+        val right = width * (window?.second ?: 1f)
+        val w = right - left
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.shader = LinearGradient(0f, 0f, w, h, Color.rgb(16, 22, 32), Color.rgb(22, 30, 42), Shader.TileMode.CLAMP)
+        canvas.drawColor(Color.rgb(12, 19, 26))
+        canvas.save()
+        canvas.clipRect(left, 0f, right, h)
+        canvas.translate(left, 0f)
+        paint.shader = LinearGradient(0f, 0f, w, h, Color.rgb(24, 35, 43), Color.rgb(32, 43, 50), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, paint)
         paint.shader = null
-        // Water.
-        paint.color = Color.rgb(12, 26, 46)
-        val water = android.graphics.Path().apply {
-            moveTo(w * .55f, 0f); cubicTo(w * .62f, h * .3f, w * .78f, h * .2f, w, h * .38f)
-            lineTo(w, 0f); close()
+
+        val harbour = Path().apply {
+            moveTo(w * .50f, 0f)
+            cubicTo(w * .59f, h * .08f, w * .61f, h * .24f, w * .72f, h * .25f)
+            cubicTo(w * .85f, h * .26f, w * .82f, h * .43f, w, h * .47f)
+            lineTo(w, 0f)
+            close()
         }
-        canvas.drawPath(water, paint)
-        // Parks.
-        paint.color = Color.rgb(24, 40, 34)
-        canvas.drawRoundRect(w * .3f, h * .58f, w * .4f, h * .8f, h * .03f, h * .03f, paint)
-        canvas.drawRoundRect(w * .62f, h * .7f, w * .72f, h * .92f, h * .03f, h * .03f, paint)
-        // Streets.
+        paint.color = Color.rgb(17, 32, 43)
+        canvas.drawPath(harbour, paint)
+        fun greenSpace(vararg points: Float) {
+            paint.color = Color.rgb(28, 47, 44)
+            canvas.drawPath(mapPath(w, h, *points).apply { close() }, paint)
+        }
+        greenSpace(.08f, .24f, .22f, .18f, .28f, .36f, .23f, .46f, .12f, .40f)
+        greenSpace(.68f, .70f, .77f, .61f, .86f, .67f, .87f, .81f, .78f, .91f, .67f, .86f)
+
+        fun road(color: Int, stroke: Float, vararg points: Float) =
+            drawMapStroke(canvas, paint, mapPath(w, h, *points), color, h * stroke)
+
+        val lane = Color.rgb(48, 59, 66)
+        road(lane, .003f, -.03f, .31f, .14f, .45f, .25f, .46f, .32f, .35f, .40f, .31f)
+        road(lane, .003f, -.03f, .57f, .12f, .52f, .25f, .61f, .36f, .59f, .43f, .49f)
+        road(lane, .003f, .02f, .84f, .19f, .76f, .30f, .82f, .46f, .78f, .52f, .64f)
+        road(lane, .003f, .13f, 1.05f, .19f, .76f, .14f, .45f, .23f, .10f)
+        road(lane, .003f, .29f, 1.05f, .35f, .76f, .32f, .55f, .36f, .44f, .34f, .08f)
+        road(lane, .003f, .48f, 1.05f, .50f, .87f, .60f, .73f, .59f, .56f, .68f, .44f)
+        road(lane, .003f, .59f, .91f, .77f, .91f, .91f, .78f, 1.02f, .80f)
+        road(lane, .003f, .67f, .57f, .77f, .61f, .88f, .59f, .92f, .50f, 1.01f, .53f)
+        road(lane, .003f, .88f, 1.03f, .87f, .81f, .92f, .69f, .92f, .50f)
+
+        val arterial = Color.rgb(65, 78, 84)
+        road(arterial, .005f, -.03f, .73f, .12f, .66f, .28f, .69f, .43f, .60f, .57f, .64f, .71f, .55f, .85f, .53f, 1.02f, .63f)
+        road(arterial, .005f, .36f, -.04f, .40f, .20f, .44f, .31f, .51f, .42f, .58f, .42f, .69f, .34f, .79f, .40f)
+        road(arterial, .005f, .41f, 1.04f, .45f, .87f, .51f, .76f, .57f, .64f, .55f, .50f, .51f, .42f)
+        road(arterial, .005f, .61f, 1.04f, .65f, .82f, .71f, .74f, .87f, .71f, 1.02f, .87f)
+
+        val route = mapPath(w, h, .48f, .82f, .51f, .76f, .57f, .64f, .55f, .50f, .51f, .42f, .44f, .31f, .40f, .20f)
+        drawMapStroke(canvas, paint, route, Color.rgb(16, 32, 42), h * .026f)
+        drawMapStroke(canvas, paint, route, Color.rgb(98, 161, 189), h * .011f)
+        paint.color = Color.rgb(22, 43, 56)
+        canvas.drawCircle(w * .48f, h * .82f, h * .019f, paint)
+        paint.color = Color.rgb(169, 219, 236)
+        canvas.drawCircle(w * .48f, h * .82f, h * .010f, paint)
+        canvas.restore()
+    }
+
+    private fun mapPath(w: Float, h: Float, vararg points: Float) = Path().apply {
+        moveTo(w * points[0], h * points[1])
+        for (i in 2 until points.size step 2) lineTo(w * points[i], h * points[i + 1])
+    }
+
+    private fun drawMapStroke(canvas: Canvas, paint: Paint, path: Path, color: Int, width: Float) {
+        paint.color = color
         paint.style = Paint.Style.STROKE
-        paint.color = Color.argb(46, 200, 214, 235)
-        paint.strokeWidth = h * .004f
-        for (i in 0 until 14) canvas.drawLine(w * (.02f + i * .075f), 0f, w * (.08f + i * .07f), h, paint)
-        for (i in 0 until 7) canvas.drawLine(0f, h * (.08f + i * .15f), w, h * (.04f + i * .15f), paint)
-        // Route.
-        paint.color = Color.argb(90, 80, 200, 255)
-        paint.strokeWidth = h * .03f
-        canvas.drawLine(w * .44f, h, w * .47f, h * .12f, paint)
-        paint.color = Color.rgb(80, 200, 255)
-        paint.strokeWidth = h * .012f
-        canvas.drawLine(w * .44f, h, w * .47f, h * .12f, paint)
+        paint.strokeWidth = width
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        canvas.drawPath(path, paint)
         paint.style = Paint.Style.FILL
-        paint.color = Color.WHITE
-        canvas.drawCircle(w * .448f, h * .72f, h * .018f, paint)
-        if (connection == ClusterConnection.ANDROID_AUTO) {
-            paint.color = Color.rgb(28, 92, 72)
-            canvas.drawRoundRect(w * .772f, h * .44f, w * .95f, h * .56f, h * .02f, h * .02f, paint)
-            paint.color = Color.rgb(26, 28, 32)
-            canvas.drawRoundRect(w * .772f, h * .55f, w * .95f, h * .63f, h * .02f, h * .02f, paint)
-        }
     }
 }

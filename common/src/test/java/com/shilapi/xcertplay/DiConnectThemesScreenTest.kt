@@ -3,6 +3,7 @@ package com.shilapi.xcertplay
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.shilapi.xcertplay.host.R
 import org.junit.Assert.assertEquals
@@ -25,6 +26,23 @@ class DiConnectThemesScreenTest {
 
     private fun texts(activity: DiPlayActivity) =
         views(activity).filterIsInstance<TextView>().map { it.text.toString() }.toList()
+
+    @Test fun hotspotCardOffersSettingsAlongsideTheReadOnlyBandCheck() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            val card = LinearLayout(activity)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "gwmHotspotControls",
+                ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, card))
+            val actions = (0 until card.childCount).mapNotNull { card.getChildAt(it) as? TextView }
+                .filter { it.isClickable }.map { it.text.toString() }
+            val check = actions.indexOf(activity.getString(R.string.settings_gwm_hotspot_5ghz_now))
+            assertTrue(check >= 0)
+            assertEquals(activity.getString(R.string.open_car_hotspot_settings), actions.getOrNull(check + 1))
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
 
     @Test fun homeHasThemesAndRestartAndTheTabsSwitchTheGallery() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
