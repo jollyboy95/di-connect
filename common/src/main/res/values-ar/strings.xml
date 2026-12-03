@@ -1082,6 +1082,7 @@
     <string name="di_connect_update_wrong_signer">هذا التنزيل ليس إصدارًا من Di-Connect موقّعًا بمفتاحك، لذلك لم يُثبَّت.</string>
     <string name="settings_gwm_hotspot_5ghz">التحقق من نطاق نقطة اتصال السيارة (تجريبي)</string>
     <string name="settings_gwm_hotspot_5ghz_description">يتحقق من نطاق نقطة الاتصال عند بدء التشغيل ويبلغ عما إذا كانت تعمل على 5 غيغاهرتز فقط. اضبط النطاق في إعدادات نقطة اتصال السيارة.</string>
+    <string name="settings_gwm_hotspot_band_help">إذا عاد النطاق إلى الوضع التلقائي، فافتح إعدادات نقطة اتصال السيارة واختر 5 غيغاهرتز إن كان متاحًا. ثم أعد الفحص. لا يغيّر الفحص النطاق.</string>
     <string name="settings_gwm_hotspot_5ghz_now">التحقق من نطاق نقطة الاتصال الآن</string>
     <string name="settings_gwm_climate_test">اختبار التكييف (تجريبي)</string>
     <string name="settings_gwm_climate_test_description">يتحقق مما إذا كان Di-Connect يستطيع تغيير التكييف: درجة واحدة لجهة السائق أو تشغيل المكيّف وإيقافه، ثم يقرأ القيمة مجددًا. استخدمه والسيارة متوقفة.</string>

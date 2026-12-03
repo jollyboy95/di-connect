@@ -1123,6 +1123,7 @@
     <string name="di_connect_update_wrong_signer">Questo download non è una build di Di-Connect firmata con la tua chiave, quindi non è stato installato.</string>
     <string name="settings_gwm_hotspot_5ghz">Verifica la banda dell’hotspot dell’auto (sperimentale)</string>
     <string name="settings_gwm_hotspot_5ghz_description">Controlla la banda all’avvio e indica se l’hotspot funziona solo a 5 GHz. Imposta la banda nelle impostazioni dell’hotspot dell’auto.</string>
+    <string name="settings_gwm_hotspot_band_help">Se la banda torna su Automatico, apri le impostazioni dell’hotspot dell’auto e seleziona 5 GHz, se disponibile. Poi ripeti il controllo. Il controllo non modifica la banda.</string>
     <string name="settings_gwm_hotspot_5ghz_now">Verifica la banda ora</string>
     <string name="settings_gwm_climate_test">Test climatizzazione (sperimentale)</string>
     <string name="settings_gwm_climate_test_description">Verifica se Di-Connect può cambiare il clima: un grado lato guida, oppure A/C acceso e spento, poi rilegge il valore. Usalo a veicolo fermo.</string>

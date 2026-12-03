@@ -1045,6 +1045,7 @@
     <string name="di_connect_update_wrong_signer">Це завантаження не є збіркою Di-Connect, підписаною вашим ключем, тому його не встановлено.</string>
     <string name="settings_gwm_hotspot_5ghz">Перевіряти діапазон точки доступу авто (експериментально)</string>
     <string name="settings_gwm_hotspot_5ghz_description">Під час запуску перевіряє діапазон і повідомляє, чи працює точка доступу лише на 5 ГГц. Діапазон можна вибрати в налаштуваннях точки доступу авто.</string>
+    <string name="settings_gwm_hotspot_band_help">Якщо діапазон скидається на «Авто», відкрийте налаштування точки доступу автомобіля та виберіть 5 ГГц, якщо цей варіант доступний. Потім повторіть перевірку. Перевірка не змінює діапазон.</string>
     <string name="settings_gwm_hotspot_5ghz_now">Перевірити діапазон зараз</string>
     <string name="settings_gwm_climate_test">Перевірка клімату (експериментально)</string>
     <string name="settings_gwm_climate_test_description">Перевіряє, чи може Di-Connect змінювати клімат: один градус з боку водія або вмикання й вимикання A/C, потім зчитує значення. Використовуйте на стоянці.</string>
