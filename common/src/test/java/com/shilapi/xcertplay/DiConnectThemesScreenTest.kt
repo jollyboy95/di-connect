@@ -1,6 +1,5 @@
 package com.shilapi.xcertplay
 
-import android.app.AlertDialog
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -102,10 +101,9 @@ class DiConnectThemesScreenTest {
             clickAction(R.string.di_connect_theme_manage_favourites_named, "Horizon")
             val dialog = ShadowAlertDialog.getLatestAlertDialog()
             val colours = dialog.listView
-            val index = (0 until colours.count).first { colours.getItemAtPosition(it).toString() == "Eucalypt Tour" }
-            colours.setItemChecked(index, true)
-            colours.performItemClick(null, index, colours.adapter.getItemId(index))
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            val action = activity.getString(R.string.di_connect_theme_pin_named, "Eucalypt Tour")
+            val index = (0 until colours.count).first { colours.getItemAtPosition(it).toString() == action }
+            assertTrue(colours.performItemClick(null, index, colours.adapter.getItemId(index)))
             shadowOf(Looper.getMainLooper()).idle()
 
             assertEquals(setOf(ClusterThemes.MODERN, "eucalypt-tour"), ClusterThemeStore.favourites(activity))

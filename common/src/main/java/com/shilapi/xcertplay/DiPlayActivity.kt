@@ -7082,18 +7082,19 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         card.addView(button(getString(favouriteAction), false) {
             if (family.size > 1) {
-                val checked = BooleanArray(family.size) { family[it].id in favourites }
+                val choices = family.map { variant ->
+                    getString(if (variant.id in favourites) R.string.di_connect_theme_unpin_named
+                        else R.string.di_connect_theme_pin_named, variant.name)
+                }.toTypedArray()
                 AlertDialog.Builder(this)
                     .setTitle(R.string.di_connect_theme_manage_favourites)
-                    .setMultiChoiceItems(family.map { it.name }.toTypedArray(), checked) { _, index, value ->
-                        checked[index] = value
+                    .setItems(choices) { _, index ->
+                        val id = family[index].id
+                        ClusterThemeStore.setFavourites(this, mapOf(id to (id !in favourites)))
+                        render()
                     }
                     .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        val pins = family.mapIndexed { index, variant -> variant.id to checked[index] }.toMap()
-                        ClusterThemeStore.setFavourites(this, pins)
-                        render()
-                    }.show()
+                    .show()
             } else {
                 ClusterThemeStore.setFavourites(this, mapOf(theme.id to !pinned))
                 render()

@@ -1082,6 +1082,14 @@
     <string name="di_connect_off">關</string>
     <string name="di_connect_theme_choose_photo">選擇副駕駛照片</string>
     <string name="di_connect_theme_photo_failed">無法開啟這張圖片。請換一張照片。</string>
+    <string name="di_connect_theme_favourites">收藏</string>
+    <string name="di_connect_theme_favourites_empty">這個頁面還沒有收藏。開啟分類即可收藏主題或挑選喜歡的配色。</string>
+    <string name="di_connect_theme_manage_favourites">收藏配色</string>
+    <string name="di_connect_theme_manage_favourites_named">選擇 %1$s 的收藏配色</string>
+    <string name="di_connect_theme_pin">加入收藏</string>
+    <string name="di_connect_theme_unpin">移除收藏</string>
+    <string name="di_connect_theme_pin_named">將 %1$s 加入收藏</string>
+    <string name="di_connect_theme_unpin_named">將 %1$s 從收藏中移除</string>
     <string name="di_connect_theme_category_everyday">日常</string>
     <string name="di_connect_theme_category_tech">科技風</string>
     <string name="di_connect_theme_category_luxury">豪華車風</string>

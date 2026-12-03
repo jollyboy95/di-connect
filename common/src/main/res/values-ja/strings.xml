@@ -1124,6 +1124,14 @@
     <string name="di_connect_off">オフ</string>
     <string name="di_connect_theme_choose_photo">副操縦士の写真を選ぶ</string>
     <string name="di_connect_theme_photo_failed">この画像を開けませんでした。別の写真をお試しください。</string>
+    <string name="di_connect_theme_favourites">お気に入り</string>
+    <string name="di_connect_theme_favourites_empty">この表示にお気に入りはまだありません。カテゴリーを開いて、テーマや好きな色を追加できます。</string>
+    <string name="di_connect_theme_manage_favourites">お気に入りの色</string>
+    <string name="di_connect_theme_manage_favourites_named">%1$s のお気に入りの色を選ぶ</string>
+    <string name="di_connect_theme_pin">お気に入りに追加</string>
+    <string name="di_connect_theme_unpin">お気に入りから削除</string>
+    <string name="di_connect_theme_pin_named">%1$s をお気に入りに追加</string>
+    <string name="di_connect_theme_unpin_named">%1$s をお気に入りから削除</string>
     <string name="di_connect_theme_category_everyday">デイリー</string>
     <string name="di_connect_theme_category_tech">テック風</string>
     <string name="di_connect_theme_category_luxury">高級車風</string>
