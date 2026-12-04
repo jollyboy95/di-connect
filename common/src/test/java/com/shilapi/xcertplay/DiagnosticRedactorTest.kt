@@ -5,6 +5,32 @@ import org.junit.Test
 import java.nio.file.Files
 
 class DiagnosticRedactorTest {
+    @Test fun bluetoothAudioDiagnosticsKeepCountsButNotDeviceNames() {
+        val oldLine = "Car Bluetooth audio: start A2DP connected=[Alex] phone, 测试手机]"
+        val count = "Car Bluetooth audio: start A2DP connectedCount=2"
+        val empty = "Car Bluetooth audio: start HFP connected=[]"
+        val masked = "Car Bluetooth audio: start A2DP connected=[redacted]"
+        assertEquals(masked, DiagnosticRedactor.redact(oldLine))
+        assertEquals(count, DiagnosticRedactor.redact(count))
+        assertEquals(empty, DiagnosticRedactor.redact(empty))
+        val folder = Files.createTempDirectory("diconnect-bt-report").toFile()
+        try {
+            val file = folder.resolve("session.log")
+            SessionLogFile(file).use { log ->
+                log.reset("started")
+                log.append(oldLine)
+                log.append(count)
+            }
+            val report = file.readText()
+            assertTrue(report.contains(masked))
+            assertTrue(report.contains(count))
+            assertFalse(report.contains("Alex"))
+            assertFalse(report.contains("测试手机"))
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     @Test fun additionalTroubleshootingMetadataSurvivesSavedReportWithoutPayloads() {
         val lines = listOf(
             "wireless startup elapsedMs=10000 authenticated=true wifiConfigs=2 startRequests=1 tcpAccepted=0 sessionActive=false waitingFor=WiFi_discovery_or_AirPlay_TCP startRequestAgeMs=9000 firstTcpAfterStartMs=none",

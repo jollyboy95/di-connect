@@ -1,0 +1,53 @@
+name: DiConnect H7 compatibility
+on:
+  push:
+    branches: ['dot/h7-compat-research']
+permissions:
+  contents: read
+concurrency:
+  group: dot-h7-compat
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358 ndk;29.0.14206865 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check connection policy, navigation and privacy
+        run: |
+          bash ./gradlew :android-auto:testDebugUnitTest \
+            --tests '*GwmMapExperimentsTest' --tests '*BydNavigationMapperTest' \
+            --tests '*PrivateDiagnosticExportTest' --tests '*LatestNavigationOutputTest' \
+            --tests '*VideoKeyframeScannerTest' --tests '*WarmRelaunchKeyframePolicyTest' \
+            --stacktrace --console=plain --no-configuration-cache
+          bash ./gradlew :common:testDebugUnitTest \
+            --tests '*DiagnosticRedactorTest' --tests '*GwmAndroidAutoClusterRenderTest' \
+            --tests '*GwmAndroidAutoHudRenderTest' --tests '*GwmCarPlayHudWindowTest' \
+            --stacktrace --console=plain --no-configuration-cache
+      - name: Assemble development build without publishing
+        run: |
+          bash ./gradlew -PdiplyAbiFilters=arm64-v8a :mobile:assembleDebug \
+            --stacktrace --console=plain --no-configuration-cache
+          apk=$(find mobile/build/outputs/apk/debug -name '*.apk' -print -quit)
+          test -n "$apk"
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/aapt" dump badging "$apk" | grep "^package: name='com.jollyboy95.diconnect.debug'"
+          "$bt/apksigner" verify --print-certs "$apk" | grep -iF 'd4b0e8b04cf569c62d02f56ea114490690b612b7bda75b28b890f4cc047149ab'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: H7-compatibility-test-reports
+          path: |
+            android-auto/build/reports/tests/
+            common/build/reports/tests/
+            common/build/reports/gwm-cluster/

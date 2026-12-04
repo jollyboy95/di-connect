@@ -5221,9 +5221,9 @@ class CarPlayHostActivity : ComponentActivity() {
                 runCatching {
                     adapter.getProfileProxy(applicationContext, object : android.bluetooth.BluetoothProfile.ServiceListener {
                         override fun onServiceConnected(id: Int, proxy: android.bluetooth.BluetoothProfile) {
-                            val devices = runCatching { proxy.connectedDevices.map { it.name ?: "?" } }
-                                .getOrElse { listOf("unreadable:${it.javaClass.simpleName}") }
-                            appendLog("Car Bluetooth audio: $moment $name connected=$devices")
+                            val connected = runCatching { proxy.connectedDevices.size.toString() }
+                                .getOrElse { "unreadable:${it.javaClass.simpleName}" }
+                            appendLog("Car Bluetooth audio: $moment $name connectedCount=$connected")
                             adapter.closeProfileProxy(id, proxy)
                         }
                         override fun onServiceDisconnected(id: Int) = Unit

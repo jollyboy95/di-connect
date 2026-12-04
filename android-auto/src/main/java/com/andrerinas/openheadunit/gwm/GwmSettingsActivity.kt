@@ -230,6 +230,9 @@ class GwmSettingsActivity : BaseActivity() {
             GwmMapExperiments.saveProtocol(this, protocols[it])
             toast(getString(R.string.aa_gwm_map_tests_reconnect))
         }
+        // Keep the previous attempt's observed response alongside the requested-version picker.
+        note(getString(R.string.aa_gwm_nav_protocol_active, GwmMapExperiments.sessionProtocol.key,
+            GwmMapExperiments.phoneVersion), selectable = true)
         toggle(R.string.aa_gwm_nav_turn_card_test, getString(R.string.aa_gwm_nav_turn_card_note), GwmMapExperiments.turnCard(this)) {
             GwmMapExperiments.saveTurnCard(this, it)
             toast(getString(R.string.aa_gwm_map_tests_reconnect))
@@ -246,7 +249,6 @@ class GwmSettingsActivity : BaseActivity() {
             GwmMapExperiments.saveClusterReady(this, it)
             toast(getString(R.string.aa_gwm_map_tests_reconnect))
         }
-        note(getString(R.string.aa_gwm_nav_protocol_active, GwmMapExperiments.sessionProtocol.key, GwmMapExperiments.phoneVersion))
         button(getString(R.string.aa_gwm_scan)) {
             scanResult = getString(R.string.aa_gwm_scanning)
             render()
