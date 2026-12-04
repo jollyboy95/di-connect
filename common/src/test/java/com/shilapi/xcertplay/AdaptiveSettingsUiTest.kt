@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
@@ -125,10 +126,8 @@ class AdaptiveSettingsUiTest {
         AirPlayPersistence.saveAppAppearance(context, AppAppearance.LIGHT)
         val screen = openSettings()
         val palette = ReflectionHelpers.getField<DiPlayPalette>(screen, "palette")
-        val scroll = ReflectionHelpers.getField<ScrollView>(screen, "rootScroll")
-
         assertSame(DiPlayPalette.LIGHT, palette)
-        assertEquals(DiPlayPalette.LIGHT.background, (scroll.background as ColorDrawable).color)
+        assertSettingsBackdrop(screen, DiPlayPalette.LIGHT, .05f)
         assertEquals(
             DiPlayPalette.LIGHT.background,
             (screen.window.decorView.background as ColorDrawable).color,
@@ -167,8 +166,27 @@ class AdaptiveSettingsUiTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
 
         assertSame(DiPlayPalette.DARK, ReflectionHelpers.getField<DiPlayPalette>(screen, "palette"))
+        assertSettingsBackdrop(screen, DiPlayPalette.DARK, .10f)
+    }
+
+    @Test
+    @Config(sdk = [29], qualifiers = "en-w1280dp-h720dp-land")
+    fun expandedSettingsKeepAnUnbrokenBackdropBehindTheRailAndContent() {
+        AirPlayPersistence.saveAppAppearance(context, AppAppearance.LIGHT)
+        val screen = openSettings()
+        assertSettingsBackdrop(screen, DiPlayPalette.LIGHT, .05f)
         val scroll = ReflectionHelpers.getField<ScrollView>(screen, "rootScroll")
-        assertEquals(DiPlayPalette.DARK.background, (scroll.background as ColorDrawable).color)
+        assertNull(scroll.background)
+    }
+
+    private fun assertSettingsBackdrop(screen: DiPlayActivity, palette: DiPlayPalette, tintAmount: Float) {
+        val root = screen.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        val backdrop = root.background as GradientDrawable
+        val colors = requireNotNull(backdrop.colors)
+        assertEquals(GradientDrawable.Orientation.TOP_BOTTOM, backdrop.orientation)
+        assertEquals(2, colors.size)
+        assertEquals(androidx.core.graphics.ColorUtils.blendARGB(palette.background, palette.accent, tintAmount), colors.first())
+        assertEquals(palette.background, colors.last())
     }
 
     @Test fun hostAppearancePublishedOffMainRepaintsOnMain() {

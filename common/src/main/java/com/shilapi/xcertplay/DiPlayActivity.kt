@@ -1010,7 +1010,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             "settings" -> !SettingsLayoutPreferences.isActive(this)
             else -> true
         }
-        val scroll = ScrollView(this).apply { setBackgroundColor(BG); isFillViewport = true; clipToPadding = false }
+        val scroll = ScrollView(this).apply {
+            if (page == "settings") background = settingsBackdrop()
+            else setBackgroundColor(BG)
+            isFillViewport = true
+            clipToPadding = false
+        }
         rootScroll = scroll
         val content = column()
         scroll.addView(content)
@@ -1845,9 +1850,26 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         content.addView(body)
     }
 
+    private fun settingsBackdrop(): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(settingsTone(BG, ACCENT, if (appNight) .10f else .05f), BG),
+    )
+
+    private fun settingsTone(base: Int, tint: Int, amount: Float): Int =
+        androidx.core.graphics.ColorUtils.blendARGB(base, tint, amount)
+
+    private fun settingsSurface(tint: Int): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(settingsTone(DiConnectStyle.lighten(SURFACE, .045f), tint, if (appNight) .09f else .04f), SURFACE),
+    ).apply {
+        cornerRadius = layoutCornerRadius() * 1.35f
+        setStroke(dp(1), BORDER)
+    }
+
     // Only the category scrolls, so the rail keeps showing where the driver is.
     private fun expandedSettingsShell(header: View, categoryScroll: ScrollView): LinearLayout = column().apply {
-        setBackgroundColor(BG)
+        background = settingsBackdrop()
+        categoryScroll.background = null
         setPadding(dp(32), dp(24), dp(32), 0)
         addView(header)
         addView(space(24))
@@ -1868,7 +1890,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun settingsRail(): LinearLayout = column().apply {
-        background = rounded(SURFACE, BORDER)
+        background = settingsSurface(ACCENT)
         setPadding(dp(12), dp(12), dp(12), dp(12))
         SettingsCategory.entries.forEach { category ->
             addView(settingsRailDestination(category), matchButton(0, 52).apply {
@@ -1890,7 +1912,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             background = android.graphics.drawable.RippleDrawable(
                 ColorStateList.valueOf(RIPPLE),
                 GradientDrawable().apply {
-                    setColor(if (selected) RAIL_SELECTED else Color.TRANSPARENT)
+                    if (selected) {
+                        orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                        colors = intArrayOf(settingsTone(RAIL_SELECTED, ACCENT, .08f), RAIL_SELECTED)
+                    } else setColor(Color.TRANSPARENT)
                     cornerRadius = dp(12).toFloat()
                     if (selected) setStroke(dp(1), RAIL_SELECTED_BORDER)
                 },
@@ -2125,6 +2150,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun settingsSummaryCard(category: SettingsCategory, summary: String): LinearLayout = card().apply {
         val warning = category == SettingsCategory.ADVANCED
+        val tint = DiConnectStyle.categoryTint(category)
+        background = settingsSurface(tint)
         setPadding(dp(24), dp(10), dp(24), dp(10))
         isClickable = true
         isFocusable = true
@@ -2135,7 +2162,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(DiConnectStyle.iconTile(this@DiPlayActivity, settingsCategoryIcon(category),
-                DiConnectStyle.categoryTint(category), dp(46)), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(18) })
+                tint, dp(46)), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(18) })
             addView(column().apply {
                 addView(label(settingsCategoryTitle(category), 17, if (warning) WARNING else TEXT, true))
                 addView(label(summary, 13, MUTED).apply { setPadding(0, dp(3), 0, 0) })
