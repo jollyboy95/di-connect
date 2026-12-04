@@ -61,6 +61,14 @@ internal class GwmAndroidAutoHeadUpView(context: Context) : View(context) {
     }
 
     private var arrivalText: String? = null
+    private var showRemainingDistance = true
+
+    /** Used by the isolated layout review only; the running HUD keeps the existing default. */
+    internal fun setShowRemainingDistance(show: Boolean) {
+        if (showRemainingDistance == show) return
+        showRemainingDistance = show
+        invalidate()
+    }
 
     fun setArrivalText(next: String?) {
         if (arrivalText == next) return
@@ -234,14 +242,14 @@ internal class GwmAndroidAutoHeadUpView(context: Context) : View(context) {
 
         val lineTwoTop = top + lineOne
         val lineTwo = bottom - lineTwoTop
-        val km = next.remainingMeters?.takeIf { it > 0 }?.let { meters ->
+        val km = next.remainingMeters?.takeIf { showRemainingDistance && it > 0 }?.let { meters ->
             if (meters >= 100_000) "${meters / 1000} km" else String.format(java.util.Locale.US, "%.1f km", meters / 1000f)
         }
         // No AM/PM: the window is about 110 px wide, and an arrival a few hours off is not ambiguous.
         val clock = eta.substringBefore(' ')
         etaPaint.textAlign = Paint.Align.LEFT
         etaLabelPaint.textAlign = Paint.Align.LEFT
-        etaPaint.textSize = lineTwo * 0.86f
+        etaPaint.textSize = lineTwo * if (showRemainingDistance) 0.86f else 1.04f
         var space = 0f
         fun rowWidth(): Float {
             etaLabelPaint.textSize = etaPaint.textSize * 0.72f
@@ -251,7 +259,7 @@ internal class GwmAndroidAutoHeadUpView(context: Context) : View(context) {
         }
         while (etaPaint.textSize > 8f && rowWidth() > boxW) etaPaint.textSize *= 0.95f
         val baseline = lineTwoTop + lineTwo / 2f - (etaPaint.descent() + etaPaint.ascent()) / 2f
-        var x = left
+        var x = if (showRemainingDistance) left else left + (boxW - rowWidth()).coerceAtLeast(0f) / 2f
         km?.let { canvas.drawText(it, x, baseline, etaPaint); x += etaPaint.measureText(it) + space * 1.6f }
         canvas.drawText(ARRIVAL_MARK, x, baseline, etaLabelPaint)
         canvas.drawText(clock, x + etaLabelPaint.measureText(ARRIVAL_MARK) + space, baseline, etaPaint)

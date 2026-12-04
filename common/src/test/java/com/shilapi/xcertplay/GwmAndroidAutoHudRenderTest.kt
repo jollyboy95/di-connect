@@ -84,6 +84,45 @@ class GwmAndroidAutoHudRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun cleanAndTouringKeepTheirTextInsideTheH7Aperture() {
+        val view = GwmAndroidAutoHeadUpView(RuntimeEnvironment.getApplication())
+        view.setAnchor(GwmAndroidAutoHeadUpView.Anchor.LEFT)
+        view.setArrivalText("10:31 AM")
+        view.setGuidance(ClusterTurnGuidance(3, 0, 300, "Test road", remainingMeters = 18_400L))
+        view.measure(View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, 480, 240)
+        val output = File("build/reports/gwm-cluster").apply { mkdirs() }
+        fun render(name: String): Bitmap {
+            val bitmap = Bitmap.createBitmap(480, 240, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            for (y in 0 until 240) for (x in 0 until 480) {
+                if (x >= 120 || y < 100 || y >= 188) assertEquals("Outside $name HUD aperture $x,$y", 0, Color.alpha(bitmap.getPixel(x, y)))
+            }
+            File(output, "android-auto-hud-$name.png").outputStream().use {
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+            return bitmap
+        }
+        // Touring is rendered before any call to the test-only selector, matching today's default.
+        val touring = render("touring")
+        view.setShowRemainingDistance(false)
+        val clean = render("clean")
+        try {
+            var footerDifferences = 0
+            for (y in 100 until 162) for (x in 0 until 120) {
+                assertEquals("The next-turn cue must not change", touring.getPixel(x, y), clean.getPixel(x, y))
+            }
+            for (y in 162 until 188) for (x in 0 until 120) {
+                if (touring.getPixel(x, y) != clean.getPixel(x, y)) footerDifferences++
+            }
+            assertTrue("The clean footer should differ from Touring", footerDifferences > 20)
+        } finally {
+            touring.recycle()
+            clean.recycle()
+        }
+    }
+
     @Test fun withoutArrivalTheArrowAndDistanceFillTheWindow() {
         val view = GwmAndroidAutoHeadUpView(RuntimeEnvironment.getApplication())
         view.setAnchor(GwmAndroidAutoHeadUpView.Anchor.LEFT)
