@@ -108,6 +108,12 @@ class DiConnectThemesScreenTest {
             clickText(R.string.di_connect_theme_favourites)
             assertTrue(activity.getString(R.string.di_connect_theme_favourites_empty) in texts(activity))
             clickText(R.string.di_connect_theme_category_everyday)
+            val pin = views(activity).filterIsInstance<TextView>().single {
+                it.contentDescription?.toString() == activity.getString(R.string.di_connect_theme_pin_named, modern)
+            }
+            assertEquals("☆", pin.text.toString())
+            assertEquals((48 * activity.resources.displayMetrics.density + .5f).toInt(), pin.layoutParams.width)
+            assertEquals(pin.layoutParams.width, pin.layoutParams.height)
             clickAction(R.string.di_connect_theme_pin_named, modern)
             clickAction(R.string.di_connect_theme_manage_favourites_named, "Horizon")
             val dialog = ShadowAlertDialog.getLatestAlertDialog()
