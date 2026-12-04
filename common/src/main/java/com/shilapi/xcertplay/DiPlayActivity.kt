@@ -2595,6 +2595,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             card.addView(button(getString(R.string.settings_di_connect_aa_advanced), false) {
                 com.andrerinas.openheadunit.DiConnectAndroidAuto.openAdvancedSettings(this)
             }, matchButton(12, 60))
+            card.addView(space(12))
+            toggle(card, getString(R.string.settings_aa_hud_remaining_distance),
+                getString(R.string.settings_aa_hud_remaining_distance_description),
+                AndroidAutoHudLayout.showRemainingDistance(AndroidAutoHudLayout.preferences(this))) {
+                AndroidAutoHudLayout.saveShowRemainingDistance(this, it)
+            }
         }
         filteredSection(content, SettingsSection.CONNECTION_SETUP,
             getString(R.string.connection_setup), R.drawable.ic_dp_connection) { card ->

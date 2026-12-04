@@ -1,0 +1,38 @@
+name: DiConnect HUD opt-in preview
+on:
+  push:
+    branches: ['dot/hud-opt-in']
+permissions:
+  contents: read
+concurrency:
+  group: dot-hud-opt-in
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358 ndk;29.0.14206865 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Render Clean and Touring within the H7 HUD aperture
+        run: |
+          bash ./gradlew :common:testDebugUnitTest \
+            --tests '*GwmAndroidAutoHudRenderTest' \
+            --tests '*GwmCarPlayHudWindowTest' \
+            --stacktrace --console=plain --no-configuration-cache
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HUD-style-visual-review
+          path: |
+            common/build/reports/gwm-cluster/android-auto-hud-*.png
+            common/build/reports/tests/
