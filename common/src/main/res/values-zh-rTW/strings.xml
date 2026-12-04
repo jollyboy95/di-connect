@@ -1165,4 +1165,6 @@
     <string name="settings_gwm_cluster_text_color">儀表板文字顏色</string>
     <string name="settings_gwm_hud_text_color">抬頭顯示文字顏色</string>
     <string name="settings_gwm_text_color_original">原始主題</string>
+    <string name="settings_aa_hud_remaining_distance">在 Android Auto 抬頭顯示器上顯示剩餘路程</string>
+    <string name="settings_aa_hud_remaining_distance_description">關閉此選項可放大預計抵達時間。下一個轉彎及距離仍會顯示。</string>
 </resources>

@@ -1091,4 +1091,6 @@
     <string name="settings_gwm_cluster_text_color">Color del texto del cuadro de instrumentos</string>
     <string name="settings_gwm_hud_text_color">Color del texto del HUD</string>
     <string name="settings_gwm_text_color_original">Tema original</string>
+    <string name="settings_aa_hud_remaining_distance">Mostrar la distancia restante en el HUD de Android Auto</string>
+    <string name="settings_aa_hud_remaining_distance_description">Desactiva esta opción para ampliar la hora de llegada. El próximo giro y su distancia siguen visibles.</string>
 </resources>

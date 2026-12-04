@@ -1140,4 +1140,6 @@
     <string name="settings_gwm_cluster_text_color">لون نص لوحة العدادات</string>
     <string name="settings_gwm_hud_text_color">لون نص شاشة العرض الأمامية</string>
     <string name="settings_gwm_text_color_original">السمة الأصلية</string>
+    <string name="settings_aa_hud_remaining_distance">عرض المسافة المتبقية في شاشة العرض الأمامية لـ Android Auto</string>
+    <string name="settings_aa_hud_remaining_distance_description">أوقف هذا الخيار لتكبير وقت الوصول. يظل المنعطف التالي والمسافة إليه ظاهرين.</string>
 </resources>
