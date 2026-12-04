@@ -602,14 +602,14 @@ internal class HomeDashboardView(context: Context) : View(context) {
 
     private fun createBackdrop(w: Float, h: Float): Backdrop {
         val base = LinearGradient(0f, 0f, w, h,
-            if (night) Color.rgb(8, 16, 32) else Color.rgb(166, 191, 214),
+            if (night) Color.rgb(8, 16, 32) else Color.rgb(155, 184, 211),
             if (night) Color.rgb(17, 24, 46) else Color.rgb(139, 163, 196), Shader.TileMode.CLAMP)
         fun glow(x: Float, y: Float, radius: Float, color: Int) =
             BackdropGlow(x, y, radius, RadialGradient(x, y, radius, color, color and 0x00ffffff, Shader.TileMode.CLAMP))
         val extent = max(w, h)
         val glows = listOf(
             glow(w * .16f, h * .14f, extent * .48f,
-                if (night) Color.argb(150, 33, 91, 169) else Color.argb(158, 218, 237, 250)),
+                if (night) Color.argb(150, 33, 91, 169) else Color.argb(158, 201, 228, 247)),
             glow(w * .86f, h * .34f, extent * .38f,
                 if (night) Color.argb(105, 75, 73, 147) else Color.argb(105, 181, 180, 224)),
             glow(w * .57f, h * .98f, extent * .40f,
