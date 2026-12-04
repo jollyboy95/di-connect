@@ -41,6 +41,21 @@ class DiConnectUiPreviewTest {
         ReflectionHelpers.setField(it, "settingsCategory", SettingsCategory.OVERVIEW)
     }
 
+    @Test fun settingsOverviewDaylight() = captureSettingsOverview("settings-daylight", AppAppearance.LIGHT)
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w600dp-h360dp-land-xhdpi")
+    fun settingsOverviewCompactArabicLargeFont() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        captureSettingsOverview("settings-compact-ar", AppAppearance.DARK)
+    }
+
+    private fun captureSettingsOverview(name: String, appearance: AppAppearance) = capture(name) {
+        AirPlayPersistence.saveAppAppearance(it, appearance)
+        ReflectionHelpers.setField(it, "page", "settings")
+        ReflectionHelpers.setField(it, "settingsCategory", SettingsCategory.OVERVIEW)
+    }
+
     @Test fun settingsConnection() = capture("settings-connection") {
         ReflectionHelpers.setField(it, "page", "settings")
         ReflectionHelpers.setField(it, "settingsCategory", SettingsCategory.CONNECTION)
