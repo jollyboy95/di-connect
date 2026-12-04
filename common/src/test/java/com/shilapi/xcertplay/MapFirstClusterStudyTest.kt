@@ -25,8 +25,8 @@ class MapFirstClusterStudyTest {
         val ctx = RuntimeEnvironment.getApplication()
         val catalogue = sequenceOf(File("../_integration/themes.json"), File("_integration/themes.json"))
             .first { it.isFile }.readText().let(ThemePacks::parse)
-        val map = catalogue.first { it.id == "map-focus" }
-        val panorama = catalogue.first { it.id == "map-panoramic" }
+        val map = catalogue.first { it.layout == ClusterTheme.Layout.MAP_FOCUS }
+        val panorama = catalogue.first { it.layout == ClusterTheme.Layout.MAP_PANORAMIC }
         val centre = ClusterThemes.builtIn.first { it.id == "centre-stage" }
         assertNull(map.mapWindow)
         assertEquals(.25f to .75f, centre.mapWindow)
