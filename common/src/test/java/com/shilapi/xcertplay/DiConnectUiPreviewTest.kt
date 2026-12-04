@@ -430,6 +430,11 @@ class DiConnectUiPreviewTest {
             val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             try {
                 root.draw(Canvas(image))
+                if (name.startsWith("themes-gallery-")) {
+                    val corner = image.getPixel(0, 0)
+                    assertEquals(255, Color.alpha(corner))
+                    assertTrue("The gallery canvas must stay visible after scrolling", Color.blue(corner) > 20)
+                }
                 val file = File("build/reports/di-connect-ui/$name.png")
                 file.parentFile.mkdirs()
                 file.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }

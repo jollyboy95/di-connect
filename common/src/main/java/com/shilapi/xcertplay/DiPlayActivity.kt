@@ -1011,8 +1011,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             else -> true
         }
         val scroll = ScrollView(this).apply {
-            if (page == "settings" || page == "themes") background = cockpitBackdrop()
-            else setBackgroundColor(BG)
+            when (page) {
+                "settings" -> background = cockpitBackdrop()
+                "themes" -> Unit // Its fixed canvas is behind the scroll view.
+                else -> setBackgroundColor(BG)
+            }
             isFillViewport = true
             clipToPadding = false
         }
@@ -1044,7 +1047,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 "backup" -> backup(content)
                 else -> home(content)
             }
-            scroll
+            if (page == "themes") FrameLayout(this).apply {
+                background = cockpitBackdrop()
+                addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            } else scroll
         }
         // Keep the background full screen, but all controls inside the camera and
         // visible system/keyboard bounds. Insets are physical pixels, not scaled dp.
