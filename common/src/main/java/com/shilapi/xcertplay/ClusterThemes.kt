@@ -307,17 +307,27 @@ internal object ClusterThemeStore {
             prefs.getInt("$KEY_CARD_PREFIX${themeId}_y", 0)
     }
 
-    /** Nudges the turn card one step and returns the clamped offset. */
-    fun moveGuidanceCard(context: Context, themeId: String, dx: Int, dy: Int): Pair<Int, Int> {
-        val (x, y) = guidanceOffset(context, themeId)
-        val nextX = (x + dx * CARD_STEP_PERCENT).coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT)
-        val nextY = (y + dy * CARD_STEP_PERCENT).coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT)
-        prefs(context).edit()
-            .putInt("$KEY_CARD_PREFIX${themeId}_x", nextX)
-            .putInt("$KEY_CARD_PREFIX${themeId}_y", nextY)
-            .apply()
-        return nextX to nextY
+    /** Computes the same clamped nudge without writing a live preference. */
+    fun nudgeGuidanceOffset(offset: Pair<Int, Int>, dx: Int, dy: Int): Pair<Int, Int> =
+        (offset.first + dx * CARD_STEP_PERCENT).coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT) to
+            (offset.second + dy * CARD_STEP_PERCENT).coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT)
+
+    fun saveGuidanceOffset(context: Context, themeId: String, offset: Pair<Int, Int>) {
+        if (offset == (0 to 0)) {
+            resetGuidanceCard(context, themeId)
+        } else {
+            prefs(context).edit()
+                .putInt("$KEY_CARD_PREFIX${themeId}_x", offset.first.coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT))
+                .putInt("$KEY_CARD_PREFIX${themeId}_y", offset.second.coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT))
+                .apply()
+        }
     }
+
+    /** Nudges the turn card one step and returns the clamped offset. */
+    fun moveGuidanceCard(context: Context, themeId: String, dx: Int, dy: Int): Pair<Int, Int> =
+        nudgeGuidanceOffset(guidanceOffset(context, themeId), dx, dy).also {
+            saveGuidanceOffset(context, themeId, it)
+        }
 
     fun resetGuidanceCard(context: Context, themeId: String) {
         prefs(context).edit()

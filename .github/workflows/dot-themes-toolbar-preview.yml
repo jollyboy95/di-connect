@@ -1,0 +1,66 @@
+name: DiConnect Themes toolbar preview
+
+on:
+  push:
+    branches: ['dot/themes-toolbar-preview']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dot-themes-toolbar-preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358 ndk;29.0.14206865 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check gallery behavior, draft navigation position, and rendering
+        run: |
+          bash ./gradlew :common:testDebugUnitTest \
+            --tests '*ClusterThemesRenderTest' \
+            --tests '*DiConnectThemesScreenTest' \
+            --tests '*DiConnectUiPreviewTest.themeGallery*' \
+            --tests '*ClusterThemeGuidanceCardTest' \
+            --stacktrace --console=plain --no-configuration-cache
+      # Source-only verification: no accessory identity, release credentials or publish step.
+      - name: Compile Android source preview
+        run: |
+          revision=$(( $(date +%s) - 1767225600 ))
+          bash ./gradlew -PgwmRevision="$revision" -PdiplyAbiFilters=arm64-v8a \
+            :mobile:assembleDebug --stacktrace --console=plain --no-configuration-cache
+      - name: Upload validation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiConnect-H7-UI-validation
+          path: |
+            common/build/reports/tests/
+            common/build/reports/gwm-cluster/themes/
+            common/build/reports/di-connect-ui/
+      - name: Upload gallery artwork examples
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiConnect-H7-gallery-artwork
+          path: |
+            common/build/reports/gwm-cluster/themes/gallery/*.png
+            common/build/reports/di-connect-ui/themes-gallery-*.png
+      - name: Upload source-only APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiConnect-H7-UI-source-only-APK
+          path: mobile/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

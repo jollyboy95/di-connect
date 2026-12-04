@@ -6901,7 +6901,6 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             }
         })
         val hudFollows = ClusterThemeStore.hudFollowsTheme(this)
-        val directions = ClusterThemeStore.directionsCard(this)
         val rowHeight = dp(if (compact) 48 else 56)
         // These controls share the width, but a translated or scaled label may need extra lines.
         fun galleryAction(title: String, primary: Boolean, click: () -> Unit) =
@@ -6950,9 +6949,6 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             galleryAction("${getString(R.string.di_connect_theme_hud)} · ${onOff(hudFollows)}", false) {
                 ClusterThemeStore.setHudFollowsTheme(this, !hudFollows); render()
             },
-            galleryAction("${getString(R.string.di_connect_theme_directions)} · ${onOff(directions)}", false) {
-                ClusterThemeStore.setDirectionsCard(this, !directions); render()
-            },
         ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
         content.addView(galleryActions(
             galleryAction(getString(R.string.di_connect_theme_directions_preview), false) {
@@ -6964,34 +6960,6 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             galleryAction(getString(R.string.di_connect_themes_import), false) { themeFilePicker.launch("*/*") },
         ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
         val selected = ClusterThemeStore.selected(this, connection)
-        // The turn card moves on its own: the music plate, speed and footer keep their places.
-        // Each theme keeps its own offset, and the store clamps it so the card stays on-panel.
-        if (selected.native == null) {
-            val (offsetX, offsetY) = ClusterThemeStore.guidanceOffset(this, selected.id)
-            content.addView(label("${getString(R.string.settings_gwm_card_position)} · $offsetX%, $offsetY%", 15, MUTED).apply {
-                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, dp(6))
-            })
-            content.addView(row().apply {
-                fun nudge(text: String, dx: Int, dy: Int) = addView(button(text, false) {
-                    ClusterThemeStore.moveGuidanceCard(this@DiPlayActivity, selected.id, dx, dy)
-                    ClusterThemePreview.forget(selected.id)
-                    render()
-                }, LinearLayout.LayoutParams(0, dp(if (compact) 44 else 52), 1f))
-                nudge("←", -1, 0)
-                addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                nudge("↑", 0, -1)
-                addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                nudge("↓", 0, 1)
-                addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                nudge("→", 1, 0)
-                addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                addView(button(getString(R.string.reset), false) {
-                    ClusterThemeStore.resetGuidanceCard(this@DiPlayActivity, selected.id)
-                    ClusterThemePreview.forget(selected.id)
-                    render()
-                }, LinearLayout.LayoutParams(0, dp(if (compact) 44 else 52), 2f))
-            }, LinearLayout.LayoutParams(-1, -2))
-        }
         // Two across at most: three made each preview too small to tell the themes apart.
         val columns = if (compact) 1 else 2
         // One category at a time, picked from a row of buttons, so the gallery is not one long scroll.
@@ -7008,25 +6976,27 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val favourites = ClusterThemeStore.favourites(this)
         val searching = themesQuery.isNotEmpty()
         val optionHeight = dp(if (compact) 44 else 52)
+        val toolbar = mutableListOf<View>()
+        toolbar += galleryAction(getString(R.string.settings_gwm_card_position), false) {
+            showThemeNavigationCard(selected)
+        }
         if (selectedFamilyCategory != null) {
-            content.addView(button(getString(R.string.di_connect_theme_open_in_use, selected.name), false) {
+            toolbar += galleryAction(getString(R.string.di_connect_theme_open_in_use, selected.name), false) {
                 themesQuery = ""
                 themesFavouritesOnly = false
                 themesCategory = selectedFamilyCategory
                 render(appearanceOnly = false, revealThemeId = selected.id)
-            }, matchButton(SETTINGS_BLOCK_GAP_DP, if (compact) 48 else 56))
-        }
-        content.addView(row().apply {
-            addView(button(getString(R.string.di_connect_theme_search), searching) { showThemeSearch() },
-                LinearLayout.LayoutParams(0, optionHeight, 1f))
-            if (searching) {
-                addView(gap())
-                addView(button(getString(R.string.di_connect_theme_clear_search), false) {
-                    themesQuery = ""
-                    render()
-                }, LinearLayout.LayoutParams(-2, optionHeight))
             }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+        }
+        toolbar += galleryAction(getString(R.string.di_connect_theme_search), searching) { showThemeSearch() }
+        if (searching) {
+            toolbar += galleryAction(getString(R.string.di_connect_theme_clear_search), false) {
+                themesQuery = ""
+                render()
+            }
+        }
+        content.addView(galleryActions(*toolbar.toTypedArray()),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
         val categoryRow = row()
         val favouritesTab = button(getString(R.string.di_connect_theme_favourites), themesFavouritesOnly && !searching) {
             themesQuery = ""
@@ -7101,6 +7071,53 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         content.addView(label(getString(R.string.di_connect_themes_more), 15, MUTED).apply {
             setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
         })
+    }
+
+    private fun showThemeNavigationCard(theme: ClusterTheme) {
+        val originalDirections = ClusterThemeStore.directionsCard(this)
+        val originalOffset = ClusterThemeStore.guidanceOffset(this, theme.id)
+        var draftOffset = originalOffset
+        val container = column().apply { setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        val directions = android.widget.CheckBox(this).apply {
+            setText(R.string.di_connect_theme_directions)
+            isChecked = originalDirections
+            minHeight = dp(48)
+        }
+        container.addView(directions)
+        if (theme.native == null) {
+            container.addView(label(theme.name, 16, TEXT, bold = true))
+            val position = label("", 15, MUTED).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+            fun refresh() { position.text = "${draftOffset.first}%, ${draftOffset.second}%" }
+            container.addView(position)
+            refresh()
+            fun arrows(vararg controls: Triple<String, Int, Int>) = row().apply {
+                controls.forEachIndexed { index, (arrow, dx, dy) ->
+                    if (index > 0) addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
+                    addView(button(arrow, false) {
+                        draftOffset = ClusterThemeStore.nudgeGuidanceOffset(draftOffset, dx, dy)
+                        refresh()
+                    }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                }
+            }
+            container.addView(arrows(Triple("←", -1, 0), Triple("→", 1, 0)))
+            container.addView(arrows(Triple("↑", 0, -1), Triple("↓", 0, 1)))
+            container.addView(button(getString(R.string.reset), false) { draftOffset = 0 to 0; refresh() },
+                matchButton(8, 48))
+        }
+        val scroll = ScrollView(this).apply { addView(container) }
+        appDialogBuilder().setTitle(R.string.settings_gwm_card_position)
+            .setView(scroll)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                if (directions.isChecked != originalDirections) {
+                    ClusterThemeStore.setDirectionsCard(this, directions.isChecked)
+                }
+                if (theme.native == null && draftOffset != originalOffset) {
+                    ClusterThemeStore.saveGuidanceOffset(this, theme.id, draftOffset)
+                    ClusterThemePreview.forget(theme.id)
+                }
+                render()
+            }.show()
     }
 
     private fun showThemeSearch() {
