@@ -279,9 +279,11 @@ class DiConnectThemesScreenTest {
                 assertEquals(0 to 0, ClusterThemeStore.guidanceOffset(activity, "horizon"))
             }
             editor().let { changeDraft(it); assertTrue(it.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()) }
+            shadowOf(Looper.getMainLooper()).idle()
             assertFalse(ClusterThemeStore.directionsCard(activity))
             assertEquals(0 to 0, ClusterThemeStore.guidanceOffset(activity, "horizon"))
             editor().let { changeDraft(it); assertTrue(it.getButton(AlertDialog.BUTTON_POSITIVE).performClick()) }
+            shadowOf(Looper.getMainLooper()).idle()
             assertTrue(ClusterThemeStore.directionsCard(activity))
             assertEquals(2 to 0, ClusterThemeStore.guidanceOffset(activity, "horizon"))
             assertEquals(0 to 0, ClusterThemeStore.guidanceOffset(activity, ClusterThemes.GLASS))
