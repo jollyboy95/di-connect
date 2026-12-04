@@ -7187,7 +7187,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val card = column().apply {
             val themeTint = theme.accent or (0xFF shl 24)
             background = cockpitSurface(themeTint, highlighted = selected)
-            setPadding(dp(10), dp(10), dp(10), dp(12))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             isClickable = true
             isFocusable = true
             isSelected = selected
@@ -7211,11 +7211,52 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 this@DiPlayActivity.handler.post { setImageBitmap(ClusterThemePreview.bitmap(this@DiPlayActivity, theme, connection)) }
             }
         }, LinearLayout.LayoutParams(-1, -2))
+        val pinned = theme.id in favourites
+        val favouriteAction = when {
+            family.size > 1 -> R.string.di_connect_theme_manage_favourites
+            pinned -> R.string.di_connect_theme_unpin
+            else -> R.string.di_connect_theme_pin
+        }
+        val anyPinned = family.any { it.id in favourites }
+        val favourite = button(if (pinned || anyPinned) "★" else "☆", false) {
+            if (family.size > 1) {
+                val choices = family.map { variant ->
+                    getString(if (variant.id in favourites) R.string.di_connect_theme_unpin_named
+                        else R.string.di_connect_theme_pin_named, variant.name)
+                }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.di_connect_theme_manage_favourites)
+                    .setItems(choices) { _, index ->
+                        val id = family[index].id
+                        ClusterThemeStore.setFavourites(this, mapOf(id to (id !in favourites)))
+                        render()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            } else {
+                ClusterThemeStore.setFavourites(this, mapOf(theme.id to !pinned))
+                render()
+            }
+        }.apply {
+            contentDescription = getString(when (favouriteAction) {
+                R.string.di_connect_theme_manage_favourites -> R.string.di_connect_theme_manage_favourites_named
+                R.string.di_connect_theme_unpin -> R.string.di_connect_theme_unpin_named
+                else -> R.string.di_connect_theme_pin_named
+            }, theme.name)
+            setPadding(0, 0, 0, 0)
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            textSize = 21f
+            if (pinned || anyPinned) setTextColor(ACCENT)
+        }
         card.addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(label(theme.name, 17, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
-            if (selected) addView(label(getString(R.string.di_connect_theme_in_use), 14, ACCENT, true))
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(column().apply {
+                addView(label(theme.name, 17, TEXT, true))
+                if (selected) addView(label(getString(R.string.di_connect_theme_in_use), 14, ACCENT, true))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(favourite, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(6) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         // Colour choices stay reachable when the card is narrower than the swatches.
         if (family.size > 1) {
             val swatches = row().apply { gravity = Gravity.CENTER_VERTICAL }
@@ -7247,40 +7288,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 swatches.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)))
             }
             card.addView(themeOptionStrip(swatches, selectedSwatch),
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
-        val pinned = theme.id in favourites
-        val favouriteAction = when {
-            family.size > 1 -> R.string.di_connect_theme_manage_favourites
-            pinned -> R.string.di_connect_theme_unpin
-            else -> R.string.di_connect_theme_pin
-        }
-        card.addView(button(getString(favouriteAction), false) {
-            if (family.size > 1) {
-                val choices = family.map { variant ->
-                    getString(if (variant.id in favourites) R.string.di_connect_theme_unpin_named
-                        else R.string.di_connect_theme_pin_named, variant.name)
-                }.toTypedArray()
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.di_connect_theme_manage_favourites)
-                    .setItems(choices) { _, index ->
-                        val id = family[index].id
-                        ClusterThemeStore.setFavourites(this, mapOf(id to (id !in favourites)))
-                        render()
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
-            } else {
-                ClusterThemeStore.setFavourites(this, mapOf(theme.id to !pinned))
-                render()
-            }
-        }.apply {
-            contentDescription = getString(when (favouriteAction) {
-                R.string.di_connect_theme_manage_favourites -> R.string.di_connect_theme_manage_favourites_named
-                R.string.di_connect_theme_unpin -> R.string.di_connect_theme_unpin_named
-                else -> R.string.di_connect_theme_pin_named
-            }, theme.name)
-        }, matchButton(CONTROL_GAP_DP, 48))
         // The photo button lives on the Co-Pilot card itself, so it is right where the driver taps.
         if (theme.speed == ClusterTheme.Speed.DOG_TAG) {
             card.addView(button(getString(R.string.di_connect_theme_choose_photo), true) {
