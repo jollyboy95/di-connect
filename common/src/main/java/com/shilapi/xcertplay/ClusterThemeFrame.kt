@@ -118,11 +118,14 @@ internal object ClusterThemePreview {
         cache.snapshot().keys.filter { it.first == id }.forEach { cache.remove(it) }
     }
 
-    fun render(context: Context, theme: ClusterTheme, connection: ClusterConnection, width: Int, height: Int): Bitmap {
+    fun render(context: Context, theme: ClusterTheme, connection: ClusterConnection, width: Int, height: Int,
+               mapFirstStudy: Boolean = false): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawMap(canvas, width.toFloat(), height.toFloat(), theme.mapWindow)
-        val view = ClusterThemeFrame.create(context, theme, connection, preview = true)
+        val view = if (mapFirstStudy && connection == ClusterConnection.ANDROID_AUTO && theme.native == null)
+            ThemedClusterView(context, theme, connection, preview = true, mapFirstStudy = true)
+        else ClusterThemeFrame.create(context, theme, connection, preview = true)
         val sample = GwmVehicleData.Snapshot(54f, "D", 58f, 523f, 19f, SystemClock.elapsedRealtime(), 34868f, 35f)
         val guidance = ClusterTurnGuidance(3, 0, 300, "Harbour Road", arrivalEpochSeconds = System.currentTimeMillis() / 1000 + 1500)
         when (view) {

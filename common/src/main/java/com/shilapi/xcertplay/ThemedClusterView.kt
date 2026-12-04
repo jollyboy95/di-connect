@@ -39,6 +39,7 @@ internal class ThemedClusterView(
     val theme: ClusterTheme,
     private val connection: ClusterConnection,
     private val preview: Boolean = false,
+    private val mapFirstStudy: Boolean = false,
 ) : View(context) {
     private var snapshot: GwmVehicleData.Snapshot? = null
     private var guidance: ClusterTurnGuidance? = null
@@ -129,6 +130,10 @@ internal class ThemedClusterView(
         musicLast.clear(); musicLast.addAll(musicNow); musicNow.clear()
         advanceSmoothing()
         if (theme.dim > 0) canvas.drawColor(Color.argb(theme.dim, 0, 0, 0))
+        if (preview && mapFirstStudy && connection == ClusterConnection.ANDROID_AUTO) {
+            drawMapFirstStudy(canvas, w, h)
+            return
+        }
         val showMusic = preview || AirPlayPersistence.loadGwmMusicCard(context)
         when (theme.layout) {
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
@@ -183,6 +188,40 @@ internal class ThemedClusterView(
         // Android Auto: Di-Connect's own directions card, when switched on or while the preview runs.
         else if (preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
             guidance?.takeIf { it.icon != 0 }?.let { drawDirections(canvas, w, h, it) }
+    }
+
+    /** Fixture-only map layout study. No theme ID, settings entry or projection change. */
+    private fun drawMapFirstStudy(canvas: Canvas, w: Float, h: Float) {
+        val backdrop = Color.rgb(12, 24, 34)
+        fun panel(box: RectF) {
+            val radius = .025f * h
+            fill.shader = null
+            fill.color = backdrop
+            canvas.drawRoundRect(box, radius, radius, fill)
+            line.shader = null
+            line.color = withAlpha(theme.accent, 128)
+            line.strokeWidth = .002f * h
+            canvas.drawRoundRect(box, radius, radius, line)
+        }
+        // Keep the route corridor clear to its edges; put the main glance targets on the left.
+        val instruments = RectF(.035f * w, .17f * h, .235f * w, .49f * h)
+        panel(instruments)
+        sigSpeed(canvas, instruments.centerX(), .378f * h, .194f * h, theme.text, theme.secondary)
+        nineNav()?.let { next ->
+            glassNav(canvas, RectF(.035f * w, .523f * h, .258f * w, .783f * h), next, tint = backdrop)
+        }
+        music.info.title?.takeIf { it.isNotBlank() }?.let { title ->
+            // Small peripheral strip, entirely above the factory warning and Google card zones.
+            val strip = RectF(.725f * w, .043f * h, .963f * w, .145f * h)
+            panel(strip)
+            val x = strip.left + .025f * h
+            val textWidth = strip.width() - .05f * h
+            studioText(canvas, title, x, .092f * h, .039f * h, weight = 600, width = textWidth)
+            music.info.artist?.takeIf { it.isNotBlank() }?.let { artist ->
+                studioText(canvas, artist, x, .128f * h, .028f * h, theme.secondary, width = textWidth)
+            }
+        }
+        studioFooter(canvas, w, h)
     }
 
     // ---- type and panels ------------------------------------------------------------------

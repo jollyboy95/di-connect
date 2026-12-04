@@ -1,0 +1,52 @@
+name: DiConnect map-first render study
+
+on:
+  push:
+    branches: ['dot/map-first-study']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dot-map-first-study
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358 ndk;29.0.14206865 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check map-first geometry and existing themes
+        run: |
+          bash ./gradlew :common:testDebugUnitTest \
+            --tests '*ClusterThemesRenderTest' \
+            --tests '*DiConnectThemesScreenTest' \
+            --tests '*GwmAndroidAutoClusterRenderTest*' \
+            --tests '*ProjectedTextFinishTest' \
+            --stacktrace --console=plain --no-configuration-cache
+      - name: Upload validation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiConnect-map-first-validation
+          path: |
+            common/build/reports/tests/
+            common/build/reports/gwm-cluster/themes/
+            common/build/reports/map-first-study/
+      - name: Upload full and compact layout comparisons
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiConnect-map-first-comparisons
+          path: common/build/reports/map-first-study/*.png
