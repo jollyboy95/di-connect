@@ -105,7 +105,10 @@ internal object BydNavigationMapper {
     fun legacyType(event: Int, side: Int, roundaboutExit: Int = 0, leftHandTraffic: Boolean = false): Int? = when (event) {
         1 -> 1
         2 -> 2
-        3, 7, 8, 9, 10 -> when(side) { 1 -> 5; 2 -> 6; else -> null }
+        3, 7, 8, 9 -> when(side) { 1 -> 5; 2 -> 6; else -> null }
+        // A side-free merge is a normal instruction, not a missing maneuver. Reuse the
+        // modern neutral merge code, without supplying a direction the phone did not send.
+        10 -> when(side) { 1 -> 5; 2 -> 6; else -> 29 }
         4 -> when(side) { 1 -> 7; 2 -> 8; else -> null }
         5 -> when(side) { 1 -> 9; 2 -> 10; else -> null }
         6 -> when(side) { 1 -> 11; 2 -> 12; else -> null }
