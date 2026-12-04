@@ -6911,35 +6911,42 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 minimumHeight = rowHeight
                 setPaddingRelative(paddingStart, dp(6), paddingEnd, dp(6))
             }
-        fun galleryActionSlot() = LinearLayout.LayoutParams(0, -2, 1f)
+        val config = resources.configuration
+        val stackGalleryActions = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) < 480f
+        fun galleryActions(vararg actions: View): LinearLayout = (if (stackGalleryActions) column() else row()).apply {
+            isBaselineAligned = false
+            actions.forEachIndexed { index, action ->
+                if (index > 0) addView(space(CONTROL_GAP_DP), if (stackGalleryActions) {
+                    LinearLayout.LayoutParams(1, dp(CONTROL_GAP_DP))
+                } else {
+                    LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1)
+                })
+                addView(action, if (stackGalleryActions) LinearLayout.LayoutParams(-1, -2)
+                    else LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        }
         fun gap() = space(CONTROL_GAP_DP).also { it.layoutParams = LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1) }
         fun onOff(on: Boolean) = getString(if (on) R.string.di_connect_on else R.string.di_connect_off)
-        content.addView(row().apply {
-            isBaselineAligned = false
-            addView(galleryAction("${getString(R.string.di_connect_themes_same)} · ${onOff(same)}", false) {
-                ClusterThemeStore.setSameForBoth(this@DiPlayActivity, !same); render()
-            }, galleryActionSlot())
-            addView(gap())
-            addView(galleryAction("${getString(R.string.di_connect_theme_hud)} · ${onOff(hudFollows)}", false) {
-                ClusterThemeStore.setHudFollowsTheme(this@DiPlayActivity, !hudFollows); render()
-            }, galleryActionSlot())
-            addView(gap())
-            addView(galleryAction("${getString(R.string.di_connect_theme_directions)} · ${onOff(directions)}", false) {
-                ClusterThemeStore.setDirectionsCard(this@DiPlayActivity, !directions); render()
-            }, galleryActionSlot())
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
-        content.addView(row().apply {
-            isBaselineAligned = false
-            addView(galleryAction(getString(R.string.di_connect_theme_directions_preview), false) {
+        content.addView(galleryActions(
+            galleryAction("${getString(R.string.di_connect_themes_same)} · ${onOff(same)}", false) {
+                ClusterThemeStore.setSameForBoth(this, !same); render()
+            },
+            galleryAction("${getString(R.string.di_connect_theme_hud)} · ${onOff(hudFollows)}", false) {
+                ClusterThemeStore.setHudFollowsTheme(this, !hudFollows); render()
+            },
+            galleryAction("${getString(R.string.di_connect_theme_directions)} · ${onOff(directions)}", false) {
+                ClusterThemeStore.setDirectionsCard(this, !directions); render()
+            },
+        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        content.addView(galleryActions(
+            galleryAction(getString(R.string.di_connect_theme_directions_preview), false) {
                 NavDemo.start()
-                android.widget.Toast.makeText(this@DiPlayActivity, getString(R.string.di_connect_theme_directions_preview_running),
+                android.widget.Toast.makeText(this, getString(R.string.di_connect_theme_directions_preview_running),
                     android.widget.Toast.LENGTH_LONG).show()
-            }, galleryActionSlot())
-            addView(gap())
-            addView(galleryAction(getString(R.string.di_connect_themes_get_more), true) { downloadThemes() }, galleryActionSlot())
-            addView(gap())
-            addView(galleryAction(getString(R.string.di_connect_themes_import), false) { themeFilePicker.launch("*/*") }, galleryActionSlot())
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+            },
+            galleryAction(getString(R.string.di_connect_themes_get_more), true) { downloadThemes() },
+            galleryAction(getString(R.string.di_connect_themes_import), false) { themeFilePicker.launch("*/*") },
+        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
         val selected = ClusterThemeStore.selected(this, connection)
         // The turn card moves on its own: the music plate, speed and footer keep their places.
         // Each theme keeps its own offset, and the store clamps it so the card stays on-panel.

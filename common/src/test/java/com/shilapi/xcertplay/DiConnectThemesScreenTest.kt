@@ -237,6 +237,7 @@ class DiConnectThemesScreenTest {
                 val button = views(activity).filterIsInstance<TextView>().single {
                     it.isClickable && it.text.toString().substringBefore(" · ") == label
                 }
+                assertEquals(label, ViewGroup.LayoutParams.MATCH_PARENT, button.layoutParams.width)
                 val lines = requireNotNull(button.layout)
                 assertTrue(label, lines.height <= button.height - button.compoundPaddingTop - button.compoundPaddingBottom)
                 for (line in 0 until lines.lineCount) assertEquals(label, 0, lines.getEllipsisCount(line))
