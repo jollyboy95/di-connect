@@ -1011,8 +1011,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             else -> true
         }
         val scroll = ScrollView(this).apply {
-            if (page == "settings") background = settingsBackdrop()
-            else setBackgroundColor(BG)
+            when (page) {
+                "settings" -> background = cockpitBackdrop()
+                "themes" -> Unit // Its fixed canvas is behind the scroll view.
+                else -> setBackgroundColor(BG)
+            }
             isFillViewport = true
             clipToPadding = false
         }
@@ -1044,7 +1047,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 "backup" -> backup(content)
                 else -> home(content)
             }
-            scroll
+            if (page == "themes") FrameLayout(this).apply {
+                background = cockpitBackdrop()
+                addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            } else scroll
         }
         // Keep the background full screen, but all controls inside the camera and
         // visible system/keyboard bounds. Insets are physical pixels, not scaled dp.
@@ -1850,25 +1856,32 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         content.addView(body)
     }
 
-    private fun settingsBackdrop(): GradientDrawable = GradientDrawable(
+    private fun cockpitBackdrop(): GradientDrawable = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(settingsTone(BG, ACCENT, if (appNight) .10f else .05f), BG),
+        intArrayOf(cockpitTone(BG, ACCENT, if (appNight) .10f else .05f), BG),
     )
 
-    private fun settingsTone(base: Int, tint: Int, amount: Float): Int =
+    private fun cockpitTone(base: Int, tint: Int, amount: Float): Int =
         androidx.core.graphics.ColorUtils.blendARGB(base, tint, amount)
 
-    private fun settingsSurface(tint: Int): GradientDrawable = GradientDrawable(
+    private fun cockpitSurface(tint: Int, highlighted: Boolean = false): GradientDrawable = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(settingsTone(DiConnectStyle.lighten(SURFACE, .045f), tint, if (appNight) .09f else .04f), SURFACE),
+        intArrayOf(
+            cockpitTone(DiConnectStyle.lighten(SURFACE, .045f), tint, when {
+                highlighted -> if (appNight) .16f else .08f
+                appNight -> .09f
+                else -> .04f
+            }),
+            SURFACE,
+        ),
     ).apply {
         cornerRadius = layoutCornerRadius() * 1.35f
-        setStroke(dp(1), BORDER)
+        setStroke(dp(if (highlighted) 2 else 1), if (highlighted) ACCENT else BORDER)
     }
 
     // Only the category scrolls, so the rail keeps showing where the driver is.
     private fun expandedSettingsShell(header: View, categoryScroll: ScrollView): LinearLayout = column().apply {
-        background = settingsBackdrop()
+        background = cockpitBackdrop()
         categoryScroll.background = null
         setPadding(dp(32), dp(24), dp(32), 0)
         addView(header)
@@ -1890,7 +1903,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun settingsRail(): LinearLayout = column().apply {
-        background = settingsSurface(ACCENT)
+        background = cockpitSurface(ACCENT)
         setPadding(dp(12), dp(12), dp(12), dp(12))
         SettingsCategory.entries.forEach { category ->
             addView(settingsRailDestination(category), matchButton(0, 52).apply {
@@ -1914,7 +1927,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 GradientDrawable().apply {
                     if (selected) {
                         orientation = GradientDrawable.Orientation.TOP_BOTTOM
-                        colors = intArrayOf(settingsTone(RAIL_SELECTED, ACCENT, .08f), RAIL_SELECTED)
+                        colors = intArrayOf(cockpitTone(RAIL_SELECTED, ACCENT, .08f), RAIL_SELECTED)
                     } else setColor(Color.TRANSPARENT)
                     cornerRadius = dp(12).toFloat()
                     if (selected) setStroke(dp(1), RAIL_SELECTED_BORDER)
@@ -2151,7 +2164,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun settingsSummaryCard(category: SettingsCategory, summary: String): LinearLayout = card().apply {
         val warning = category == SettingsCategory.ADVANCED
         val tint = DiConnectStyle.categoryTint(category)
-        background = settingsSurface(tint)
+        background = cockpitSurface(tint)
         setPadding(dp(24), dp(10), dp(24), dp(10))
         isClickable = true
         isFocusable = true
@@ -7122,10 +7135,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun themeCard(theme: ClusterTheme, connection: ClusterConnection, selected: Boolean,
                           family: List<ClusterTheme>, favourites: Set<String>): View {
         val card = column().apply {
-            background = rounded(SURFACE, if (selected) ACCENT else BORDER)
+            val themeTint = theme.accent or (0xFF shl 24)
+            background = cockpitSurface(themeTint, highlighted = selected)
             setPadding(dp(10), dp(10), dp(10), dp(12))
             isClickable = true
             isFocusable = true
+            isSelected = selected
+            foreground = focusRing((layoutCornerRadius() * 1.35f / resources.displayMetrics.density).roundToInt())
             contentDescription = theme.name
             setOnClickListener { chooseTheme(theme, connection) }
         }
