@@ -125,6 +125,11 @@ class DiConnectUiPreviewTest {
     @Test fun home2Connected() = home2("home2-connected") { it.sample() }
     @Test fun home2ConnectedDay() = home2("home2-connected-day") { it.sample(); it.night = false }
     @Test fun home2Offline() = home2("home2-offline") { it.media = HomeDashboardView.Media("FM radio", "Radio", "Choose a station", false, null) }
+    @Test fun home2CockpitCompactDay() = home2("home2-cockpit-compact-day", 960, 540) {
+        it.sample()
+        it.night = false
+        it.rightHandDrive = false
+    }
     @Test fun home2DriverTemperature() = home2("home2-climate-driver") { it.sample(); it.driverTemp = 24.5f; it.popover = HomeDashboardView.Popover.DRIVER_TEMP }
     @Test fun home2Fan() = home2("home2-climate-fan") { it.sample(); it.popover = HomeDashboardView.Popover.FAN }
     @Test fun home2Settings() = home2("home2-settings") { it.sample(); it.popover = HomeDashboardView.Popover.SETTINGS }
