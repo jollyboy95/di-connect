@@ -92,6 +92,22 @@ class DiConnectUiPreviewTest {
 
     @Test fun themes() = capture("themes") { ReflectionHelpers.setField(it, "page", "themes") }
 
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w480dp-h320dp-land-xhdpi")
+    fun themeGalleryActionsCompactArabicLargeFont() = captureGalleryActions("compact-ar", AppAppearance.DARK)
+
+    @Test
+    @Config(qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun themeGalleryActionsDaylightLargeFont() = captureGalleryActions("daylight", AppAppearance.LIGHT)
+
+    private fun captureGalleryActions(size: String, appearance: AppAppearance) {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        capture("themes-actions-$size", scrollTo = com.shilapi.xcertplay.host.R.string.di_connect_themes_import) {
+            AirPlayPersistence.saveAppAppearance(it, appearance)
+            ReflectionHelpers.setField(it, "page", "themes")
+        }
+    }
+
     @Test fun themeGalleryFullLargeFont() = captureThemeGallery("full", "eucalypt-tour")
 
     @Test fun themeGalleryDaylight() = captureThemeGallery("daylight", "midnight-sapphire", AppAppearance.LIGHT)
