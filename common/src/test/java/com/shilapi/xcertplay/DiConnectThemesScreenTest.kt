@@ -215,6 +215,39 @@ class DiConnectThemesScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w480dp-h320dp-land-xhdpi")
+    fun galleryActionLabelsFitAtLargeTextSize() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            val root = activity.findViewById<ViewGroup>(android.R.id.content)
+            val width = activity.resources.displayMetrics.widthPixels
+            val height = activity.resources.displayMetrics.heightPixels
+            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            root.layout(0, 0, width, height)
+            val actions = listOf(R.string.di_connect_themes_same, R.string.di_connect_theme_hud,
+                R.string.di_connect_theme_directions, R.string.di_connect_theme_directions_preview,
+                R.string.di_connect_themes_get_more, R.string.di_connect_themes_import)
+            for (id in actions) {
+                val label = activity.getString(id)
+                val button = views(activity).filterIsInstance<TextView>().single {
+                    it.isClickable && it.text.toString().substringBefore(" · ") == label
+                }
+                val lines = requireNotNull(button.layout)
+                assertTrue(label, lines.height <= button.height - button.compoundPaddingTop - button.compoundPaddingBottom)
+                for (line in 0 until lines.lineCount) assertEquals(label, 0, lines.getEllipsisCount(line))
+            }
+        } finally {
+            controller.pause().stop().destroy()
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    @Test
     @Config(qualifiers = "en-w480dp-h320dp-land-xhdpi")
     fun newSwatchesAreReachableAndKeepProjectionChoicesIndependent() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
