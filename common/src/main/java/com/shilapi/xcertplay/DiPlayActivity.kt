@@ -6900,6 +6900,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     LinearLayout.LayoutParams(0, dp(if (compact) 48 else 56), 1f))
             }
         })
+        // Keep browsing actions above optional customisation on the first screen.
+        val toolbarIndex = content.childCount
         val hudFollows = ClusterThemeStore.hudFollowsTheme(this)
         val rowHeight = dp(if (compact) 48 else 56)
         // These controls share the width, but a translated or scaled label may need extra lines.
@@ -6995,7 +6997,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 render()
             }
         }
-        content.addView(galleryActions(*toolbar.toTypedArray()),
+        content.addView(galleryActions(*toolbar.toTypedArray()), toolbarIndex,
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
         val categoryRow = row()
         val favouritesTab = button(getString(R.string.di_connect_theme_favourites), themesFavouritesOnly && !searching) {

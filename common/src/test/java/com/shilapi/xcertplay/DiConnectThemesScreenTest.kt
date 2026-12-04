@@ -269,6 +269,12 @@ class DiConnectThemesScreenTest {
                 ShadowAlertDialog.getLatestAlertDialog()
             }
             val navigation = control(activity.getString(R.string.settings_gwm_card_position))
+            val toolbar = navigation.parent as ViewGroup
+            val gallery = toolbar.parent as ViewGroup
+            val colour = views(activity).filterIsInstance<TextView>().single {
+                it.isClickable && it.text.toString().startsWith(activity.getString(R.string.settings_gwm_cluster_text_color) + " · ")
+            }
+            assertTrue(gallery.indexOfChild(toolbar) < gallery.indexOfChild(colour.parent as View))
             assertTrue(navigation.parent === control(activity.getString(R.string.di_connect_theme_search)).parent)
             assertTrue(navigation.parent === control(activity.getString(R.string.di_connect_theme_open_in_use, "Horizon")).parent)
             fun changeDraft(dialog: AlertDialog) {

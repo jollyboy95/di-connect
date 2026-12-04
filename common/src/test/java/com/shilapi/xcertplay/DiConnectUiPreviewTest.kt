@@ -108,6 +108,23 @@ class DiConnectUiPreviewTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun themeGalleryToolbarLandscape() = capture("themes-toolbar-landscape") {
+        ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "eucalypt-tour")
+        ReflectionHelpers.setField(it, "page", "themes")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w480dp-h320dp-land-xhdpi")
+    fun themeGalleryToolbarCompactArabic() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        capture("themes-toolbar-compact-ar", scrollTo = com.shilapi.xcertplay.host.R.string.di_connect_theme_search) {
+            ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "midnight-sapphire")
+            ReflectionHelpers.setField(it, "page", "themes")
+        }
+    }
+
     @Test fun themeGalleryFullLargeFont() = captureThemeGallery("full", "eucalypt-tour")
 
     @Test fun themeGalleryDaylight() = captureThemeGallery("daylight", "midnight-sapphire", AppAppearance.LIGHT)
