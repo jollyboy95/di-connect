@@ -6894,13 +6894,6 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     LinearLayout.LayoutParams(0, dp(if (compact) 48 else 56), 1f))
             }
         })
-        // Options in one row, then the actions in another, so the gallery starts higher on the screen.
-        listOf(false, true).forEach { hud ->
-            val title = getString(if (hud) R.string.settings_gwm_hud_text_color else R.string.settings_gwm_cluster_text_color)
-            val value = ClusterThemeStore.textColor(this, hud)?.let { String.format(Locale.US, "#%06X", it and 0xFFFFFF) }
-                ?: getString(R.string.settings_gwm_text_color_original)
-            content.addView(button("$title · $value", false) { projectedTextColorPicker(hud) }, matchButton(CONTROL_GAP_DP, 56))
-        }
         val hudFollows = ClusterThemeStore.hudFollowsTheme(this)
         val directions = ClusterThemeStore.directionsCard(this)
         val rowHeight = dp(if (compact) 48 else 56)
@@ -6927,6 +6920,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         fun gap() = space(CONTROL_GAP_DP).also { it.layoutParams = LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1) }
         fun onOff(on: Boolean) = getString(if (on) R.string.di_connect_on else R.string.di_connect_off)
+        fun colourControl(hud: Boolean): View {
+            val title = getString(if (hud) R.string.settings_gwm_hud_text_color else R.string.settings_gwm_cluster_text_color)
+            val colour = ClusterThemeStore.textColor(this, hud)
+            val value = colour?.let { String.format(Locale.US, "#%06X", it and 0xFFFFFF) }
+                ?: getString(R.string.settings_gwm_text_color_original)
+            return galleryAction("$title · $value", false) { projectedTextColorPicker(hud) }.apply {
+                val swatch = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(colour?.let { it or (0xFF shl 24) } ?: Color.TRANSPARENT)
+                    setStroke(dp(1), MUTED)
+                    setBounds(0, 0, dp(16), dp(16))
+                }
+                setCompoundDrawablesRelative(swatch, null, compoundDrawablesRelative[2], null)
+            }
+        }
+        content.addView(galleryActions(colourControl(false), colourControl(true)),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
         content.addView(galleryActions(
             galleryAction("${getString(R.string.di_connect_themes_same)} · ${onOff(same)}", false) {
                 ClusterThemeStore.setSameForBoth(this, !same); render()

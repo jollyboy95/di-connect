@@ -229,7 +229,8 @@ class DiConnectThemesScreenTest {
             root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             root.layout(0, 0, width, height)
-            val actions = listOf(R.string.di_connect_themes_same, R.string.di_connect_theme_hud,
+            val actions = listOf(R.string.settings_gwm_cluster_text_color, R.string.settings_gwm_hud_text_color,
+                R.string.di_connect_themes_same, R.string.di_connect_theme_hud,
                 R.string.di_connect_theme_directions, R.string.di_connect_theme_directions_preview,
                 R.string.di_connect_themes_get_more, R.string.di_connect_themes_import)
             for (id in actions) {
@@ -245,6 +246,36 @@ class DiConnectThemesScreenTest {
         } finally {
             controller.pause().stop().destroy()
             org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun galleryColourControlsShareOneRowWithoutMergingTheirPickers() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            fun control(id: Int) = views(activity).filterIsInstance<TextView>().single {
+                it.isClickable && it.text.toString().substringBefore(" · ") == activity.getString(id)
+            }
+            val cluster = control(R.string.settings_gwm_cluster_text_color)
+            val hud = control(R.string.settings_gwm_hud_text_color)
+            assertTrue(cluster.parent === hud.parent)
+            assertEquals(0, cluster.layoutParams.width)
+            assertEquals(0, hud.layoutParams.width)
+            assertTrue(cluster.compoundDrawablesRelative[0] != null && hud.compoundDrawablesRelative[0] != null)
+            assertTrue(cluster.performClick())
+            val clusterPicker = ShadowAlertDialog.getLatestAlertDialog()
+            assertEquals(activity.getString(R.string.settings_gwm_cluster_text_color), shadowOf(clusterPicker).title.toString())
+            clusterPicker.dismiss()
+            assertTrue(hud.performClick())
+            val hudPicker = ShadowAlertDialog.getLatestAlertDialog()
+            assertEquals(activity.getString(R.string.settings_gwm_hud_text_color), shadowOf(hudPicker).title.toString())
+            hudPicker.dismiss()
+        } finally {
+            controller.pause().stop().destroy()
         }
     }
 
