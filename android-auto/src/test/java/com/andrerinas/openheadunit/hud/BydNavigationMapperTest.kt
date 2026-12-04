@@ -134,6 +134,30 @@ class BydNavigationMapperTest {
         assertEquals(75, frame.distanceMeters)
         assertEquals(2, frame.clusterIcon)
     }
+    @Test fun `legacy merge without a side retains the neutral cluster and HUD cue`() {
+        val value = snapshot().apply {
+            navigationState = null
+            nextTurnDetail = AapNavigationHelper.TimedMessage(N.NextTurnDetail.newBuilder()
+                .setRoad("Merge road").setNextTurn(N.NextTurnDetail.NextEvent.MERGE).build(), 0)
+        }
+        val frame = requireNotNull(BydNavigationMapper.from(value))
+        val neutral = requireNotNull(BydNavigationMapper.codes(29))
+        assertEquals(neutral.cluster, frame.clusterIcon)
+        assertEquals(neutral.gaode, frame.gaodeIcon)
+        assertEquals(neutral.arrow, frame.hudArrow)
+        assertEquals(11, BydFactoryTurnCode.map(frame.clusterIcon, frame.roundaboutExit))
+        assertEquals(75, frame.distanceMeters)
+    }
+
+    @Test fun `merge with a side keeps it and other ambiguous maneuvers stay unknown`() {
+        assertEquals(5, BydNavigationMapper.legacyType(10, 1))
+        assertEquals(6, BydNavigationMapper.legacyType(10, 2))
+        assertEquals(29, BydNavigationMapper.legacyType(10, 3))
+        for (event in listOf(0, 3, 4, 7, 8, 9)) {
+            assertNull(BydNavigationMapper.legacyType(event, 3))
+        }
+    }
+
     @Test fun `missing or invalid distance hides guidance but zero remains valid`() {
         assertNull(BydNavigationMapper.from(snapshot(null)))
         assertNull(BydNavigationMapper.from(snapshot(-1)))
