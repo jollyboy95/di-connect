@@ -231,7 +231,7 @@ class DiConnectThemesScreenTest {
             root.layout(0, 0, width, height)
             val actions = listOf(R.string.settings_gwm_cluster_text_color, R.string.settings_gwm_hud_text_color,
                 R.string.di_connect_themes_same, R.string.di_connect_theme_hud,
-                R.string.di_connect_theme_directions, R.string.di_connect_theme_directions_preview,
+                R.string.settings_gwm_card_position, R.string.di_connect_theme_directions_preview,
                 R.string.di_connect_themes_get_more, R.string.di_connect_themes_import)
             for (id in actions) {
                 val label = activity.getString(id)
@@ -246,6 +246,56 @@ class DiConnectThemesScreenTest {
         } finally {
             controller.pause().stop().destroy()
             org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun galleryToolbarSharesSpaceAndOnlySavesNavigationCardOnConfirmation() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, ClusterConnection.ANDROID_AUTO, "horizon")
+            ClusterThemeStore.select(activity, ClusterConnection.CARPLAY, ClusterThemes.GLASS)
+            ClusterThemeStore.resetGuidanceCard(activity, "horizon")
+            ClusterThemeStore.setDirectionsCard(activity, false)
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            fun control(label: String) = views(activity).filterIsInstance<TextView>()
+                .single { it.isClickable && it.text.toString() == label }
+            fun editor() = control(activity.getString(R.string.settings_gwm_card_position)).let {
+                assertTrue(it.performClick())
+                ShadowAlertDialog.getLatestAlertDialog()
+            }
+            val navigation = control(activity.getString(R.string.settings_gwm_card_position))
+            val toolbar = navigation.parent as ViewGroup
+            val gallery = toolbar.parent as ViewGroup
+            val colour = views(activity).filterIsInstance<TextView>().single {
+                it.isClickable && it.text.toString().startsWith(activity.getString(R.string.settings_gwm_cluster_text_color) + " · ")
+            }
+            assertTrue(gallery.indexOfChild(toolbar) < gallery.indexOfChild(colour.parent as View))
+            assertTrue(navigation.parent === control(activity.getString(R.string.di_connect_theme_search)).parent)
+            assertTrue(navigation.parent === control(activity.getString(R.string.di_connect_theme_open_in_use, "Horizon")).parent)
+            fun changeDraft(dialog: AlertDialog) {
+                val contents = descendants(dialog.window!!.decorView)
+                contents.filterIsInstance<android.widget.CheckBox>().single().isChecked = true
+                assertTrue(contents.filterIsInstance<TextView>().single { it.text.toString() == "→" }.performClick())
+                assertFalse(ClusterThemeStore.directionsCard(activity))
+                assertEquals(0 to 0, ClusterThemeStore.guidanceOffset(activity, "horizon"))
+            }
+            editor().let { changeDraft(it); assertTrue(it.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()) }
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(ClusterThemeStore.directionsCard(activity))
+            assertEquals(0 to 0, ClusterThemeStore.guidanceOffset(activity, "horizon"))
+            editor().let { changeDraft(it); assertTrue(it.getButton(AlertDialog.BUTTON_POSITIVE).performClick()) }
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(ClusterThemeStore.directionsCard(activity))
+            assertEquals(2 to 0, ClusterThemeStore.guidanceOffset(activity, "horizon"))
+            assertEquals(0 to 0, ClusterThemeStore.guidanceOffset(activity, ClusterThemes.GLASS))
+            assertEquals(ClusterThemes.GLASS, ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
+        } finally {
+            controller.pause().stop().destroy()
         }
     }
 
