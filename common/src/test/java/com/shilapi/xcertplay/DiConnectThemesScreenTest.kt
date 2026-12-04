@@ -204,6 +204,8 @@ class DiConnectThemesScreenTest {
                 .any { it.isSelected && it.text.toString() == luxury })
             assertTrue(views(activity).filterIsInstance<TextView>()
                 .any { it.isSelected && it.contentDescription?.toString() == "Midnight Sapphire" })
+            assertTrue(views(activity).filterIsInstance<android.widget.LinearLayout>()
+                .any { it.isSelected && it.isFocusable && it.contentDescription?.toString() == "Midnight Sapphire" })
             assertEquals(ClusterThemes.MODERN, ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
             assertEquals("midnight-sapphire", ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
             assertEquals(setOf(ClusterThemes.MODERN), ClusterThemeStore.favourites(activity))
