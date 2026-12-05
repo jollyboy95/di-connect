@@ -274,7 +274,9 @@ internal class ProjectionClimateStrip(
             addView(stack, LayoutParams(-1, -2))
         }
         val availableW = (width - dp(12)).takeIf { it > 0 } ?: dp(350)
-        // Keep the top-left guidance banner clear on short displays. More stays scrollable.\n        val topClearance = if (height in 1..dp(399)) dp(80) else dp(12)\n        val availableH = (height - stripHeightPx - dp(6) - topClearance).takeIf { it > 0 } ?: dp(225)
+        // Keep the top-left guidance banner clear on short displays. More stays scrollable.
+        val topClearance = if (height in 1..dp(399)) dp(80) else dp(12)
+        val availableH = (height - stripHeightPx - dp(6) - topClearance).takeIf { it > 0 } ?: dp(225)
         val targetH = dp(when (page) { Page.MORE -> 229; Page.SEATS -> 174; else -> 161 })
         panel = scroller
         addView(scroller, LayoutParams(minOf(dp(370), availableW), minOf(availableH, targetH), Gravity.RIGHT or Gravity.BOTTOM).apply {
