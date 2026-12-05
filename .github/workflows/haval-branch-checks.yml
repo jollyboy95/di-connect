@@ -70,3 +70,10 @@ jobs:
         run: |
           bash ./gradlew --stop
           bash ./gradlew --continue :android-auto:lintAnalyzeDebug :common:lintAnalyzeDebug :mobile:lintDebug :home:lintDebug :maphost:lintDebug $GRADLE_ARGS
+      - name: Save simulated climate screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: haval-climate-simulated-screenshots
+          path: android-auto/build/outputs/haval-climate-screenshots/*.png
+          if-no-files-found: error
