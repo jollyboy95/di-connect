@@ -96,6 +96,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           bash ./gradlew --init-script "$RUNNER_TEMP/haval-maven.init.gradle" --continue :shared:testDebugUnitTest :common:testDebugUnitTest :home:testDebugUnitTest :android-auto:testDebugUnitTest $GRADLE_ARGS
+      - name: Show simulated climate test failures
+        if: ${{ failure() && !cancelled() }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for report in Path('android-auto/build/test-results/testDebugUnitTest').glob('TEST-*ProjectionClimateStripTest.xml'):
+              for case in ET.parse(report).iter('testcase'):
+                  for failure in case.findall('failure'):
+                      print(case.attrib['name'], failure.attrib.get('message', ''))
+                      print('\n'.join((failure.text or '').splitlines()[:30]))
+          PY
       - name: Run Android lint
         if: ${{ !cancelled() }}
         run: |

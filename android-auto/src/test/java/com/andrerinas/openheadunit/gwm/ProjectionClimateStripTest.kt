@@ -21,11 +21,14 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "en-rAU-w900dp-h480dp-mdpi")
+// Same near-head-unit API as the existing Home screenshot suite. This fixture has no TLS or I/O.
+@ConscryptMode(ConscryptMode.Mode.OFF)
+@Config(sdk = [29], application = Application::class, qualifiers = "en-rAU-w900dp-h480dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ProjectionClimateStripTest {
     private val fake = mutableMapOf(
