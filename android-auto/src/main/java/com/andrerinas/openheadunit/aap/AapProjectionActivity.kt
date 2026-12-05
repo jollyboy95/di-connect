@@ -786,7 +786,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (GwmClimateBar.dismissProjectionPanel(this)) return
+                if (GwmClimateBar.dismissProjectionPanel(this@AapProjectionActivity)) return
                 if (returnToProjectionHome && !showingProjectionHome) {
                     showProjectionHome(true)
                 } else {
