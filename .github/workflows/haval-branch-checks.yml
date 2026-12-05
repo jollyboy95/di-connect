@@ -1,0 +1,72 @@
+name: Haval development checks (no publish)
+on:
+  push:
+    branches: ['development/haval-adb-integration']
+permissions:
+  contents: read
+concurrency:
+  group: haval-branch-checks
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    env:
+      GRADLE_ARGS: --stacktrace --no-configuration-cache --console=plain -PgwmLintFast
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358 ndk;29.0.14206865 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Configure Gradle memory
+        run: |
+          mkdir -p "$HOME/.gradle"
+          echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' >> "$HOME/.gradle/gradle.properties"
+      - name: Compile source-only debug apps
+        run: |
+          test -z "${DIPLAY_AUTH_ASSETS_DIR:-}"
+          bash ./gradlew :mobile:assembleDebug :home:assembleDebug :maphost:assembleDebug $GRADLE_ARGS
+      - name: Verify unchanged package, signer and no bundled identity
+        run: |
+          mapfile -t apks < <(find mobile/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/aapt" dump badging "$apk" > "${RUNNER_TEMP}/haval-badging.txt"
+          grep -F "package: name='com.jollyboy95.diconnect.debug'" "${RUNNER_TEMP}/haval-badging.txt"
+          "$tools/apksigner" verify --print-certs "$apk" > "${RUNNER_TEMP}/haval-signer.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: d4b0e8b04cf569c62d02f56ea114490690b612b7bda75b28b890f4cc047149ab' "${RUNNER_TEMP}/haval-signer.txt"
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          from pathlib import PurePosixPath
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              for path in apk.namelist():
+                  asset = PurePosixPath(path.lower())
+                  if asset.parts[:1] == ('assets',) and (
+                      'offline-mfi' in asset.parts or asset.suffix in
+                      {'.pk8', '.p7b', '.key', '.pem', '.p12', '.pfx', '.jks', '.keystore'}
+                  ):
+                      raise SystemExit('Unexpected credential file in APK assets')
+          print('Source-only debug APK verified; not uploaded or published.')
+          PY
+      - name: Run automated tests
+        if: ${{ !cancelled() }}
+        run: |
+          bash ./gradlew --keep-going :shared:testDebugUnitTest :common:testDebugUnitTest :home:testDebugUnitTest :android-auto:testDebugUnitTest $GRADLE_ARGS
+      - name: Run Android lint
+        if: ${{ !cancelled() }}
+        run: |
+          bash ./gradlew --stop
+          bash ./gradlew --keep-going :android-auto:lintAnalyzeDebug :common:lintAnalyzeDebug :mobile:lintDebug :home:lintDebug :maphost:lintDebug $GRADLE_ARGS

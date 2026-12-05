@@ -1,5 +1,9 @@
 package com.andrerinas.openheadunit.aap
 
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.Source
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.State
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.Reason
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -742,6 +746,7 @@ class AapService : Service(), UsbReceiver.Listener {
 
     override fun onCreate() {
         super.onCreate()
+        ConnectionTimeline.current.record(Source.ANDROID_AUTO_SERVICE, State.STARTING)
         App.get(this).initializeAndroidAuto()
         com.andrerinas.openheadunit.DiConnectEngine.service = this
         AppLog.i("AapService creating...")
@@ -754,10 +759,12 @@ class AapService : Service(), UsbReceiver.Listener {
                 startForeground(1, createNotification())
             }
         } catch (e: Exception) {
+            ConnectionTimeline.current.record(Source.ANDROID_AUTO_SERVICE, State.FAILED, Reason.START_REJECTED)
             AppLog.e("ForegroundServiceStartNotAllowedException/Exception caught in onCreate: ${e.message}", e)
             stopSelf()
             return
         }
+        ConnectionTimeline.current.record(Source.ANDROID_AUTO_SERVICE, State.STARTED)
         setupCarMode()
         setupNightMode()
         observeConnectionState()

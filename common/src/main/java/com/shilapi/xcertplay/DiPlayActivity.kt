@@ -2,6 +2,7 @@
 // UI copy and visual language adapted from DiAuto. See docs/THIRD_PARTY_NOTICES.md.
 package com.shilapi.xcertplay
 
+import com.shilapi.xcertplay.diagnostics.VehicleReading
 import android.Manifest
 import android.app.AlertDialog
 import android.app.Dialog
@@ -2591,6 +2592,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 saveReportToDownloads()
             }.apply { isEnabled = !exportInProgress }
             card.addView(exportButton, matchButton(10, 60))
+            card.addView(button(getString(R.string.haval_connection_report), false) {
+                showHavalConnectionReport()
+            }, matchButton(10, 60))
             card.addView(button(getString(R.string.choose_save_location), false) { chooseReportDestination() }, matchButton(10, 60))
             card.addView(button(getString(R.string.settings_report_on_phone), false) { openBackup(SettingsCategory.DIAGNOSTICS) }, matchButton(10, 60))
             val destination = getString(R.string.reports_save_to_downloads_diplay)
@@ -7247,7 +7251,38 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         runCatching { export.launch(reportFileName()) }.onFailure { exportDiagnostics() }
     }
 
-    private fun exportDiagnostics(uri: Uri? = null) {
+    private fun showHavalConnectionReport() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val home = GwmVehicleData.latest?.takeIf { now >= it.atMillis && it.fresh(now) }
+        val evidence = HavalCapabilityReport.Evidence(
+            homeFresh = buildSet {
+                if (home?.speedKph != null) add(VehicleReading.SPEED)
+                if (home?.gear != null) add(VehicleReading.GEAR)
+                if (home?.fuelPercent != null) add(VehicleReading.FUEL)
+                if (home?.rangeKm != null) add(VehicleReading.RANGE)
+                if (home?.outsideTempC != null) add(VehicleReading.OUTSIDE)
+                if (home?.odometerKm != null) add(VehicleReading.ODOMETER)
+                if (home?.batteryCurrentA != null) add(VehicleReading.BATTERY_CURRENT)
+                if (home?.engineRpm != null) add(VehicleReading.RPM)
+            },
+            androidAutoFresh = com.andrerinas.openheadunit.DiConnectAndroidAuto.observedVehicleReadings(now),
+        )
+        val report = HavalCapabilityReport.report(evidence).lineSequence()
+            .mapNotNull(DiagnosticRedactor::redact).joinToString("\n")
+        val body = label(report, 13, TEXT).apply {
+            setPadding(dp(24), dp(12), dp(24), dp(12))
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+        }
+        appDialogBuilder().setTitle(getString(R.string.haval_connection_report))
+            .setView(ScrollView(appDialogContext()).apply { addView(body) })
+            .setNegativeButton(getString(R.string.close), null)
+            .setPositiveButton(getString(R.string.save_diagnostic_report)) { _, _ ->
+                exportDiagnostics(reportOverride = report)
+            }.show()
+    }
+
+    private fun exportDiagnostics(uri: Uri? = null, reportOverride: String? = null) {
         if (exportInProgress) return
         exportInProgress = true
         exportButton?.apply { isEnabled = false; text = getString(R.string.saving_report) }
@@ -7255,7 +7290,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val fileName = reportFileName()
         Thread({
             val result = runCatching {
-                val report = diagnosticReportText(appContext)
+                val report = reportOverride ?: diagnosticReportText(appContext)
                 val savedReport = if (uri != null) {
                     DiagnosticExportStore.write(appContext.contentResolver, uri, report)
                     DiagnosticExportStore.SavedReport(uri)
@@ -7295,7 +7330,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 } else {
                     appDialogBuilder().setTitle(getString(R.string.could_not_save_the_report))
                         .setMessage(getString(R.string.check_that_storage_is_available_or_choose_another_save_loc))
-                        .setPositiveButton(getString(R.string.choose_location)) { _, _ -> chooseReportDestination() }
+                        .apply {
+                            if (reportOverride == null) setPositiveButton(getString(R.string.choose_location)) { _, _ -> chooseReportDestination() }
+                            else setPositiveButton(getString(R.string.view_diagnostic_report)) { _, _ -> showDiagnosticReport(reportOverride) }
+                        }
                         .setNegativeButton(getString(R.string.close), null).show()
                 }
             }

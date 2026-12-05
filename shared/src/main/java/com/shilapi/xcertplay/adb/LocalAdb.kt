@@ -7,6 +7,10 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.Reason
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.Source
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.State
 import java.net.SocketTimeoutException
 import java.security.KeyPair
 import java.util.concurrent.atomic.AtomicBoolean
@@ -25,11 +29,31 @@ class LocalAdb(
     private val key: KeyPair,
     private val host: String = "127.0.0.1",
     private val port: Int = 5555,
+    private val timeline: ConnectionTimeline = ConnectionTimeline.current,
 ) : Closeable {
     enum class Access { READY, NOT_APPROVED, UNREACHABLE, UNSUPPORTED }
 
     @Volatile private var socket: Socket? = null
     private val cancelled = AtomicBoolean(false)
+    private val observedReady = AtomicBoolean(false)
+    private var lostObservedLink = false
+
+    private fun event(state: State, reason: Reason? = null) =
+        timeline.record(Source.LOCAL_ADB, state, reason)
+
+    private fun observeConnect(access: Access, reason: Reason? = null): Access {
+        when (access) {
+            Access.READY -> {
+                observedReady.set(true)
+                event(if (lostObservedLink) State.RECONNECTED else State.CONNECTED)
+                lostObservedLink = false
+            }
+            Access.NOT_APPROVED -> event(State.FAILED, reason ?: Reason.APPROVAL_REQUIRED)
+            Access.UNSUPPORTED -> event(State.FAILED, Reason.UNSUPPORTED_PROTOCOL)
+            Access.UNREACHABLE -> event(State.FAILED, reason ?: Reason.NOT_REACHABLE)
+        }
+        return access
+    }
     private var input: InputStream? = null
     private var output: OutputStream? = null
     private var nextStreamId = 1
@@ -38,6 +62,7 @@ class LocalAdb(
     fun connect(mayAsk: Boolean): Access {
         if (cancelled.get()) return Access.UNREACHABLE
         if (socket?.isClosed == false) return Access.READY
+        event(State.ATTEMPT)
         return try {
             val address = InetSocketAddress(host, port)
             val opened = Socket().also { socket = it }.apply {
@@ -50,13 +75,13 @@ class LocalAdb(
             input = BufferedInputStream(opened.getInputStream())
             output = opened.getOutputStream()
             send(AdbPacket(AdbPacket.CNXN, AdbPacket.VERSION, AdbPacket.MAX_PAYLOAD, "host::\u0000".toByteArray()))
-            handshake(mayAsk).also { if (it != Access.READY) closeQuietly() }
+            observeConnect(handshake(mayAsk).also { if (it != Access.READY) closeQuietly() })
         } catch (_: SocketTimeoutException) {
             closeQuietly()
-            if (mayAsk) Access.NOT_APPROVED else Access.UNREACHABLE
+            observeConnect(if (mayAsk) Access.NOT_APPROVED else Access.UNREACHABLE, Reason.TIMEOUT)
         } catch (_: IOException) {
             closeQuietly()
-            Access.UNREACHABLE
+            observeConnect(Access.UNREACHABLE, if (cancelled.get()) Reason.CANCELLED else Reason.IO)
         }
     }
 
@@ -105,8 +130,8 @@ class LocalAdb(
                 }
             }
             text.toString().trim().also { socket?.soTimeout = READ_TIMEOUT_MS }
-        } catch (_: IOException) {
-            closeQuietly()
+        } catch (error: IOException) {
+            closeQuietly(if (error is SocketTimeoutException) Reason.TIMEOUT else Reason.IO)
             null
         }
     }
@@ -122,9 +147,9 @@ class LocalAdb(
             val reply = receive()
             if (reply.command != AdbPacket.OKAY || reply.arg1 != local) throw IOException("interactive open rejected")
             InteractiveShell(local, reply.arg0, ::send, ::receive,
-                { timeout -> socket?.soTimeout = timeout }, ::closeQuietly)
-        } catch (_: IOException) {
-            closeQuietly()
+                { timeout -> socket?.soTimeout = timeout }, { closeQuietly() })
+        } catch (error: IOException) {
+            closeQuietly(if (error is SocketTimeoutException) Reason.TIMEOUT else Reason.IO)
             null
         }
     }
@@ -194,12 +219,13 @@ class LocalAdb(
     }
 
     @Synchronized
-    override fun close() = closeQuietly()
+    override fun close() = closeQuietly(Reason.CLIENT_CLOSED)
 
     /** Retires this client and unblocks pending I/O without waiting for its synchronized operation. */
     fun cancelPendingOperations() {
         cancelled.set(true)
         runCatching { socket?.close() }
+        if (observedReady.getAndSet(false)) event(State.DISCONNECTED, Reason.CANCELLED)
     }
 
     private fun handshake(mayAsk: Boolean): Access {
@@ -251,7 +277,12 @@ class LocalAdb(
 
     private fun receive(): AdbPacket = AdbPacket.read(input ?: throw IOException("not connected"))
 
-    private fun closeQuietly() {
+    private fun closeQuietly(reason: Reason = Reason.CLIENT_CLOSED) {
+        if (observedReady.getAndSet(false)) {
+            val reported = if (cancelled.get()) Reason.CANCELLED else reason
+            lostObservedLink = reported == Reason.IO || reported == Reason.TIMEOUT
+            event(State.DISCONNECTED, reported)
+        }
         runCatching { socket?.close() }
         socket = null
         input = null
