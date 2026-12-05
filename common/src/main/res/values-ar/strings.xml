@@ -1139,4 +1139,5 @@
     <string name="settings_gwm_cluster_text_color">لون نص لوحة العدادات</string>
     <string name="settings_gwm_hud_text_color">لون نص شاشة العرض الأمامية</string>
     <string name="settings_gwm_text_color_original">السمة الأصلية</string>
+    <string name="haval_connection_report">تقرير الاتصال والمركبة</string>
 </resources>
