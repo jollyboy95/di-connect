@@ -100,9 +100,9 @@ internal class ProjectionClimateStrip(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w <= 0 || h <= 0) return
-        val nextWide = w >= dp(640)
         // Apply after the current layout to avoid re-entrant requests from width changes.
         post {
+            val nextWide = width >= dp(640)
             if (nextWide != wide) { wide = nextWide; buildStrip() }
             if (screen != null && (w != oldw || h != oldh)) dismissPanel()
             onStripSizeChanged()
@@ -171,7 +171,7 @@ internal class ProjectionClimateStrip(
             strip.setPadding(0, 0, 0, 0)
             strip.addView(chip(label(R.string.dc_aa_aircon), label(R.string.dc_aa_climate_restore), Icon.AIRCON) {
                 changeCollapse(false)
-            }, LinearLayout.LayoutParams(dp(64), dp(48)))
+            }, LinearLayout.LayoutParams(dp(92), dp(48)))
             addView(strip, LayoutParams(-2, -2, Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply {
                 rightMargin = dp(6)
             })
@@ -274,7 +274,7 @@ internal class ProjectionClimateStrip(
             addView(stack, LayoutParams(-1, -2))
         }
         val availableW = (width - dp(12)).takeIf { it > 0 } ?: dp(350)
-        val availableH = (height - stripHeightPx - dp(16)).takeIf { it > 0 } ?: dp(225)
+        // Keep the top-left guidance banner clear on short displays. More stays scrollable.\n        val topClearance = if (height in 1..dp(399)) dp(80) else dp(12)\n        val availableH = (height - stripHeightPx - dp(6) - topClearance).takeIf { it > 0 } ?: dp(225)
         val targetH = dp(when (page) { Page.MORE -> 229; Page.SEATS -> 174; else -> 161 })
         panel = scroller
         addView(scroller, LayoutParams(minOf(dp(370), availableW), minOf(availableH, targetH), Gravity.RIGHT or Gravity.BOTTOM).apply {

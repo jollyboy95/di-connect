@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import com.andrerinas.openheadunit.R
@@ -117,6 +118,7 @@ class ProjectionClimateStripTest {
         assertFalse(f.strip.dismissPanel())
         f.press(R.string.dc_aa_climate_collapse)
         assertTrue(f.strip.collapsed)
+        assertEquals(1, (f.button(f.description(R.string.dc_aa_climate_restore)) as TextView).lineCount)
         f.press(R.string.dc_aa_climate_restore)
         assertFalse(f.strip.collapsed)
         assertEquals(listOf(true, false), collapseEvents)
@@ -148,6 +150,8 @@ class ProjectionClimateStripTest {
         fake.remove(ProjectionClimateControl.DEMIST.key)
         val f = mount(dark = true, width = 530, height = 330)
         f.press(R.string.dc_aa_climate_more)
+        val panel = descendants(f.strip).filterIsInstance<ScrollView>().single()
+        assertTrue(panel.top >= 80)
         val demist = f.temp("Front demist,")
         assertFalse(demist.isEnabled)
         f.press(R.string.dc_aa_climate_seats)
