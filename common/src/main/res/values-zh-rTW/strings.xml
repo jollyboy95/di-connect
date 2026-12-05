@@ -1150,4 +1150,5 @@
     <string name="settings_gwm_cluster_text_color">儀表板文字顏色</string>
     <string name="settings_gwm_hud_text_color">抬頭顯示文字顏色</string>
     <string name="settings_gwm_text_color_original">原始主題</string>
+    <string name="haval_connection_report">連線與車輛報告</string>
 </resources>
