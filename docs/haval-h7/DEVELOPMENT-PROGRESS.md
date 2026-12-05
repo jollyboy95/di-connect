@@ -5,7 +5,7 @@ Baseline: `a165a58029b2ee6b328091d67ea6597845bda8cd`, `development/haval-adb-int
 | State | Item |
 |---|---|
 | Completed in source | Bounded typed connection/boot/service timeline, categorized read-only capability report, existing redaction/save/share, unit fixtures, safe push-only CI definition, competitor audit and roadmap. |
-| In progress / blocked | Safe remote validation: existing PR #7 targets main from this branch. A push can trigger the legacy PR workflow that provisions third-party CarPlay identity. Do not push or dispatch it while the legacy job can run from this PR. |
+| In progress | PR #7 is closed without merge. The first branch-only CI run passed compilation and verification; tests and lint need a workflow invocation fix and rerun. |
 | Pending approval | Test APK publishing, any reconnect behavior change, any new vehicle-control operation. No deployment authorized by Phase 1. |
 | Hardware validation required | Cold/warm/wake chronology, naturally observed authorized local link failures/returns, both projection paths, actual climate/HUD behavior, report sharing on the H7. See checklist. |
 | Next user-facing priority | Right-hand-drive Home-style climate panel preview within full-screen Android Auto. Verified control path required before wiring any new actions. |
@@ -41,3 +41,9 @@ Timeline is process-local and bounded, not a fleet history or proof that an unre
 
 - Focused standalone Kotlin/JUnit compile and run: **27 passed**, including the new timeline/reconnect/capability tests and existing ADB/redaction tests. An initial standalone invocation lacked project helper files and a recent Android compile stub; after correcting the local harness, the same intended set compiled and passed. This is not Android Gradle CI.
 - Git whitespace, resource XML and branch-only workflow structure passed. Full Android compilation/lint/CI and the APK package/signer gate remain unrun. No full Android SDK was attached for local app build; no test APK was published.
+
+### Branch verification and first CI result
+
+The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uploaded commit `12181a1258fc34039677d7dd01c493259dc3c128` have the identical Git tree `fdab15822c84189e4f29a44edcc55cead6348d92`. The original Git bundle is retained. PR #7 was closed without merging; only the no-publish development check ran. `main` was not changed.
+
+[Initial GitHub CI run](https://github.com/jollyboy95/di-connect/actions/runs/47457946548): debug compilation passed for mobile, Home and map host. Existing package and signer matched; the APK asset check found no bundled identity. Gradle rejected the tests and lint invocation before either ran (`--keep-going` is not a Gradle flag). This follow-up changes both calls to the runner-supported `--continue`; task lists and gates are unchanged. No APK was published, and no hardware test has been performed.

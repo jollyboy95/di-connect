@@ -64,9 +64,9 @@ jobs:
       - name: Run automated tests
         if: ${{ !cancelled() }}
         run: |
-          bash ./gradlew --keep-going :shared:testDebugUnitTest :common:testDebugUnitTest :home:testDebugUnitTest :android-auto:testDebugUnitTest $GRADLE_ARGS
+          bash ./gradlew --continue :shared:testDebugUnitTest :common:testDebugUnitTest :home:testDebugUnitTest :android-auto:testDebugUnitTest $GRADLE_ARGS
       - name: Run Android lint
         if: ${{ !cancelled() }}
         run: |
           bash ./gradlew --stop
-          bash ./gradlew --keep-going :android-auto:lintAnalyzeDebug :common:lintAnalyzeDebug :mobile:lintDebug :home:lintDebug :maphost:lintDebug $GRADLE_ARGS
+          bash ./gradlew --continue :android-auto:lintAnalyzeDebug :common:lintAnalyzeDebug :mobile:lintDebug :home:lintDebug :maphost:lintDebug $GRADLE_ARGS
