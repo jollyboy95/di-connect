@@ -61,15 +61,46 @@ jobs:
                       raise SystemExit('Unexpected credential file in APK assets')
           print('Source-only debug APK verified; not uploaded or published.')
           PY
+      - name: Resolve the verified Robolectric native test runtime
+        run: |
+          # The hosted runner hit persistent Maven Central HTTP 429 for this binary.
+          # Both sources must match the canonical checksums; keep all other Gradle resolution unchanged.
+          rel='org/robolectric/nativeruntime-dist-compat/1.0.19'
+          dst="$RUNNER_TEMP/haval-test-maven/$rel"
+          mkdir -p "$dst"
+          fetch() {
+            local file="nativeruntime-dist-compat-1.0.19.$1"
+            curl -fsSL --max-time 90 "https://repo.maven.apache.org/maven2/$rel/$file" -o "$dst/$file" ||
+              curl -fsSL --max-time 90 "https://maven-central.storage-download.googleapis.com/maven2/$rel/$file" -o "$dst/$file"
+            echo "$2  $dst/$file" | sha256sum -c -
+          }
+          fetch pom d4918b9791ff87c4b7eb51beef56394d8b58e96a153318f978160d7807173173
+          fetch jar 33e0a0982b3ba599763af250b86eb8d67ab6c186c2fa2c5e823ee003bdcd4ed8
+          cat > "$RUNNER_TEMP/haval-maven.init.gradle" <<'GRADLE'
+          gradle.settingsEvaluated { settings ->
+              def repositories = settings.dependencyResolutionManagement.repositories
+              repositories.exclusiveContent { rule ->
+                  rule.forRepository {
+                      repositories.maven { repo ->
+                          repo.name = 'verifiedHavalNativeTestRuntime'
+                          repo.url = new File(System.getenv('RUNNER_TEMP'), 'haval-test-maven').toURI()
+                      }
+                  }
+                  rule.filter { filter ->
+                      filter.includeVersion('org.robolectric', 'nativeruntime-dist-compat', '1.0.19')
+                  }
+              }
+          }
+          GRADLE
       - name: Run automated tests
         if: ${{ !cancelled() }}
         run: |
-          bash ./gradlew --continue :shared:testDebugUnitTest :common:testDebugUnitTest :home:testDebugUnitTest :android-auto:testDebugUnitTest $GRADLE_ARGS
+          bash ./gradlew --init-script "$RUNNER_TEMP/haval-maven.init.gradle" --continue :shared:testDebugUnitTest :common:testDebugUnitTest :home:testDebugUnitTest :android-auto:testDebugUnitTest $GRADLE_ARGS
       - name: Run Android lint
         if: ${{ !cancelled() }}
         run: |
           bash ./gradlew --stop
-          bash ./gradlew --continue :android-auto:lintAnalyzeDebug :common:lintAnalyzeDebug :mobile:lintDebug :home:lintDebug :maphost:lintDebug $GRADLE_ARGS
+          bash ./gradlew --init-script "$RUNNER_TEMP/haval-maven.init.gradle" --continue :android-auto:lintAnalyzeDebug :common:lintAnalyzeDebug :mobile:lintDebug :home:lintDebug :maphost:lintDebug $GRADLE_ARGS
       - name: Save simulated climate screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
