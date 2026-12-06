@@ -1093,6 +1093,7 @@
     <string name="di_connect_update_wrong_signer">此下载不是用你的密钥签名的 Di-Connect 版本，因此未安装。</string>
     <string name="settings_gwm_hotspot_5ghz">检查车辆热点频段（实验性）</string>
     <string name="settings_gwm_hotspot_5ghz_description">启动时检查热点频段，并报告热点是否仅使用 5 GHz。请在车辆热点设置中调整频段。</string>
+    <string name="settings_gwm_hotspot_band_help">如果频段恢复为“自动”，请打开车辆热点设置，选择 5 GHz（如有），然后重新检查。检查不会更改频段。</string>
     <string name="settings_gwm_hotspot_5ghz_now">立即检查热点频段</string>
     <string name="settings_gwm_climate_test">空调测试（实验性）</string>
     <string name="settings_gwm_climate_test_description">检查 Di-Connect 能否调节空调：驾驶侧温度调 1 度，或开关 A/C，然后读回数值。请在停车时使用。</string>
@@ -1150,5 +1151,7 @@
     <string name="settings_gwm_cluster_text_color">仪表盘文字颜色</string>
     <string name="settings_gwm_hud_text_color">抬头显示文字颜色</string>
     <string name="settings_gwm_text_color_original">原始主题</string>
+    <string name="settings_aa_hud_remaining_distance">在 Android Auto 抬头显示中显示剩余路程</string>
+    <string name="settings_aa_hud_remaining_distance_description">关闭此选项可放大预计到达时间。下一个转弯及距离仍会显示。</string>
     <string name="haval_connection_report">连接与车辆报告</string>
 </resources>

@@ -118,6 +118,9 @@ internal object ClusterThemes {
         ClusterTheme("coastline", "Coastline", ThemeCategory.EVERYDAY, layout = ClusterTheme.Layout.DECK,
             text = Color.rgb(232, 252, 248), secondary = Color.argb(180, 190, 235, 228), accent = Color.rgb(0, 214, 190),
             charge = Color.rgb(255, 196, 90), surface = Color.argb(238, 4, 32, 38)),
+        ClusterTheme("eucalypt-tour", "Eucalypt Tour", ThemeCategory.EVERYDAY, layout = ClusterTheme.Layout.DECK,
+            text = Color.rgb(242, 249, 244), secondary = Color.rgb(176, 208, 192), accent = Color.rgb(115, 216, 171),
+            charge = Color.rgb(166, 221, 239), surface = Color.argb(244, 10, 31, 25), edge = Color.argb(105, 115, 216, 171)),
         ClusterTheme("vector", "Vector", ThemeCategory.TECH, panel = ClusterTheme.Panel.FROST, layout = ClusterTheme.Layout.ARCS,
             accent = Color.rgb(70, 160, 255), charge = Color.rgb(60, 230, 170), surface = Color.argb(170, 10, 16, 30)),
         ClusterTheme("solar", "Solar", ThemeCategory.TECH, panel = ClusterTheme.Panel.FROST, layout = ClusterTheme.Layout.ARCS,
@@ -146,6 +149,10 @@ internal object ClusterThemes {
         ClusterTheme("twin-turbo", "Twin Turbo", ThemeCategory.SPORT, panel = ClusterTheme.Panel.CARBON,
             layout = ClusterTheme.Layout.TWIN_DIALS, accent = Color.rgb(255, 40, 40), charge = Color.rgb(60, 170, 255),
             surface = Color.argb(240, 16, 16, 19), edge = Color.argb(110, 255, 255, 255)),
+        ClusterTheme("midnight-sapphire", "Midnight Sapphire", ThemeCategory.SPORT, panel = ClusterTheme.Panel.FROST,
+            layout = ClusterTheme.Layout.TWIN_DIALS, text = Color.rgb(240, 248, 255), secondary = Color.rgb(168, 194, 231),
+            accent = Color.rgb(119, 177, 255), charge = Color.rgb(103, 229, 214), surface = Color.argb(246, 9, 21, 43),
+            edge = Color.argb(155, 119, 177, 255)),
         ClusterTheme("ribbon", "Ribbon", ThemeCategory.SPORT, panel = ClusterTheme.Panel.FROST, layout = ClusterTheme.Layout.RIBBONS,
             accent = Color.rgb(255, 184, 64), charge = Color.rgb(64, 170, 255), surface = Color.argb(170, 10, 16, 30)),
         ClusterTheme("redline", "Redline", ThemeCategory.SPORT, panel = ClusterTheme.Panel.FROST, layout = ClusterTheme.Layout.PERFORMANCE,
@@ -236,6 +243,19 @@ internal object ClusterThemeStore {
     private const val CO_PILOT_SIZE = 384
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    // Gallery-only preference: pin the exact variant, without touching either active theme.
+    private const val KEY_FAVOURITES = "cluster_theme_favourites"
+
+    fun favourites(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_FAVOURITES, emptySet()).orEmpty().toSet()
+
+    fun setFavourites(context: Context, pins: Map<String, Boolean>) {
+        val current = favourites(context)
+        val updated = current.toMutableSet()
+        pins.forEach { (id, pinned) -> if (pinned) updated.add(id) else updated.remove(id) }
+        if (updated != current) prefs(context).edit().putStringSet(KEY_FAVOURITES, updated).apply()
+    }
+
     private fun key(connection: ClusterConnection) =
         if (connection == ClusterConnection.ANDROID_AUTO) KEY_ANDROID_AUTO else KEY_CARPLAY
 
@@ -287,17 +307,27 @@ internal object ClusterThemeStore {
             prefs.getInt("$KEY_CARD_PREFIX${themeId}_y", 0)
     }
 
-    /** Nudges the turn card one step and returns the clamped offset. */
-    fun moveGuidanceCard(context: Context, themeId: String, dx: Int, dy: Int): Pair<Int, Int> {
-        val (x, y) = guidanceOffset(context, themeId)
-        val nextX = (x + dx * CARD_STEP_PERCENT).coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT)
-        val nextY = (y + dy * CARD_STEP_PERCENT).coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT)
-        prefs(context).edit()
-            .putInt("$KEY_CARD_PREFIX${themeId}_x", nextX)
-            .putInt("$KEY_CARD_PREFIX${themeId}_y", nextY)
-            .apply()
-        return nextX to nextY
+    /** Computes the same clamped nudge without writing a live preference. */
+    fun nudgeGuidanceOffset(offset: Pair<Int, Int>, dx: Int, dy: Int): Pair<Int, Int> =
+        (offset.first + dx * CARD_STEP_PERCENT).coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT) to
+            (offset.second + dy * CARD_STEP_PERCENT).coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT)
+
+    fun saveGuidanceOffset(context: Context, themeId: String, offset: Pair<Int, Int>) {
+        if (offset == (0 to 0)) {
+            resetGuidanceCard(context, themeId)
+        } else {
+            prefs(context).edit()
+                .putInt("$KEY_CARD_PREFIX${themeId}_x", offset.first.coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT))
+                .putInt("$KEY_CARD_PREFIX${themeId}_y", offset.second.coerceIn(-CARD_LIMIT_PERCENT, CARD_LIMIT_PERCENT))
+                .apply()
+        }
     }
+
+    /** Nudges the turn card one step and returns the clamped offset. */
+    fun moveGuidanceCard(context: Context, themeId: String, dx: Int, dy: Int): Pair<Int, Int> =
+        nudgeGuidanceOffset(guidanceOffset(context, themeId), dx, dy).also {
+            saveGuidanceOffset(context, themeId, it)
+        }
 
     fun resetGuidanceCard(context: Context, themeId: String) {
         prefs(context).edit()
@@ -372,9 +402,9 @@ internal object ClusterThemeFamilies {
     private val families = mapOf(
         "orbit" to listOf("orbit", "halo", "sunset-orbit"),
         "ribbon" to listOf("ribbon", "neon-ribbon", "silver-ribbon", "studio-vaporwave"),
-        "deck" to listOf("horizon", "coastline", "candy-deck", "studio-pop-play"),
+        "deck" to listOf("horizon", "coastline", "eucalypt-tour", "candy-deck", "studio-pop-play"),
         "sidebar" to listOf("tower", "command", "forest", "studio-album-studio"),
-        "twin" to listOf("twin-turbo", "grand-tourer", "midnight-dials", "racing-green"),
+        "twin" to listOf("twin-turbo", "grand-tourer", "midnight-sapphire", "midnight-dials", "racing-green"),
         "gauge" to listOf("redline", "circuit", "lava"),
         "lcd" to listOf("retro-lcd", "vapour", "amber-lcd", "studio-retro-lcd"),
         "arcs" to listOf("vector", "solar", "glacier", "studio-orbital"),

@@ -1033,6 +1033,7 @@
     <string name="di_connect_update_wrong_signer">Esta descarga no es una versión de Di-Connect firmada con tu clave, así que no se instaló.</string>
     <string name="settings_gwm_hotspot_5ghz">Comprobar la banda del punto de acceso del coche (experimental)</string>
     <string name="settings_gwm_hotspot_5ghz_description">Comprueba la banda al iniciar e indica si el punto de acceso funciona solo a 5 GHz. Ajusta la banda en los ajustes del punto de acceso del coche.</string>
+    <string name="settings_gwm_hotspot_band_help">Si la banda vuelve a Automático, abre los ajustes de la zona Wi-Fi del coche y selecciona 5 GHz si está disponible. Después, repite la comprobación. La comprobación no cambia la banda.</string>
     <string name="settings_gwm_hotspot_5ghz_now">Comprobar la banda ahora</string>
     <string name="settings_gwm_climate_test">Prueba de climatización (experimental)</string>
     <string name="settings_gwm_climate_test_description">Comprueba si Di-Connect puede cambiar la climatización: un grado en el lado del conductor, o encender y apagar el A/C, y vuelve a leerlo. Úsalo con el coche aparcado.</string>
@@ -1090,5 +1091,7 @@
     <string name="settings_gwm_cluster_text_color">Color del texto del cuadro de instrumentos</string>
     <string name="settings_gwm_hud_text_color">Color del texto del HUD</string>
     <string name="settings_gwm_text_color_original">Tema original</string>
+    <string name="settings_aa_hud_remaining_distance">Mostrar la distancia restante en el HUD de Android Auto</string>
+    <string name="settings_aa_hud_remaining_distance_description">Desactiva esta opción para ampliar la hora de llegada. El próximo giro y su distancia siguen visibles.</string>
     <string name="haval_connection_report">Informe de conexión y del vehículo</string>
 </resources>

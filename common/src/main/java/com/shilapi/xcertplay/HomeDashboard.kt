@@ -602,18 +602,18 @@ internal class HomeDashboardView(context: Context) : View(context) {
 
     private fun createBackdrop(w: Float, h: Float): Backdrop {
         val base = LinearGradient(0f, 0f, w, h,
-            if (night) Color.rgb(10, 17, 32) else Color.rgb(122, 150, 171),
-            if (night) Color.rgb(21, 19, 41) else Color.rgb(133, 140, 168), Shader.TileMode.CLAMP)
+            if (night) Color.rgb(8, 16, 32) else Color.rgb(155, 184, 211),
+            if (night) Color.rgb(17, 24, 46) else Color.rgb(139, 163, 196), Shader.TileMode.CLAMP)
         fun glow(x: Float, y: Float, radius: Float, color: Int) =
             BackdropGlow(x, y, radius, RadialGradient(x, y, radius, color, color and 0x00ffffff, Shader.TileMode.CLAMP))
         val extent = max(w, h)
         val glows = listOf(
             glow(w * .16f, h * .14f, extent * .48f,
-                if (night) Color.argb(150, 46, 87, 152) else Color.argb(110, 184, 209, 226)),
+                if (night) Color.argb(150, 33, 91, 169) else Color.argb(158, 201, 228, 247)),
             glow(w * .86f, h * .34f, extent * .38f,
-                if (night) Color.argb(135, 89, 62, 150) else Color.argb(115, 165, 155, 195)),
+                if (night) Color.argb(105, 75, 73, 147) else Color.argb(105, 181, 180, 224)),
             glow(w * .57f, h * .98f, extent * .40f,
-                if (night) Color.argb(100, 37, 99, 145) else Color.argb(90, 113, 169, 183)),
+                if (night) Color.argb(105, 25, 94, 153) else Color.argb(72, 133, 180, 211)),
         )
         return Backdrop(width, height, night, base, glows)
     }
@@ -793,17 +793,26 @@ internal class HomeDashboardView(context: Context) : View(context) {
             Triple(R.drawable.ic_dp_car, "Vehicle") { openVehicle() },
             Triple(R.drawable.ic_dp_advanced, "Settings") { popover = if (popover == Popover.SETTINGS) Popover.NONE else Popover.SETTINGS },
         )
-        val step = (climateTop - 8f - tyreSpace - bodyTop) / items.size
+        val dockBottom = climateTop - 8f - tyreSpace
+        val step = (dockBottom - bodyTop) / items.size
+        val rail = RectF(cx - 34f, bodyTop, cx + 34f, dockBottom)
+        glass(c, rail, 29f, 1.3f)
         items.forEachIndexed { i, (res, label, action) ->
             val cy = bodyTop + step * (i + .5f)
             val active = (i == 0 && popover == Popover.NONE) || (label == "Apps" && popover == Popover.APPS) ||
                 (label == "Settings" && popover == Popover.SETTINGS) || (label == "Music" && popover == Popover.SOURCES)
             if (active) {
-                p.color = ColorUtils.setAlphaComponent(accent, if (night) 51 else 66)
-                c.drawCircle(cx, cy - 12f, 27f, p)
+                val halfHeight = min(28f, step / 2f - 4f)
+                p.color = ColorUtils.setAlphaComponent(accent, if (night) 54 else 52)
+                c.drawRoundRect(cx - 29f, cy - halfHeight, cx + 29f, cy + halfHeight, 21f, 21f, p)
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 1f
+                p.color = ColorUtils.setAlphaComponent(accent, if (night) 146 else 112)
+                c.drawRoundRect(cx - 29f, cy - halfHeight, cx + 29f, cy + halfHeight, 21f, 21f, p)
+                p.style = Paint.Style.FILL
             }
             if (res == 0) drawGridIcon(c, cx, cy - 9f, 26f, ink) else icon(c, res, cx, cy - 9f, 28f, ink)
-            text(c, label, cx, cy + 22f, 12.5f, if (active) ink else quiet, medium, Paint.Align.CENTER)
+            text(c, label, cx, cy + 22f, 13.5f, if (active) ink else quiet, medium, Paint.Align.CENTER, 58f)
             hit(RectF(cx - 38f, cy - step / 2, cx + 38f, cy + step / 2), action)
         }
     }
@@ -1105,13 +1114,17 @@ internal class HomeDashboardView(context: Context) : View(context) {
 
     private fun drawClimateBar(c: Canvas) {
         p.color = Color.BLACK
-        p.shader = LinearGradient(barRect.left, barRect.top, barRect.right, barRect.bottom,
-            ColorUtils.setAlphaComponent(ink, if (night) 37 else 28),
-            ColorUtils.setAlphaComponent(ink, if (night) 13 else 18), Shader.TileMode.CLAMP)
+        // Climate is a solid shelf so changing scenery does not change control contrast.
+        p.shader = LinearGradient(0f, barRect.top, 0f, barRect.bottom,
+            if (night) Color.rgb(35, 49, 74) else Color.rgb(224, 236, 248),
+            if (night) Color.rgb(16, 25, 45) else Color.rgb(188, 206, 227), Shader.TileMode.CLAMP)
         path.reset()
         path.addRoundRect(barRect, floatArrayOf(28f, 28f, 28f, 28f, 0f, 0f, 0f, 0f), Path.Direction.CW)
         c.drawPath(path, p)
         p.shader = null
+        p.strokeWidth = 1f
+        p.color = if (night) Color.argb(140, 143, 185, 248) else Color.argb(200, 245, 251, 255)
+        c.drawLine(barRect.left + 28f, barRect.top + 1f, barRect.right - 28f, barRect.top + 1f, p)
         val cy = barRect.centerY()
         // Passenger on the left and driver on the right in a right-hand-drive car; mirrored otherwise.
         tempGroup(c, mx(146f), cy, false)

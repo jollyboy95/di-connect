@@ -1124,6 +1124,20 @@
     <string name="di_connect_off">オフ</string>
     <string name="di_connect_theme_choose_photo">副操縦士の写真を選ぶ</string>
     <string name="di_connect_theme_photo_failed">この画像を開けませんでした。別の写真をお試しください。</string>
+    <string name="di_connect_theme_open_in_use">使用中：%1$s</string>
+    <string name="di_connect_theme_search">テーマを検索</string>
+    <string name="di_connect_theme_search_hint">テーマ名や色を入力</string>
+    <string name="di_connect_theme_clear_search">検索をクリア</string>
+    <string name="di_connect_theme_search_results">「%1$s」の検索結果</string>
+    <string name="di_connect_theme_search_empty">このタブには一致するテーマがありません。別の名前で検索するか、タブを切り替えてください。</string>
+    <string name="di_connect_theme_favourites">お気に入り</string>
+    <string name="di_connect_theme_favourites_empty">この表示にお気に入りはまだありません。カテゴリーを開いて、テーマや好きな色を追加できます。</string>
+    <string name="di_connect_theme_manage_favourites">お気に入りの色</string>
+    <string name="di_connect_theme_manage_favourites_named">%1$s のお気に入りの色を選ぶ</string>
+    <string name="di_connect_theme_pin">お気に入りに追加</string>
+    <string name="di_connect_theme_unpin">お気に入りから削除</string>
+    <string name="di_connect_theme_pin_named">%1$s をお気に入りに追加</string>
+    <string name="di_connect_theme_unpin_named">%1$s をお気に入りから削除</string>
     <string name="di_connect_theme_category_everyday">デイリー</string>
     <string name="di_connect_theme_category_tech">テック風</string>
     <string name="di_connect_theme_category_luxury">高級車風</string>
@@ -1135,6 +1149,7 @@
     <string name="di_connect_update_wrong_signer">このダウンロードはあなたの鍵で署名された Di-Connect ではないため、インストールしませんでした。</string>
     <string name="settings_gwm_hotspot_5ghz">車のホットスポットの帯域を確認（実験的機能）</string>
     <string name="settings_gwm_hotspot_5ghz_description">起動時にホットスポットの帯域を確認し、5 GHz のみで動作しているかを表示します。帯域は車のホットスポット設定で変更できます。</string>
+    <string name="settings_gwm_hotspot_band_help">帯域が「自動」に戻る場合は、車のホットスポット設定を開き、選択できる場合は 5 GHz に設定してから、もう一度確認してください。この確認で帯域が変更されることはありません。</string>
     <string name="settings_gwm_hotspot_5ghz_now">今すぐ帯域を確認</string>
     <string name="settings_gwm_climate_test">エアコンテスト（実験的機能）</string>
     <string name="settings_gwm_climate_test_description">Di-Connect がエアコンを変更できるか確認します。運転席側の温度を 1 度、または A/C のオン/オフを変え、値を読み直します。停車中に使ってください。</string>
@@ -1192,5 +1207,7 @@
     <string name="settings_gwm_cluster_text_color">メーターパネルの文字色</string>
     <string name="settings_gwm_hud_text_color">HUDの文字色</string>
     <string name="settings_gwm_text_color_original">元のテーマ</string>
+    <string name="settings_aa_hud_remaining_distance">Android Auto の HUD に目的地までの残りの距離を表示</string>
+    <string name="settings_aa_hud_remaining_distance_description">オフにすると到着予定時刻が大きく表示されます。次の曲がり角とそこまでの距離は引き続き表示されます。</string>
     <string name="haval_connection_report">接続と車両のレポート</string>
 </resources>

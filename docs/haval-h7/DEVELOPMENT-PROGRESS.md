@@ -71,3 +71,10 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
 - CI rendered simulated light/dark screens only; the vehicle hardware checklist remains open. No APK has been published or approved for publication.
 
 - Visual review of the first green CI captures found a wrapped Aircon restore label and an overlay that could cover guidance on short displays. The follow-up widens the restore chip and keeps top clearance for guidance in compact mode; the panel remains scrollable. The source and CI screenshots are refreshed before hardware approval.
+
+
+### Phase 2 test-only integration
+
+- The approved aircon branch passed [CI 47478529541](https://github.com/jollyboy95/di-connect/actions/runs/47478529541) at `97226a0`; simulated screenshots were reviewed. It predates the installed release `r29148396` (`bf0bd7b`), so distributing the isolated branch would regress shipped Themes and HUD features.
+- This combined branch retains the shipped app features and updater source, keeps the Haval diagnostics and Home-style aircon, and does not adopt the stable release branch's workflows. Locale conflicts retain both diagnostic and HUD strings. The climate conflict retains the shipped legacy-strip readouts while leaving the new Android Auto panel and its existing control path intact.
+- The combined development branch remains source-only. After its checks pass, the owner has approved offering the tested build via the existing in-car updater. Use the existing publisher, keep main unchanged, and verify the release and its checksum before reporting availability. The H7 hardware checklist is still pending.

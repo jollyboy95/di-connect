@@ -1125,6 +1125,20 @@
     <string name="di_connect_off">Off</string>
     <string name="di_connect_theme_choose_photo">Choose co-pilot photo</string>
     <string name="di_connect_theme_photo_failed">That picture could not be opened. Try another photo.</string>
+    <string name="di_connect_theme_open_in_use">In use: %1$s</string>
+    <string name="di_connect_theme_search">Search themes</string>
+    <string name="di_connect_theme_search_hint">Enter a theme name or colour</string>
+    <string name="di_connect_theme_clear_search">Clear search</string>
+    <string name="di_connect_theme_search_results">Results for “%1$s”</string>
+    <string name="di_connect_theme_search_empty">No matching themes on this tab. Try another name or switch tabs.</string>
+    <string name="di_connect_theme_favourites">Favourites</string>
+    <string name="di_connect_theme_favourites_empty">No favourites for this view yet. Open a category to add a theme or pick your favourite colours.</string>
+    <string name="di_connect_theme_manage_favourites">Favourite colours</string>
+    <string name="di_connect_theme_manage_favourites_named">Choose favourite colours for %1$s</string>
+    <string name="di_connect_theme_pin">Add to favourites</string>
+    <string name="di_connect_theme_unpin">Remove from favourites</string>
+    <string name="di_connect_theme_pin_named">Add %1$s to favourites</string>
+    <string name="di_connect_theme_unpin_named">Remove %1$s from favourites</string>
     <string name="di_connect_theme_category_everyday">Everyday</string>
     <string name="di_connect_theme_category_tech">Tech-inspired</string>
     <string name="di_connect_theme_category_luxury">Luxury car-inspired</string>
@@ -1136,6 +1150,7 @@
     <string name="di_connect_update_wrong_signer">This download isn\'t a Di-Connect build signed with your key, so it wasn\'t installed.</string>
     <string name="settings_gwm_hotspot_5ghz">Check the car’s hotspot band (experimental)</string>
     <string name="settings_gwm_hotspot_5ghz_description">Checks the hotspot band at startup and reports whether it is running on 5 GHz only. Set the band in the car’s hotspot settings.</string>
+    <string name="settings_gwm_hotspot_band_help">If the band resets to Auto, open the car’s hotspot settings and select 5 GHz if available. Then run the check again. The check does not change the band.</string>
     <string name="settings_gwm_hotspot_5ghz_now">Check the hotspot band now</string>
     <string name="settings_gwm_climate_test">Climate test (experimental)</string>
     <string name="settings_gwm_climate_test_description">Checks whether Di-Connect can change the car’s climate: one degree on the driver’s side, or A/C on and off, then reads it back. Use while parked.</string>
@@ -1193,5 +1208,7 @@
     <string name="settings_gwm_cluster_text_color">Cluster text color</string>
     <string name="settings_gwm_hud_text_color">HUD text color</string>
     <string name="settings_gwm_text_color_original">Original theme</string>
+    <string name="settings_aa_hud_remaining_distance">Show trip distance on Android Auto HUD</string>
+    <string name="settings_aa_hud_remaining_distance_description">Turn this off for a larger arrival time. The next turn and distance to it stay visible.</string>
     <string name="haval_connection_report">Connection and vehicle report</string>
 </resources>

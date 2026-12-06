@@ -965,7 +965,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun render() = render(appearanceOnly = false)
 
-    private fun render(appearanceOnly: Boolean, preferredFocusTag: Any? = null) {
+    private fun render(appearanceOnly: Boolean, preferredFocusTag: Any? = null, revealThemeId: String? = null) {
         enforceInterfaceSize()
         refreshAppearance()
         applyWindowAppearance()
@@ -985,7 +985,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // A restore still waiting for layout keeps its target: the old page was never laid out.
         val sameDestination = renderedPage == page &&
             (page != "settings" || renderedSettingsCategory == settingsCategory)
-        val previousScrollY = (pendingScrollY ?: rootScroll?.scrollY)?.takeIf { sameDestination }
+        val previousScrollY = (pendingScrollY ?: rootScroll?.scrollY)?.takeIf { sameDestination && revealThemeId == null }
         // The rail is one destination even when its selected category changes.
         val keepRailPosition = renderedPage == "settings" && page == "settings"
         val previousRailScrollY = (pendingRailScrollY ?: settingsRailScroll?.scrollY)
@@ -1011,7 +1011,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             "settings" -> !SettingsLayoutPreferences.isActive(this)
             else -> true
         }
-        val scroll = ScrollView(this).apply { setBackgroundColor(BG); isFillViewport = true; clipToPadding = false }
+        val scroll = ScrollView(this).apply {
+            when (page) {
+                "settings" -> background = cockpitBackdrop()
+                "themes" -> Unit // Its fixed canvas is behind the scroll view.
+                else -> setBackgroundColor(BG)
+            }
+            isFillViewport = true
+            clipToPadding = false
+        }
         rootScroll = scroll
         val content = column()
         scroll.addView(content)
@@ -1035,12 +1043,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             when (page) {
                 "connection" -> connectionSetup(content)
                 "setup" -> setupGuide(content)
-                "themes" -> themes(content)
+                "themes" -> themes(content, revealThemeId)
                 "settings" -> settingsCategoryContent(content)
                 "backup" -> backup(content)
                 else -> home(content)
             }
-            scroll
+            if (page == "themes") FrameLayout(this).apply {
+                background = cockpitBackdrop()
+                addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            } else scroll
         }
         // Keep the background full screen, but all controls inside the camera and
         // visible system/keyboard bounds. Insets are physical pixels, not scaled dp.
@@ -1491,13 +1502,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         toggle(card, getString(R.string.settings_gwm_hotspot_5ghz), getString(R.string.settings_gwm_hotspot_5ghz_description),
             HotspotBandGuard.enabled(this)) { HotspotBandGuard.setEnabled(this, it); render() }
         card.addView(button(getString(R.string.settings_gwm_hotspot_5ghz_now), true) { checkHotspotBandNow() }, matchButton(10, 56))
+        card.addView(button(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
+            matchButton(CONTROL_GAP_DP, 56))
+        gwmScanResult?.let { result ->
+            card.addView(label(result, 15, TEXT).apply {
+                setTextIsSelectable(true)
+                setPadding(0, dp(8), 0, 0)
+            })
+        }
+        card.addView(label(getString(R.string.settings_gwm_hotspot_band_help), 14, MUTED).apply {
+            setPadding(0, dp(8), 0, dp(CONTROL_GAP_DP))
+        })
         toggle(card, getString(R.string.settings_gwm_wifi_off_during_aa), getString(R.string.settings_gwm_wifi_off_during_aa_description),
             com.andrerinas.openheadunit.gwm.GwmCarWifi.enabled(this)) { com.andrerinas.openheadunit.gwm.GwmCarWifi.setEnabled(this, it) }
         toggle(card, getString(R.string.settings_gwm_bt_music_off_during_aa), getString(R.string.settings_gwm_bt_music_off_during_aa_description),
             com.andrerinas.openheadunit.gwm.GwmBluetoothMedia.enabled(this)) { com.andrerinas.openheadunit.gwm.GwmBluetoothMedia.setEnabled(this, it) }
         toggle(card, getString(R.string.settings_gwm_voice_key), getString(R.string.settings_gwm_voice_key_description),
             com.andrerinas.openheadunit.gwm.GwmVoiceKey.enabled(this)) { com.andrerinas.openheadunit.gwm.GwmVoiceKey.setEnabled(this, it) }
-        gwmScanResult?.let { card.addView(label(it, 13, MUTED).apply { setTextIsSelectable(true); setPadding(0, dp(8), 0, 0) }) }
     }
 
     private fun checkHotspotBandNow() {
@@ -1836,9 +1857,33 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         content.addView(body)
     }
 
+    private fun cockpitBackdrop(): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(cockpitTone(BG, ACCENT, if (appNight) .10f else .05f), BG),
+    )
+
+    private fun cockpitTone(base: Int, tint: Int, amount: Float): Int =
+        androidx.core.graphics.ColorUtils.blendARGB(base, tint, amount)
+
+    private fun cockpitSurface(tint: Int, highlighted: Boolean = false): GradientDrawable = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(
+            cockpitTone(DiConnectStyle.lighten(SURFACE, .045f), tint, when {
+                highlighted -> if (appNight) .16f else .08f
+                appNight -> .09f
+                else -> .04f
+            }),
+            SURFACE,
+        ),
+    ).apply {
+        cornerRadius = layoutCornerRadius() * 1.35f
+        setStroke(dp(if (highlighted) 2 else 1), if (highlighted) ACCENT else BORDER)
+    }
+
     // Only the category scrolls, so the rail keeps showing where the driver is.
     private fun expandedSettingsShell(header: View, categoryScroll: ScrollView): LinearLayout = column().apply {
-        setBackgroundColor(BG)
+        background = cockpitBackdrop()
+        categoryScroll.background = null
         setPadding(dp(32), dp(24), dp(32), 0)
         addView(header)
         addView(space(24))
@@ -1859,7 +1904,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun settingsRail(): LinearLayout = column().apply {
-        background = rounded(SURFACE, BORDER)
+        background = cockpitSurface(ACCENT)
         setPadding(dp(12), dp(12), dp(12), dp(12))
         SettingsCategory.entries.forEach { category ->
             addView(settingsRailDestination(category), matchButton(0, 52).apply {
@@ -1881,7 +1926,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             background = android.graphics.drawable.RippleDrawable(
                 ColorStateList.valueOf(RIPPLE),
                 GradientDrawable().apply {
-                    setColor(if (selected) RAIL_SELECTED else Color.TRANSPARENT)
+                    if (selected) {
+                        orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                        colors = intArrayOf(cockpitTone(RAIL_SELECTED, ACCENT, .08f), RAIL_SELECTED)
+                    } else setColor(Color.TRANSPARENT)
                     cornerRadius = dp(12).toFloat()
                     if (selected) setStroke(dp(1), RAIL_SELECTED_BORDER)
                 },
@@ -2116,6 +2164,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun settingsSummaryCard(category: SettingsCategory, summary: String): LinearLayout = card().apply {
         val warning = category == SettingsCategory.ADVANCED
+        val tint = DiConnectStyle.categoryTint(category)
+        background = cockpitSurface(tint)
         setPadding(dp(24), dp(10), dp(24), dp(10))
         isClickable = true
         isFocusable = true
@@ -2126,7 +2176,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(DiConnectStyle.iconTile(this@DiPlayActivity, settingsCategoryIcon(category),
-                DiConnectStyle.categoryTint(category), dp(46)), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(18) })
+                tint, dp(46)), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(18) })
             addView(column().apply {
                 addView(label(settingsCategoryTitle(category), 17, if (warning) WARNING else TEXT, true))
                 addView(label(summary, 13, MUTED).apply { setPadding(0, dp(3), 0, 0) })
@@ -2546,6 +2596,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             card.addView(button(getString(R.string.settings_di_connect_aa_advanced), false) {
                 com.andrerinas.openheadunit.DiConnectAndroidAuto.openAdvancedSettings(this)
             }, matchButton(12, 60))
+            card.addView(space(12))
+            toggle(card, getString(R.string.settings_aa_hud_remaining_distance),
+                getString(R.string.settings_aa_hud_remaining_distance_description),
+                AndroidAutoHudLayout.showRemainingDistance(AndroidAutoHudLayout.preferences(this))) {
+                AndroidAutoHudLayout.saveShowRemainingDistance(this, it)
+            }
         }
         filteredSection(content, SettingsSection.CONNECTION_SETUP,
             getString(R.string.connection_setup), R.drawable.ic_dp_connection) { card ->
@@ -6599,6 +6655,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private var themesTab = 0
     /** The category the gallery shows; null until the driver picks one (then the theme in use decides). */
     private var themesCategory: ThemeCategory? = null
+    private var themesFavouritesOnly = false
+    private var themesQuery = ""
 
     /** A theme file the driver picked: read it (small files only) and add its themes. */
     private val themeFilePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
@@ -6831,7 +6889,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             .setNegativeButton(getString(R.string.cancel), null).show()
     }
 
-    private fun themes(content: LinearLayout) {
+    private fun themes(content: LinearLayout, revealThemeId: String?) {
         val compact = isCompactLayout
         val same = ClusterThemeStore.sameForBoth(this)
         val connection = if (themesTab == 0) ClusterConnection.ANDROID_AUTO else ClusterConnection.CARPLAY
@@ -6846,73 +6904,68 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     LinearLayout.LayoutParams(0, dp(if (compact) 48 else 56), 1f))
             }
         })
-        // Options in one row, then the actions in another, so the gallery starts higher on the screen.
-        listOf(false, true).forEach { hud ->
-            val title = getString(if (hud) R.string.settings_gwm_hud_text_color else R.string.settings_gwm_cluster_text_color)
-            val value = ClusterThemeStore.textColor(this, hud)?.let { String.format(Locale.US, "#%06X", it and 0xFFFFFF) }
-                ?: getString(R.string.settings_gwm_text_color_original)
-            content.addView(button("$title · $value", false) { projectedTextColorPicker(hud) }, matchButton(CONTROL_GAP_DP, 56))
-        }
+        // Keep browsing actions above optional customisation on the first screen.
+        val toolbarIndex = content.childCount
         val hudFollows = ClusterThemeStore.hudFollowsTheme(this)
-        val directions = ClusterThemeStore.directionsCard(this)
         val rowHeight = dp(if (compact) 48 else 56)
+        // These controls share the width, but a translated or scaled label may need extra lines.
+        fun galleryAction(title: String, primary: Boolean, click: () -> Unit) =
+            button(title, primary, click).apply {
+                minHeight = rowHeight
+                minimumHeight = rowHeight
+                setPaddingRelative(paddingStart, dp(6), paddingEnd, dp(6))
+            }
+        val config = resources.configuration
+        val stackGalleryActions = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) < 480f
+        fun galleryActions(vararg actions: View): LinearLayout = (if (stackGalleryActions) column() else row()).apply {
+            isBaselineAligned = false
+            actions.forEachIndexed { index, action ->
+                if (index > 0) addView(space(CONTROL_GAP_DP), if (stackGalleryActions) {
+                    LinearLayout.LayoutParams(1, dp(CONTROL_GAP_DP))
+                } else {
+                    LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1)
+                })
+                addView(action, if (stackGalleryActions) LinearLayout.LayoutParams(-1, -2)
+                    else LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        }
         fun gap() = space(CONTROL_GAP_DP).also { it.layoutParams = LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1) }
         fun onOff(on: Boolean) = getString(if (on) R.string.di_connect_on else R.string.di_connect_off)
-        content.addView(row().apply {
-            isBaselineAligned = false
-            addView(button("${getString(R.string.di_connect_themes_same)} · ${onOff(same)}", false) {
-                ClusterThemeStore.setSameForBoth(this@DiPlayActivity, !same); render()
-            }, LinearLayout.LayoutParams(0, rowHeight, 1f))
-            addView(gap())
-            addView(button("${getString(R.string.di_connect_theme_hud)} · ${onOff(hudFollows)}", false) {
-                ClusterThemeStore.setHudFollowsTheme(this@DiPlayActivity, !hudFollows); render()
-            }, LinearLayout.LayoutParams(0, rowHeight, 1f))
-            addView(gap())
-            addView(button("${getString(R.string.di_connect_theme_directions)} · ${onOff(directions)}", false) {
-                ClusterThemeStore.setDirectionsCard(this@DiPlayActivity, !directions); render()
-            }, LinearLayout.LayoutParams(0, rowHeight, 1f))
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
-        content.addView(row().apply {
-            isBaselineAligned = false
-            addView(button(getString(R.string.di_connect_theme_directions_preview), false) {
-                NavDemo.start()
-                android.widget.Toast.makeText(this@DiPlayActivity, getString(R.string.di_connect_theme_directions_preview_running),
-                    android.widget.Toast.LENGTH_LONG).show()
-            }, LinearLayout.LayoutParams(0, rowHeight, 1f))
-            addView(gap())
-            addView(button(getString(R.string.di_connect_themes_get_more), true) { downloadThemes() }, LinearLayout.LayoutParams(0, rowHeight, 1f))
-            addView(gap())
-            addView(button(getString(R.string.di_connect_themes_import), false) { themeFilePicker.launch("*/*") }, LinearLayout.LayoutParams(0, rowHeight, 1f))
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
-        val selected = ClusterThemeStore.selected(this, connection)
-        // The turn card moves on its own: the music plate, speed and footer keep their places.
-        // Each theme keeps its own offset, and the store clamps it so the card stays on-panel.
-        if (selected.native == null) {
-            val (offsetX, offsetY) = ClusterThemeStore.guidanceOffset(this, selected.id)
-            content.addView(label("${getString(R.string.settings_gwm_card_position)} · $offsetX%, $offsetY%", 15, MUTED).apply {
-                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, dp(6))
-            })
-            content.addView(row().apply {
-                fun nudge(text: String, dx: Int, dy: Int) = addView(button(text, false) {
-                    ClusterThemeStore.moveGuidanceCard(this@DiPlayActivity, selected.id, dx, dy)
-                    ClusterThemePreview.forget(selected.id)
-                    render()
-                }, LinearLayout.LayoutParams(0, dp(if (compact) 44 else 52), 1f))
-                nudge("←", -1, 0)
-                addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                nudge("↑", 0, -1)
-                addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                nudge("↓", 0, 1)
-                addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                nudge("→", 1, 0)
-                addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                addView(button(getString(R.string.reset), false) {
-                    ClusterThemeStore.resetGuidanceCard(this@DiPlayActivity, selected.id)
-                    ClusterThemePreview.forget(selected.id)
-                    render()
-                }, LinearLayout.LayoutParams(0, dp(if (compact) 44 else 52), 2f))
-            }, LinearLayout.LayoutParams(-1, -2))
+        fun colourControl(hud: Boolean): View {
+            val title = getString(if (hud) R.string.settings_gwm_hud_text_color else R.string.settings_gwm_cluster_text_color)
+            val colour = ClusterThemeStore.textColor(this, hud)
+            val value = colour?.let { String.format(Locale.US, "#%06X", it and 0xFFFFFF) }
+                ?: getString(R.string.settings_gwm_text_color_original)
+            return galleryAction("$title · $value", false) { projectedTextColorPicker(hud) }.apply {
+                val swatch = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(colour?.let { it or (0xFF shl 24) } ?: Color.TRANSPARENT)
+                    setStroke(dp(1), MUTED)
+                    setBounds(0, 0, dp(16), dp(16))
+                }
+                setCompoundDrawablesRelative(swatch, null, compoundDrawablesRelative[2], null)
+            }
         }
+        content.addView(galleryActions(colourControl(false), colourControl(true)),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        content.addView(galleryActions(
+            galleryAction("${getString(R.string.di_connect_themes_same)} · ${onOff(same)}", false) {
+                ClusterThemeStore.setSameForBoth(this, !same); render()
+            },
+            galleryAction("${getString(R.string.di_connect_theme_hud)} · ${onOff(hudFollows)}", false) {
+                ClusterThemeStore.setHudFollowsTheme(this, !hudFollows); render()
+            },
+        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        content.addView(galleryActions(
+            galleryAction(getString(R.string.di_connect_theme_directions_preview), false) {
+                NavDemo.start()
+                android.widget.Toast.makeText(this, getString(R.string.di_connect_theme_directions_preview_running),
+                    android.widget.Toast.LENGTH_LONG).show()
+            },
+            galleryAction(getString(R.string.di_connect_themes_get_more), true) { downloadThemes() },
+            galleryAction(getString(R.string.di_connect_themes_import), false) { themeFilePicker.launch("*/*") },
+        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        val selected = ClusterThemeStore.selected(this, connection)
         // Two across at most: three made each preview too small to tell the themes apart.
         val columns = if (compact) 1 else 2
         // One category at a time, picked from a row of buttons, so the gallery is not one long scroll.
@@ -6921,40 +6974,197 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val families = ClusterThemes.availableFor(connection).filter { it.id != "split-test" }
             .groupBy { ClusterThemeFamilies.key(it) }.values.toList()
         val categories = ThemeCategory.entries.filter { c -> families.any { it.first().category == c } }
-        val shown = themesCategory?.takeIf { it in categories } ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
-        content.addView(android.widget.HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row().apply {
-                categories.forEachIndexed { index, category ->
-                    if (index > 0) addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                    addView(button(getString(themeCategoryName(category)), category == shown) { themesCategory = category; render() },
-                        LinearLayout.LayoutParams(-2, dp(if (compact) 44 else 52)))
-                }
-            })
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
-        ThemeCategory.entries.forEach { category ->
-            if (category != shown) return@forEach
-            val themes = families.filter { it.first().category == category }
-            if (themes.isEmpty()) return@forEach
-            content.addView(label(getString(themeCategoryName(category)), 18, TEXT, true).apply {
+        // Variants can belong to another category than their gallery tile.
+        val selectedFamilyCategory = families.firstOrNull { family -> family.any { it.id == selected.id } }
+            ?.firstOrNull()?.category
+        val shown = themesCategory?.takeIf { it in categories }
+            ?: selectedFamilyCategory ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
+        val favourites = ClusterThemeStore.favourites(this)
+        val searching = themesQuery.isNotEmpty()
+        val optionHeight = dp(if (compact) 44 else 52)
+        val toolbar = mutableListOf<View>()
+        toolbar += galleryAction(getString(R.string.settings_gwm_card_position), false) {
+            showThemeNavigationCard(selected)
+        }
+        if (selectedFamilyCategory != null) {
+            toolbar += galleryAction(getString(R.string.di_connect_theme_open_in_use, selected.name), false) {
+                themesQuery = ""
+                themesFavouritesOnly = false
+                themesCategory = selectedFamilyCategory
+                render(appearanceOnly = false, revealThemeId = selected.id)
+            }
+        }
+        toolbar += galleryAction(getString(R.string.di_connect_theme_search), searching) { showThemeSearch() }
+        if (searching) {
+            toolbar += galleryAction(getString(R.string.di_connect_theme_clear_search), false) {
+                themesQuery = ""
+                render()
+            }
+        }
+        content.addView(galleryActions(*toolbar.toTypedArray()), toolbarIndex,
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+        val categoryRow = row()
+        val favouritesTab = button(getString(R.string.di_connect_theme_favourites), themesFavouritesOnly && !searching) {
+            themesQuery = ""
+            themesFavouritesOnly = true
+            render()
+        }.apply { isSelected = themesFavouritesOnly && !searching }
+        categoryRow.addView(favouritesTab, LinearLayout.LayoutParams(-2, optionHeight))
+        var selectedCategoryView: View? = favouritesTab.takeIf { themesFavouritesOnly && !searching }
+        categories.forEach { category ->
+            categoryRow.addView(gap())
+            val active = !searching && !themesFavouritesOnly && category == shown
+            val tab = button(getString(themeCategoryName(category)), active) {
+                themesQuery = ""
+                themesFavouritesOnly = false
+                themesCategory = category
+                render()
+            }.apply { isSelected = active }
+            if (active) selectedCategoryView = tab
+            categoryRow.addView(tab, LinearLayout.LayoutParams(-2, optionHeight))
+        }
+        content.addView(themeOptionStrip(categoryRow, selectedCategoryView),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+        val visibleFamilies = when {
+            // Use the same compatibility filter for search and favourites as for category browsing.
+            // A variant result gets its own preview, even if it normally appears as a swatch.
+            searching -> families.flatten()
+                .filter { it.name.contains(themesQuery, ignoreCase = true) }.map { listOf(it) }
+            themesFavouritesOnly -> families.flatten().filter { it.id in favourites }.map { listOf(it) }
+            else -> families.filter { it.first().category == shown }
+        }
+        val heading = when {
+            searching -> getString(R.string.di_connect_theme_search_results, themesQuery)
+            themesFavouritesOnly && visibleFamilies.isNotEmpty() -> getString(R.string.di_connect_theme_favourites)
+            visibleFamilies.isNotEmpty() && shown != null -> getString(themeCategoryName(shown))
+            else -> null
+        }
+        if (heading != null) {
+            content.addView(label(heading, 18, TEXT, true).apply {
                 setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             })
-            themes.chunked(columns).forEach { group ->
+            visibleFamilies.chunked(columns).forEach { group ->
                 val line = row()
                 for (index in 0 until columns) {
-                    if (index > 0) line.addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
+                    if (index > 0) line.addView(gap())
                     val family = group.getOrNull(index)
                     val theme = family?.firstOrNull { it.id == selected.id } ?: family?.first()
-                    line.addView(if (family == null || theme == null) View(this) else themeCard(theme, connection, theme.id == selected.id, family),
-                        LinearLayout.LayoutParams(0, -2, 1f))
+                    val tile = if (family == null || theme == null) View(this)
+                        else themeCard(theme, connection, theme.id == selected.id, family, favourites)
+                    line.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
+                    if (theme != null && theme.id == revealThemeId) {
+                        rootScroll?.let { scroll ->
+                            scroll.doOnLayout {
+                                if (rootScroll === scroll && tile.isAttachedToWindow) {
+                                    val bounds = android.graphics.Rect()
+                                    tile.getDrawingRect(bounds)
+                                    scroll.offsetDescendantRectToMyCoords(tile, bounds)
+                                    scroll.scrollTo(0, bounds.top - scroll.paddingTop)
+                                }
+                            }
+                        }
+                    }
                 }
                 content.addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
             }
+        }
+        if (visibleFamilies.isEmpty() && (searching || themesFavouritesOnly)) {
+            val message = if (searching) R.string.di_connect_theme_search_empty else R.string.di_connect_theme_favourites_empty
+            content.addView(label(getString(message), 16, MUTED).apply {
+                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+            })
         }
         content.addView(label(getString(R.string.di_connect_themes_more), 15, MUTED).apply {
             setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
         })
     }
+
+    private fun showThemeNavigationCard(theme: ClusterTheme) {
+        val originalDirections = ClusterThemeStore.directionsCard(this)
+        val originalOffset = ClusterThemeStore.guidanceOffset(this, theme.id)
+        var draftOffset = originalOffset
+        val container = column().apply { setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        val directions = android.widget.CheckBox(this).apply {
+            setText(R.string.di_connect_theme_directions)
+            isChecked = originalDirections
+            minHeight = dp(48)
+        }
+        container.addView(directions)
+        if (theme.native == null) {
+            container.addView(label(theme.name, 16, TEXT, bold = true))
+            val position = label("", 15, MUTED).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+            fun refresh() { position.text = "${draftOffset.first}%, ${draftOffset.second}%" }
+            container.addView(position)
+            refresh()
+            fun arrows(vararg controls: Triple<String, Int, Int>) = row().apply {
+                controls.forEachIndexed { index, (arrow, dx, dy) ->
+                    if (index > 0) addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
+                    addView(button(arrow, false) {
+                        draftOffset = ClusterThemeStore.nudgeGuidanceOffset(draftOffset, dx, dy)
+                        refresh()
+                    }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                }
+            }
+            container.addView(arrows(Triple("←", -1, 0), Triple("→", 1, 0)))
+            container.addView(arrows(Triple("↑", 0, -1), Triple("↓", 0, 1)))
+            container.addView(button(getString(R.string.reset), false) { draftOffset = 0 to 0; refresh() },
+                matchButton(8, 48))
+        }
+        val scroll = ScrollView(this).apply { addView(container) }
+        appDialogBuilder().setTitle(R.string.settings_gwm_card_position)
+            .setView(scroll)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                if (directions.isChecked != originalDirections) {
+                    ClusterThemeStore.setDirectionsCard(this, directions.isChecked)
+                }
+                if (theme.native == null && draftOffset != originalOffset) {
+                    ClusterThemeStore.saveGuidanceOffset(this, theme.id, draftOffset)
+                    ClusterThemePreview.forget(theme.id)
+                }
+                render()
+            }.show()
+    }
+
+    private fun showThemeSearch() {
+        val field = android.widget.EditText(this).apply {
+            setHint(R.string.di_connect_theme_search_hint)
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setText(themesQuery)
+            setSelection(length())
+        }
+        val container = column().apply {
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(field, LinearLayout.LayoutParams(-1, -2))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.di_connect_theme_search)
+            .setView(container)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.settings_search) { _, _ ->
+                themesQuery = field.text.toString().trim()
+                render()
+            }.create()
+        field.setOnEditorActionListener { _, action, _ ->
+            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) false
+            else dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        }
+        field.requestFocus()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
+    }
+
+    /** Keep the chosen option on-screen when the gallery rebuilds, without clipping the rest. */
+    private fun themeOptionStrip(options: LinearLayout, selectedOption: View?) =
+        android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(options, android.widget.FrameLayout.LayoutParams(-2, -2))
+            if (selectedOption != null) doOnLayout {
+                scrollTo(selectedOption.left - (width - selectedOption.width) / 2, 0)
+            }
+        }
 
     private fun themeCategoryName(category: ThemeCategory) = when (category) {
         ThemeCategory.EVERYDAY -> R.string.di_connect_theme_category_everyday
@@ -6977,12 +7187,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun themeCard(theme: ClusterTheme, connection: ClusterConnection, selected: Boolean,
-                          family: List<ClusterTheme> = listOf(theme)): View {
+                          family: List<ClusterTheme>, favourites: Set<String>): View {
         val card = column().apply {
-            background = rounded(SURFACE, if (selected) ACCENT else BORDER)
-            setPadding(dp(10), dp(10), dp(10), dp(12))
+            val themeTint = theme.accent or (0xFF shl 24)
+            background = cockpitSurface(themeTint, highlighted = selected)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             isClickable = true
             isFocusable = true
+            isSelected = selected
+            foreground = focusRing((layoutCornerRadius() * 1.35f / resources.displayMetrics.density).roundToInt())
             contentDescription = theme.name
             setOnClickListener { chooseTheme(theme, connection) }
         }
@@ -7002,24 +7215,68 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 this@DiPlayActivity.handler.post { setImageBitmap(ClusterThemePreview.bitmap(this@DiPlayActivity, theme, connection)) }
             }
         }, LinearLayout.LayoutParams(-1, -2))
+        val pinned = theme.id in favourites
+        val favouriteAction = when {
+            family.size > 1 -> R.string.di_connect_theme_manage_favourites
+            pinned -> R.string.di_connect_theme_unpin
+            else -> R.string.di_connect_theme_pin
+        }
+        val anyPinned = family.any { it.id in favourites }
+        val favourite = button(if (pinned || anyPinned) "★" else "☆", false) {
+            if (family.size > 1) {
+                val choices = family.map { variant ->
+                    getString(if (variant.id in favourites) R.string.di_connect_theme_unpin_named
+                        else R.string.di_connect_theme_pin_named, variant.name)
+                }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.di_connect_theme_manage_favourites)
+                    .setItems(choices) { _, index ->
+                        val id = family[index].id
+                        ClusterThemeStore.setFavourites(this, mapOf(id to (id !in favourites)))
+                        render()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            } else {
+                ClusterThemeStore.setFavourites(this, mapOf(theme.id to !pinned))
+                render()
+            }
+        }.apply {
+            contentDescription = getString(when (favouriteAction) {
+                R.string.di_connect_theme_manage_favourites -> R.string.di_connect_theme_manage_favourites_named
+                R.string.di_connect_theme_unpin -> R.string.di_connect_theme_unpin_named
+                else -> R.string.di_connect_theme_pin_named
+            }, theme.name)
+            setPadding(0, 0, 0, 0)
+            minWidth = dp(48)
+            minimumWidth = dp(48)
+            textSize = 21f
+            if (pinned || anyPinned) setTextColor(ACCENT)
+        }
         card.addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(label(theme.name, 17, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
-            if (selected) addView(label(getString(R.string.di_connect_theme_in_use), 14, ACCENT, true))
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        // Colour choices for a design: one numbered dot per theme, filled with its accent colour.
-        if (family.size > 1) card.addView(row().apply {
-            gravity = Gravity.CENTER_VERTICAL
+            addView(column().apply {
+                addView(label(theme.name, 17, TEXT, true))
+                if (selected) addView(label(getString(R.string.di_connect_theme_in_use), 14, ACCENT, true))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(favourite, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(6) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        // Colour choices stay reachable when the card is narrower than the swatches.
+        if (family.size > 1) {
+            val swatches = row().apply { gravity = Gravity.CENTER_VERTICAL }
+            var selectedSwatch: View? = null
             family.forEachIndexed { i, variant ->
-                if (i > 0) addView(View(this@DiPlayActivity), LinearLayout.LayoutParams(dp(10), 1))
+                if (i > 0) swatches.addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
                 val current = variant.id == theme.id
                 val accent = variant.accent or 0xFF000000.toInt()
-                addView(android.widget.TextView(this@DiPlayActivity).apply {
+                val swatch = android.widget.TextView(this).apply {
                     text = "${i + 1}"
                     gravity = Gravity.CENTER
                     textSize = 15f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    setTextColor(if (androidx.core.graphics.ColorUtils.calculateLuminance(accent) > .5) Color.BLACK else Color.WHITE)
+                    val darkContrast = androidx.core.graphics.ColorUtils.calculateContrast(Color.BLACK, accent)
+                    val lightContrast = androidx.core.graphics.ColorUtils.calculateContrast(Color.WHITE, accent)
+                    setTextColor(if (darkContrast >= lightContrast) Color.BLACK else Color.WHITE)
                     background = android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL
                         setColor(accent)
@@ -7028,10 +7285,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     contentDescription = variant.name
                     isClickable = true
                     isFocusable = true
+                    isSelected = current
                     setOnClickListener { chooseTheme(variant, connection) }
-                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                }
+                if (current) selectedSwatch = swatch
+                swatches.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)))
             }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            card.addView(themeOptionStrip(swatches, selectedSwatch),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        }
         // The photo button lives on the Co-Pilot card itself, so it is right where the driver taps.
         if (theme.speed == ClusterTheme.Speed.DOG_TAG) {
             card.addView(button(getString(R.string.di_connect_theme_choose_photo), true) {

@@ -41,6 +41,21 @@ class DiConnectUiPreviewTest {
         ReflectionHelpers.setField(it, "settingsCategory", SettingsCategory.OVERVIEW)
     }
 
+    @Test fun settingsOverviewDaylight() = captureSettingsOverview("settings-daylight", AppAppearance.LIGHT)
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w600dp-h360dp-land-xhdpi")
+    fun settingsOverviewCompactArabicLargeFont() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        captureSettingsOverview("settings-compact-ar", AppAppearance.DARK)
+    }
+
+    private fun captureSettingsOverview(name: String, appearance: AppAppearance) = capture(name) {
+        AirPlayPersistence.saveAppAppearance(it, appearance)
+        ReflectionHelpers.setField(it, "page", "settings")
+        ReflectionHelpers.setField(it, "settingsCategory", SettingsCategory.OVERVIEW)
+    }
+
     @Test fun settingsConnection() = capture("settings-connection") {
         ReflectionHelpers.setField(it, "page", "settings")
         ReflectionHelpers.setField(it, "settingsCategory", SettingsCategory.CONNECTION)
@@ -77,6 +92,57 @@ class DiConnectUiPreviewTest {
 
     @Test fun themes() = capture("themes") { ReflectionHelpers.setField(it, "page", "themes") }
 
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w480dp-h320dp-land-xhdpi")
+    fun themeGalleryActionsCompactArabicLargeFont() = captureGalleryActions("compact-ar", AppAppearance.DARK)
+
+    @Test
+    @Config(qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun themeGalleryActionsDaylightLargeFont() = captureGalleryActions("daylight", AppAppearance.LIGHT)
+
+    private fun captureGalleryActions(size: String, appearance: AppAppearance) {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        capture("themes-actions-$size", scrollTo = com.shilapi.xcertplay.host.R.string.di_connect_themes_import) {
+            AirPlayPersistence.saveAppAppearance(it, appearance)
+            ReflectionHelpers.setField(it, "page", "themes")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun themeGalleryToolbarLandscape() = capture("themes-toolbar-landscape") {
+        ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "eucalypt-tour")
+        ReflectionHelpers.setField(it, "page", "themes")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w480dp-h320dp-land-xhdpi")
+    fun themeGalleryToolbarCompactArabic() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        capture("themes-toolbar-compact-ar", scrollTo = com.shilapi.xcertplay.host.R.string.di_connect_theme_search) {
+            ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "midnight-sapphire")
+            ReflectionHelpers.setField(it, "page", "themes")
+        }
+    }
+
+    @Test fun themeGalleryFullLargeFont() = captureThemeGallery("full", "eucalypt-tour")
+
+    @Test fun themeGalleryDaylight() = captureThemeGallery("daylight", "midnight-sapphire", AppAppearance.LIGHT)
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w600dp-h360dp-land-xhdpi")
+    fun themeGalleryCompactArabicLargeFont() = captureThemeGallery("compact-ar", "midnight-sapphire")
+
+    private fun captureThemeGallery(size: String, theme: String, appearance: AppAppearance = AppAppearance.DARK) {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        capture("themes-gallery-$size", scrollTo = com.shilapi.xcertplay.host.R.string.di_connect_theme_in_use,
+            afterAnchorDp = 72) {
+            AirPlayPersistence.saveAppAppearance(it, appearance)
+            ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, theme)
+            ReflectionHelpers.setField(it, "page", "themes")
+        }
+    }
+
     // Di-Connect 2.0 Home preview (phase 1): drawn directly at the head unit's 1920x1080.
     private fun home2(name: String, width: Int = 1920, height: Int = 1080, setup: (HomeDashboardView) -> Unit) {
         val view = HomeDashboardView(org.robolectric.RuntimeEnvironment.getApplication())
@@ -110,6 +176,11 @@ class DiConnectUiPreviewTest {
     @Test fun home2Connected() = home2("home2-connected") { it.sample() }
     @Test fun home2ConnectedDay() = home2("home2-connected-day") { it.sample(); it.night = false }
     @Test fun home2Offline() = home2("home2-offline") { it.media = HomeDashboardView.Media("FM radio", "Radio", "Choose a station", false, null) }
+    @Test fun home2CockpitCompactDay() = home2("home2-cockpit-compact-day", 960, 540) {
+        it.sample()
+        it.night = false
+        it.rightHandDrive = false
+    }
     @Test fun home2DriverTemperature() = home2("home2-climate-driver") { it.sample(); it.driverTemp = 24.5f; it.popover = HomeDashboardView.Popover.DRIVER_TEMP }
     @Test fun home2Fan() = home2("home2-climate-fan") { it.sample(); it.popover = HomeDashboardView.Popover.FAN }
     @Test fun home2Settings() = home2("home2-settings") { it.sample(); it.popover = HomeDashboardView.Popover.SETTINGS }
@@ -357,7 +428,7 @@ class DiConnectUiPreviewTest {
         return try { view.onTouchEvent(event) } finally { event.recycle() }
     }
 
-    private fun capture(name: String, scrollTo: Int? = null, open: (DiPlayActivity) -> Unit) {
+    private fun capture(name: String, scrollTo: Int? = null, afterAnchorDp: Int = 0, open: (DiPlayActivity) -> Unit) {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
         try {
@@ -384,13 +455,19 @@ class DiConnectUiPreviewTest {
                 val scroll = generateSequence(row.parent) { it.parent }.filterIsInstance<ScrollView>().first()
                 val rect = Rect(0, 0, row.width, row.height)
                 scroll.offsetDescendantRectToMyCoords(row, rect)
-                scroll.scrollTo(0, (rect.bottom - scroll.height + scroll.paddingBottom).coerceAtLeast(0))
+                val afterAnchorPx = (afterAnchorDp * metrics.density).toInt()
+                scroll.scrollTo(0, (rect.bottom - scroll.height + scroll.paddingBottom + afterAnchorPx).coerceAtLeast(0))
                 assertTrue(rect.top >= scroll.scrollY)
                 assertTrue(rect.bottom <= scroll.scrollY + scroll.height)
             }
             val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             try {
                 root.draw(Canvas(image))
+                if (name.startsWith("themes-gallery-")) {
+                    val corner = image.getPixel(0, 0)
+                    assertEquals(255, Color.alpha(corner))
+                    assertTrue("The gallery canvas must stay visible after scrolling", Color.blue(corner) > 20)
+                }
                 val file = File("build/reports/di-connect-ui/$name.png")
                 file.parentFile.mkdirs()
                 file.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
