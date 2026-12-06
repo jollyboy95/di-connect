@@ -120,3 +120,10 @@ jobs:
           name: haval-climate-simulated-screenshots
           path: android-auto/build/outputs/haval-climate-screenshots/*.png
           if-no-files-found: error
+      - name: Save simulated H7 HUD roundabout screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: haval-hud-roundabout-simulated-screenshots
+          path: common/build/reports/gwm-cluster/android-auto-hud-roundabout-*.png
+          if-no-files-found: error
