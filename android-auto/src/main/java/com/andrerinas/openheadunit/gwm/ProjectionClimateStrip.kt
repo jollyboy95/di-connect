@@ -36,7 +36,7 @@ internal class ProjectionClimateStrip(
     private val onCollapse: (Boolean) -> Unit,
     private val onStripSizeChanged: () -> Unit,
 ) : FrameLayout(context) {
-    private enum class Page { DRIVER, PASSENGER, FAN, SEATS, MORE }
+    private enum class Page { DRIVER, PASSENGER, FAN, MORE }
     private enum class Icon { FAN, TEMP, SEAT, AIRCON, MORE }
     private data class Palette(
         val bar: Int, val bottom: Int, val card: Int, val active: Int, val edge: Int,
@@ -64,6 +64,8 @@ internal class ProjectionClimateStrip(
     private val panelUpdates = ArrayList<() -> Unit>()
     private val updates: List<() -> Unit> get() = stripUpdates + panelUpdates
     private var wide = false
+    private var inlineSeats = false
+    private var inlineSteps = false
 
     init {
         isClickable = false
@@ -102,9 +104,17 @@ internal class ProjectionClimateStrip(
         if (w <= 0 || h <= 0) return
         // Apply after the current layout to avoid re-entrant requests from width changes.
         post {
-            val nextWide = width >= dp(640)
-            if (nextWide != wide) { wide = nextWide; buildStrip() }
+            val fontScale = resources.configuration.fontScale.coerceAtLeast(1f)
+            val nextWide = width >= dp((640 * fontScale).roundToInt())
+            val nextSeats = width >= dp((510 * fontScale).roundToInt())
+            val nextSteps = width >= dp((800 * fontScale).roundToInt())
             if (screen != null && (w != oldw || h != oldh)) dismissPanel()
+            if (nextWide != wide || nextSeats != inlineSeats || nextSteps != inlineSteps) {
+                wide = nextWide
+                inlineSeats = nextSeats
+                inlineSteps = nextSteps
+                buildStrip()
+            }
             onStripSizeChanged()
         }
     }
@@ -179,15 +189,50 @@ internal class ProjectionClimateStrip(
         }
         strip.background = panelBackground()
         strip.setPadding(dp(8), dp(7), dp(4), dp(7))
-        strip.addWeighted(summary(ProjectionClimateControl.PASSENGER, R.string.dc_aa_climate_passenger, Page.PASSENGER, Icon.TEMP), 1.45f)
-        strip.addWeighted(summary(ProjectionClimateControl.FAN, R.string.dc_aa_climate_fan, Page.FAN, Icon.FAN), 1.1f)
-        if (wide) strip.addWeighted(chip(label(R.string.dc_aa_climate_seats), icon = Icon.SEAT) { open(Page.SEATS) })
-        strip.addWeighted(chip(label(R.string.dc_aa_climate_more), icon = Icon.MORE) { open(Page.MORE) })
-        strip.addWeighted(summary(ProjectionClimateControl.DRIVER, R.string.dc_aa_climate_driver, Page.DRIVER, Icon.TEMP), 1.45f)
+        if (inlineSeats) strip.addWeighted(seat(
+            ProjectionClimateControl.PASSENGER_SEAT, R.string.dc_aa_climate_passenger_seat,
+            R.string.dc_aa_climate_passenger_seat_short, stripUpdates,
+        ), 1.05f)
+        stripSummary(ProjectionClimateControl.PASSENGER, R.string.dc_aa_climate_passenger,
+            R.string.dc_aa_climate_passenger_temp, Page.PASSENGER, Icon.TEMP, 1.4f)
+        stripSummary(ProjectionClimateControl.FAN, R.string.dc_aa_climate_fan,
+            R.string.dc_aa_climate_fan, Page.FAN, Icon.FAN, 1.1f)
+        strip.addWeighted(chip(label(R.string.dc_aa_climate_more), icon = Icon.MORE.takeIf { wide }) { open(Page.MORE) })
+        stripSummary(ProjectionClimateControl.DRIVER, R.string.dc_aa_climate_driver,
+            R.string.dc_aa_climate_driver_temp, Page.DRIVER, Icon.TEMP, 1.4f)
+        if (inlineSeats) strip.addWeighted(seat(
+            ProjectionClimateControl.DRIVER_SEAT, R.string.dc_aa_climate_driver_seat,
+            R.string.dc_aa_climate_driver_seat_short, stripUpdates,
+        ), 1.05f)
         strip.addView(chip("⌄", label(R.string.dc_aa_climate_collapse)) { changeCollapse(true) },
             LinearLayout.LayoutParams(dp(48), -1))
         addView(strip, LayoutParams(-1, stripHeightPx, Gravity.BOTTOM))
         refresh(reading)
+    }
+
+    private fun stripSummary(
+        control: ProjectionClimateControl, title: Int, stepTitle: Int, page: Page, icon: Icon, weight: Float,
+    ) {
+        if (inlineSteps) stripStep(control, stepTitle, -1)
+        strip.addWeighted(summary(control, title, page, icon), weight)
+        if (inlineSteps) stripStep(control, stepTitle, 1)
+    }
+
+    private fun stripStep(control: ProjectionClimateControl, title: Int, delta: Int) {
+        val fan = control == ProjectionClimateControl.FAN
+        val glyph = if (fan) { if (delta > 0) "▲" else "▼" } else { if (delta > 0) "+" else "−" }
+        val description = label(
+            if (delta > 0) R.string.dc_aa_climate_increase else R.string.dc_aa_climate_decrease, label(title),
+        )
+        fun target() = control.stepValue(reading(control.key))
+            ?.let { it + delta }
+            ?.takeIf { it in control.minimum..control.maximum }
+        val view = chip(glyph, description) { target()?.let { onControl(control, it) } }
+        strip.addView(view, LinearLayout.LayoutParams(dp(48), -1).apply { marginEnd = dp(4) })
+        stripUpdates += {
+            view.isEnabled = target() != null
+            style(view, ink = if (!fan && delta > 0) palette.warm else palette.cool)
+        }
     }
 
     private fun changeCollapse(value: Boolean) {
@@ -200,7 +245,7 @@ internal class ProjectionClimateStrip(
 
     private fun summary(control: ProjectionClimateControl, title: Int, page: Page, icon: Icon): TextView {
         val name = label(title)
-        val view = chip(name, icon = icon.takeIf { wide }) { open(page) }
+        val view = chip(name, icon = icon.takeIf { wide && !inlineSteps }) { open(page) }
         stripUpdates += {
             val current = reading(control.key)
             val step = control.stepValue(current)
@@ -237,7 +282,6 @@ internal class ProjectionClimateStrip(
             Page.DRIVER -> R.string.dc_aa_climate_driver_temp
             Page.PASSENGER -> R.string.dc_aa_climate_passenger_temp
             Page.FAN -> R.string.dc_aa_climate_fan
-            Page.SEATS -> R.string.dc_aa_climate_seats
             Page.MORE -> R.string.dc_aa_climate_more_title
         }
         val title = TextView(context).apply { text = label(heading); textSize = 18f; setTextColor(palette.ink) }
@@ -248,10 +292,6 @@ internal class ProjectionClimateStrip(
             Page.DRIVER -> slider(stack, ProjectionClimateControl.DRIVER, R.string.dc_aa_climate_driver_temp)
             Page.PASSENGER -> slider(stack, ProjectionClimateControl.PASSENGER, R.string.dc_aa_climate_passenger_temp)
             Page.FAN -> slider(stack, ProjectionClimateControl.FAN, R.string.dc_aa_climate_fan)
-            Page.SEATS -> {
-                seat(stack, ProjectionClimateControl.PASSENGER_SEAT, R.string.dc_aa_climate_passenger_seat)
-                seat(stack, ProjectionClimateControl.DRIVER_SEAT, R.string.dc_aa_climate_driver_seat)
-            }
             Page.MORE -> {
                 val toggles = LinearLayout(context)
                 toggle(toggles, ProjectionClimateControl.AC, R.string.dc_aa_climate_ac)
@@ -261,8 +301,15 @@ internal class ProjectionClimateStrip(
                 toggle(demist, ProjectionClimateControl.DEMIST, R.string.dc_aa_climate_demist)
                 toggle(demist, ProjectionClimateControl.REAR_DEMIST, R.string.dc_aa_climate_rear)
                 stack.addView(demist, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(4) })
+                if (!inlineSeats) {
+                    val seats = LinearLayout(context)
+                    seats.addWeighted(seat(ProjectionClimateControl.PASSENGER_SEAT,
+                        R.string.dc_aa_climate_passenger_seat, null, panelUpdates))
+                    seats.addWeighted(seat(ProjectionClimateControl.DRIVER_SEAT,
+                        R.string.dc_aa_climate_driver_seat, null, panelUpdates))
+                    stack.addView(seats, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(4) })
+                }
                 val extra = LinearLayout(context)
-                extra.addWeighted(chip(label(R.string.dc_aa_climate_seats), icon = Icon.SEAT) { open(Page.SEATS) })
                 extra.addWeighted(chip(label(R.string.dc_aa_climate_volume_minus), label(R.string.dc_aa_climate_volume_down)) { onVolume(-1) })
                 extra.addWeighted(chip(label(R.string.dc_aa_climate_volume_plus), label(R.string.dc_aa_climate_volume_up)) { onVolume(1) })
                 stack.addView(extra, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(6) })
@@ -277,7 +324,7 @@ internal class ProjectionClimateStrip(
         // Keep the top-left guidance banner clear on short displays. More stays scrollable.
         val topClearance = if (height in 1..dp(399)) dp(80) else dp(12)
         val availableH = (height - stripHeightPx - dp(6) - topClearance).takeIf { it > 0 } ?: dp(225)
-        val targetH = dp(when (page) { Page.MORE -> 229; Page.SEATS -> 174; else -> 161 })
+        val targetH = dp(if (page == Page.MORE) { if (inlineSeats) 229 else 285 } else 161)
         panel = scroller
         addView(scroller, LayoutParams(minOf(dp(370), availableW), minOf(availableH, targetH), Gravity.RIGHT or Gravity.BOTTOM).apply {
             rightMargin = dp(6); bottomMargin = stripHeightPx + dp(6)
@@ -350,23 +397,26 @@ internal class ProjectionClimateStrip(
         })
     }
 
-    private fun seat(parent: LinearLayout, control: ProjectionClimateControl, title: Int) {
+    private fun seat(
+        control: ProjectionClimateControl, title: Int, shortTitle: Int?, updates: MutableList<() -> Unit>,
+    ): TextView {
         val name = label(title)
-        val view = chip(name, icon = Icon.SEAT) {
+        val view = chip(name, icon = Icon.SEAT.takeIf { shortTitle == null || (wide && !inlineSteps) }) {
             val step = control.stepValue(reading(control.key)) ?: return@chip
             onControl(control, if (step == control.maximum) control.minimum else step + 1)
         }
-        parent.addView(view, LinearLayout.LayoutParams(-1, dp(51)).apply { topMargin = dp(3) })
-        panelUpdates += {
+        updates += {
             val step = control.stepValue(reading(control.key))
             val status = if (step == null) label(R.string.dc_aa_climate_unavailable)
                 else if (step == 0) label(R.string.dc_aa_climate_off)
                 else label(R.string.dc_aa_climate_level, step)
-            view.text = "$name · $status"
+            view.text = if (shortTitle == null) "$name · $status"
+                else "${label(shortTitle)}\n${if (step == null) "—" else status}"
             view.contentDescription = "$name, $status"
             view.isEnabled = step != null
             style(view, step != null && step > 0)
         }
+        return view
     }
 
     private fun toggle(row: LinearLayout, control: ProjectionClimateControl, title: Int) {

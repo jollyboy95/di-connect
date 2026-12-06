@@ -11,7 +11,8 @@
     <string name="dc_aa_climate_fan">Fan</string>
     <string name="dc_aa_climate_fan_level">%1$d/7</string>
     <string name="dc_aa_climate_degrees">%1$s°C</string>
-    <string name="dc_aa_climate_seats">Seats</string>
+    <string name="dc_aa_climate_driver_seat_short">Driver seat</string>
+    <string name="dc_aa_climate_passenger_seat_short">Pass. seat</string>
     <string name="dc_aa_climate_driver_seat">Driver seat ventilation</string>
     <string name="dc_aa_climate_passenger_seat">Passenger seat ventilation</string>
     <string name="dc_aa_climate_more">More</string>
