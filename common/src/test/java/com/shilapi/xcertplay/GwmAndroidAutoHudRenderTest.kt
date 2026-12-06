@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.view.View
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
+import java.io.ByteArrayOutputStream
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,6 +53,57 @@ class GwmAndroidAutoHudRenderTest {
             org.robolectric.util.ReflectionHelpers.getField<Int>(view, "glyphRes").toInt())
         first.recycle()
         second.recycle()
+    }
+
+    @Test fun fallbackHasNoInventedDirectionAndReturnsWhenProviderArtClears() {
+        val view = GwmAndroidAutoHeadUpView(RuntimeEnvironment.getApplication()).apply {
+            setAnchor(GwmAndroidAutoHeadUpView.Anchor.LEFT)
+            setArrivalText("10:31 AM")
+            measure(View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY))
+            layout(0, 0, 480, 240)
+        }
+        fun render(icon: Int, exit: Int): Bitmap {
+            view.setGuidance(ClusterTurnGuidance(icon, exit, 300, "Next road"))
+            return Bitmap.createBitmap(480, 240, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+        }
+        val first = render(17, 1)
+        val reversed = render(18, 1)
+        val unknown = render(17, 0)
+        val tenth = render(17, 10)
+        val sourceArt = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888)
+        sourceArt.eraseColor(Color.MAGENTA)
+        val bytes = ByteArrayOutputStream().use {
+            assertTrue(sourceArt.compress(Bitmap.CompressFormat.PNG, 100, it))
+            it.toByteArray()
+        }
+        sourceArt.recycle()
+        view.setRoundaboutImage(bytes)
+        val supplied = render(17, 1)
+        view.setRoundaboutImage(null)
+        val cleared = render(17, 0)
+        try {
+            assertTrue("Neither circulation direction is inferred by the neutral fallback", first.sameAs(reversed))
+            assertTrue("Missing exit number differs from a numbered exit", !first.sameAs(unknown))
+            assertTrue("A two-digit exit remains distinct from an unknown number", !tenth.sameAs(unknown))
+            assertEquals("Provider art takes precedence", Color.MAGENTA, supplied.getPixel(27, 132))
+            assertTrue("Reroute with no art restores the neutral cue", cleared.sameAs(unknown))
+            for (bitmap in listOf(first, unknown, tenth, supplied)) {
+                for (y in 0 until 240) for (x in 0 until 480) {
+                    if (x >= 120 || y < 100 || y >= 188) {
+                        assertEquals("Outside navigation aperture at $x,$y", 0, Color.alpha(bitmap.getPixel(x, y)))
+                    }
+                }
+            }
+            val output = File("build/reports/gwm-cluster").apply { mkdirs() }
+            for ((suffix, image) in listOf("exit1" to first, "unknown" to unknown, "exit10" to tenth)) {
+                File(output, "android-auto-hud-roundabout-$suffix.png").outputStream().use {
+                    assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
+        } finally {
+            listOf(first, reversed, unknown, tenth, supplied, cleared).forEach(Bitmap::recycle)
+        }
     }
 
     @Test fun formattedArrivalFitsTheMeasuredCarPlayHudWindow() {

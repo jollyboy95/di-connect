@@ -326,10 +326,11 @@ internal class GwmAndroidAutoHeadUpView(context: Context) : View(context) {
         return glyph
     }
 
-    /** Prefer Google's exact image. Without one, show a numbered roundabout, never a false turn. */
+    /** Prefer the phone’s artwork; otherwise show a neutral, numbered roundabout. */
     private class RoundaboutGlyph : Drawable() {
         var exitNumber = 0
         var image: Bitmap? = null
+        private val ring = RectF()
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = HudThemeStyle.PLAIN.arrow
             strokeCap = Paint.Cap.ROUND
@@ -351,15 +352,18 @@ internal class GwmAndroidAutoHeadUpView(context: Context) : View(context) {
             }
             val size = minOf(box.width(), box.height())
             val cx = box.centerX()
-            // Fills its box: the ring nearly as wide as the box, a short stem under it.
-            val cy = box.top + size * .40f
-            val radius = size * .33f
-            ink.strokeWidth = size * .09f
+            val cy = box.centerY()
+            val radius = size * .37f
+            ring.set(cx - radius, cy - radius, cx + radius, cy + radius)
+            ink.strokeWidth = size * .08f
             ink.style = Paint.Style.STROKE
-            canvas.drawCircle(cx, cy, radius, ink)
-            canvas.drawLine(cx, cy + radius, cx, box.top + size * .95f, ink)
+            // Equal, rounded segments mark the island. No entry stem, exit branch or arrowhead:
+            // this fallback has no geometric evidence and must look identical in either direction.
+            for (quadrant in 0..3) {
+                canvas.drawArc(ring, 13f + quadrant * 90f, 64f, false, ink)
+            }
             if (exitNumber in 1..10) {
-                number.textSize = size * .40f
+                number.textSize = size * (if (exitNumber < 10) .52f else .43f)
                 canvas.drawText(exitNumber.toString(), cx, cy - (number.ascent() + number.descent()) / 2f, number)
             }
         }
