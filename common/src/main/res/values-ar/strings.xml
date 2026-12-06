@@ -1142,4 +1142,5 @@
     <string name="settings_gwm_text_color_original">السمة الأصلية</string>
     <string name="settings_aa_hud_remaining_distance">عرض المسافة المتبقية في شاشة العرض الأمامية لـ Android Auto</string>
     <string name="settings_aa_hud_remaining_distance_description">أوقف هذا الخيار لتكبير وقت الوصول. يظل المنعطف التالي والمسافة إليه ظاهرين.</string>
+    <string name="haval_connection_report">تقرير الاتصال والمركبة</string>
 </resources>

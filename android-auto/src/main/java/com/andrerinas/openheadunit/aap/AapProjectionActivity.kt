@@ -24,6 +24,7 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.andrerinas.openheadunit.gwm.GwmClimateBar
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.protocol.messages.TouchEvent
@@ -714,6 +715,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         override fun onReceive(context: Context, intent: Intent) {
             val isNight = intent.getBooleanExtra("isNight", false)
             updateDesaturation(isNight)
+            GwmClimateBar.setProjectionNightMode(isNight)
         }
     }
 
@@ -784,6 +786,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (GwmClimateBar.dismissProjectionPanel(this@AapProjectionActivity)) return
                 if (returnToProjectionHome && !showingProjectionHome) {
                     showProjectionHome(true)
                 } else {
@@ -796,6 +799,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 commManager.connectionState.collect { state ->
+                    if (state !is CommManager.ConnectionState.TransportStarted) lastProjectionClimateInset = null
                     val first = isFirstEmission
                     isFirstEmission = false
 
@@ -857,7 +861,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                         }
                         is CommManager.ConnectionState.TransportStarted -> {
                             watchdogHandler.removeCallbacks(exitRunnable)
-                            syncProjectionClimateInset()
+                            syncProjectionClimateInset(force = true)
                         }
                         else -> {}
                     }
@@ -964,7 +968,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         isForeground = false
         AppLog.i("AapProjectionActivity: onPause")
         projectionHome?.stop()
-        com.andrerinas.openheadunit.gwm.GwmClimateBar.pause()
+        syncProjectionClimateBar()
         super.onPause()
         RenameNotice.dismiss()
         // Clear any activity-local fullscreen override when leaving the Activity so
@@ -1000,7 +1004,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         isForeground = true
         if (showingProjectionHome) projectionHome?.start()
         AppLog.i("AapProjectionActivity: onResume")
-        if (!returnToProjectionHome) com.andrerinas.openheadunit.gwm.GwmClimateBar.show(this)
+        syncProjectionClimateBar()
         // Show the one-time rename notice even here, on top of an active projection.
         RenameNotice.maybeShow(this, App.provide(this).settings)
         applyStickyOrientation()
@@ -1110,30 +1114,51 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             frame.addView(home.view, frame.indexOfChild(projectionLayer) + 1, FrameLayout.LayoutParams(-1, -1))
             showingProjectionHome = true
             returnToProjectionHome = true
-            com.andrerinas.openheadunit.gwm.GwmClimateBar.hide(this)
             if (isForeground) home.start()
         } else {
             projectionHome?.let { home -> home.stop(); frame.removeView(home.view) }
             showingProjectionHome = false
             touchOverlayView?.requestFocus()
-            if (!returnToProjectionHome && isForeground && !App.isPiPActive) com.andrerinas.openheadunit.gwm.GwmClimateBar.show(this)
         }
         layoutProjectionHome()
         syncReturnToHomeButton()
-        if (enteringHomeFlow) {
-            setFullscreen()
-            syncProjectionClimateInset()
-        }
+        if (enteringHomeFlow) setFullscreen()
+        syncProjectionClimateBar()
         AppLog.i("Home projection: showingHome=$show surfaceReady=$isSurfaceSet")
     }
 
-    private fun syncProjectionClimateInset() {
-        val bottom = com.andrerinas.openheadunit.gwm.GwmClimateBar.contentBottomInset(
-            this, HeadUnitScreenConfig.getNegotiatedHeight(), HeadUnitScreenConfig.getHeightMargin()
-        )
-        if (returnToProjectionHome || bottom > 0) {
-            commManager.sendProjectionClimateInset(if (returnToProjectionHome) 0 else bottom)
+    private var lastProjectionClimateInset: Int? = null
+
+    private fun projectionClimateLayout() = ProjectionClimateLayout(
+        showingHome = showingProjectionHome,
+        foreground = isForeground,
+        pictureInPicture = App.isPiPActive,
+    )
+
+    private fun syncProjectionClimateBar() {
+        if (projectionClimateLayout().canShowStrip) {
+            GwmClimateBar.showProjection(this, onInsetChanged = { syncProjectionClimateInset() })
+        } else {
+            GwmClimateBar.hideProjection(this)
         }
+        syncProjectionClimateInset()
+    }
+
+    /** True when this projection needs the climate-aware update shape, even if deduplicated. */
+    private fun syncProjectionClimateInset(force: Boolean = false): Boolean {
+        if (commManager.connectionState.value !is CommManager.ConnectionState.TransportStarted) return false
+        val height = HeadUnitScreenConfig.getNegotiatedHeight()
+        val margin = HeadUnitScreenConfig.getHeightMargin()
+        val bottom = projectionClimateLayout().contentInset(
+            attachedInset = GwmClimateBar.visibleProjectionContentBottomInset(this, height, margin),
+            discoveryInset = GwmClimateBar.contentBottomInset(this, height, margin),
+            previousInset = lastProjectionClimateInset,
+        ) ?: return false
+        if (force || lastProjectionClimateInset != bottom) {
+            lastProjectionClimateInset = bottom
+            commManager.sendProjectionClimateInset(bottom)
+        }
+        return true
     }
 
     private fun layoutProjectionHome() {
@@ -1560,8 +1585,15 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                     paramsBuilder.setSeamlessResizeEnabled(true)
                 }
 
+                val wasInPiP = App.isPiPActive
                 App.isPiPActive = true
-                enterPictureInPictureMode(paramsBuilder.build())
+                try {
+                    if (!enterPictureInPictureMode(paramsBuilder.build())) App.isPiPActive = wasInPiP
+                } catch (e: Exception) {
+                    App.isPiPActive = wasInPiP
+                    throw e
+                }
+                syncProjectionClimateBar()
             } catch (e: Exception) {
                 AppLog.e("Failed to enter PiP mode: ${e.message}")
                 e.printStackTrace()
@@ -1594,6 +1626,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             fpsTextView?.visibility = if (settings.showFpsCounter) View.VISIBLE else View.GONE
             setFullscreen()
         }
+        syncProjectionClimateBar()
     }
 
     override fun onUserLeaveHint() {
@@ -1697,9 +1730,8 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             settings.cachedSurfaceHeight = height
             settings.cachedSurfaceSettingsHash = HeadUnitScreenConfig.computeSettingsHash(settings)
 
-            if (commManager.connectionState.value is CommManager.ConnectionState.TransportStarted && returnToProjectionHome) {
-                syncProjectionClimateInset()
-            } else if (commManager.connectionState.value is CommManager.ConnectionState.TransportStarted) {
+            if (commManager.connectionState.value is CommManager.ConnectionState.TransportStarted &&
+                !syncProjectionClimateInset(force = true)) {
                 // AA is already running → send corrected per-side margins dynamically
                 commManager.sendUpdateUiConfigRequest(
                     HeadUnitScreenConfig.getLeftMargin(),
@@ -1895,8 +1927,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         // 1. Let the system handle volume keys and unmapped back keys.
         // If Back was explicitly learned in Keymap and transport is running,
         // route it through CommManager so it can be remapped and sent to Android Auto.
-        val backReturnsToHome = event.keyCode == KeyEvent.KEYCODE_BACK && returnToProjectionHome && !showingProjectionHome
-        if (!backReturnsToHome && commManager.connectionState.value is CommManager.ConnectionState.TransportStarted &&
+        val backHandledLocally = event.keyCode == KeyEvent.KEYCODE_BACK &&
+            ((returnToProjectionHome && !showingProjectionHome) || GwmClimateBar.hasProjectionPanel(this))
+        if (!backHandledLocally && commManager.connectionState.value is CommManager.ConnectionState.TransportStarted &&
             ProjectionKeyPolicy.shouldRouteBackKeyToProjection(cachedKeyCodes, event.keyCode)) {
             commManager.sendKey(event.keyCode, action == KeyEvent.ACTION_DOWN, event.downTime, "projection")
             return true
@@ -1936,7 +1969,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     private val bydFullscreen = com.andrerinas.openheadunit.utils.BydFullscreen()
 
     override fun onDestroy() {
-        com.andrerinas.openheadunit.gwm.GwmClimateBar.hide(this)
+        GwmClimateBar.hideProjection(this)
         bydFullscreen.release()
         super.onDestroy()
         if (isFinishReceiverRegistered) {

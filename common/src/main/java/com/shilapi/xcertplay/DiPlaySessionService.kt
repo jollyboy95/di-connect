@@ -1,5 +1,8 @@
 package com.shilapi.xcertplay
 
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.Source
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.State
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -18,10 +21,12 @@ class DiPlaySessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            ConnectionTimeline.current.record(Source.CARPLAY_SERVICE, State.STOP_REQUESTED)
             CarPlayBackgroundSession.stop()
             stopSelf()
             return START_NOT_STICKY
         }
+        ConnectionTimeline.current.record(Source.CARPLAY_SERVICE, State.STARTING)
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "CarPlay connection", NotificationManager.IMPORTANCE_LOW))
@@ -52,6 +57,7 @@ class DiPlaySessionService : Service() {
             }
             startForeground(1, notification, types)
         } else startForeground(1, notification)
+        ConnectionTimeline.current.record(Source.CARPLAY_SERVICE, State.STARTED)
         return START_NOT_STICKY
     }
     override fun onTaskRemoved(rootIntent: Intent?) {

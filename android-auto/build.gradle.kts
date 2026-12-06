@@ -56,6 +56,7 @@ dependencies {
 
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.0")
     implementation(project(":aa-contract"))
+    implementation(project(":shared"))
 
     // Multidex
     implementation("androidx.multidex:multidex:2.0.1")

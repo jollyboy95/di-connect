@@ -2,6 +2,9 @@ package com.andrerinas.openheadunit.gwm
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.app.Activity
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -41,11 +44,14 @@ object GwmClimateBar {
     fun enabled(context: Context) = prefs(context).getBoolean(PREF, false)
     fun setEnabled(context: Context, on: Boolean) { prefs(context).edit().putBoolean(PREF, on).apply() }
 
-    /** The bottom inset Android Auto keeps its controls above, or 0 when the strip is off. */
+    /** Legacy fraction for the CarPlay host. */
     fun insetFraction(context: Context) = if (GwmMode.active(context) && enabled(context)) HEIGHT_FRACTION else 0f
 
     fun contentBottomInset(context: Context, videoHeight: Int, marginHeight: Int): Int =
-        ((videoHeight - 2 * marginHeight).coerceAtLeast(0) * insetFraction(context)).toInt()
+        if (GwmMode.active(context) && enabled(context)) {
+            val metrics = context.resources.displayMetrics
+            projectionClimateInset(videoHeight, marginHeight, metrics.heightPixels, (64 * metrics.density).roundToInt())
+        } else 0
 
     private var view: BarView? = null
 
@@ -81,6 +87,78 @@ object GwmClimateBar {
         view = null
         bar.stop()
         (bar.parent as? android.view.ViewGroup)?.removeView(bar)
+    }
+
+    // Native Android Auto overlay only. The existing CarPlay window and margins remain independent.
+    private class ProjectionBar(
+        val root: ViewGroup,
+        val strip: ProjectionClimateStrip,
+        val state: ClimateState,
+    )
+    private var projectionBar: ProjectionBar? = null
+    private var projectionCollapsed = false
+    private var projectionNight: Boolean? = null
+
+    fun showProjection(activity: Activity, onInsetChanged: () -> Unit) {
+        if (!enabled(activity) || !GwmMode.active(activity)) {
+            hideProjection(activity)
+            return
+        }
+        val root = activity.window?.decorView as? ViewGroup ?: return
+        projectionBar?.let {
+            if (it.root === root) {
+                it.strip.visibility = View.VISIBLE
+                it.state.start()
+                return
+            }
+            removeProjection(it)
+        }
+        lateinit var strip: ProjectionClimateStrip
+        val state = ClimateState(activity.applicationContext, projection = true) {
+            strip.refresh { stateKey -> projectionBar?.takeIf { it.strip === strip }?.state?.value(stateKey) }
+        }
+        strip = ProjectionClimateStrip(
+            activity, projectionCollapsed, projectionNight,
+            onControl = state::applyProjection,
+            onVolume = state::stepVolume,
+            onCollapse = { collapsed -> projectionCollapsed = collapsed; onInsetChanged() },
+            onStripSizeChanged = onInsetChanged,
+        )
+        strip.elevation = 1000f
+        runCatching {
+            root.addView(strip, FrameLayout.LayoutParams(-1, -1))
+            projectionBar = ProjectionBar(root, strip, state)
+            state.start()
+        }.onFailure { AppLog.w("Projection climate: could not show: ${it.message}") }
+    }
+
+    fun hideProjection(activity: Activity) {
+        projectionBar?.takeIf { it.root === activity.window?.decorView }?.let(::removeProjection)
+    }
+
+    private fun removeProjection(bar: ProjectionBar) {
+        projectionBar = null
+        bar.state.stop()
+        bar.root.removeView(bar.strip)
+    }
+
+    fun hasProjectionPanel(activity: Activity): Boolean =
+        projectionBar?.takeIf { it.root === activity.window?.decorView }?.strip?.hasOpenPanel == true
+
+    fun dismissProjectionPanel(activity: Activity): Boolean =
+        projectionBar?.takeIf { it.root === activity.window?.decorView }?.strip?.dismissPanel() ?: false
+
+    fun setProjectionNightMode(night: Boolean) {
+        projectionNight = night
+        projectionBar?.strip?.setNightMode(night)
+    }
+
+    fun visibleProjectionContentBottomInset(activity: Activity, videoHeight: Int, marginHeight: Int): Int {
+        val bar = projectionBar ?: return 0
+        if (bar.root !== activity.window?.decorView || bar.strip.parent !== bar.root ||
+            bar.strip.visibility != View.VISIBLE || bar.strip.collapsed) return 0
+        return projectionClimateInset(videoHeight, marginHeight, bar.root.height,
+            bar.strip.stripHeightPx)
     }
 
     // ---- car values -------------------------------------------------------------------------
@@ -148,8 +226,7 @@ object GwmClimateBar {
 
     // ---- the strip ---------------------------------------------------------------------------
 
-    @SuppressLint("ViewConstructor")
-    private class BarView(context: Context) : View(context) {
+    private class ClimateState(private val context: Context, private val projection: Boolean, private val changed: () -> Unit) {
         private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         private var worker: HandlerThread? = null
         private var io: Handler = Handler(Looper.getMainLooper())
@@ -157,21 +234,15 @@ object GwmClimateBar {
         @Volatile private var values: Map<String, Float> = emptyMap()
         /** A just-tapped value shown at once, until the car reports it back. */
         private val pending = java.util.concurrent.ConcurrentHashMap<String, Pair<Float, Long>>()
-        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val accent = Color.rgb(47, 212, 240)
-        private val muted = Color.rgb(184, 204, 225)
-        private val buttons = ArrayList<Pair<RectF, () -> Unit>>()
-        private var pressed: RectF? = null
-
         private val poll = object : Runnable {
             override fun run() {
-                val now = read(context)
-                main.post { values = now; invalidate() }
+                val now = sample()
+                main.post { values = now; changed() }
                 io.postDelayed(this, 1000)
             }
         }
+
+        private fun sample() = if (projection) readKeys(context, KEYS + ProjectionClimateControl.extraKeys) else read(context)
 
         fun start() {
             if (worker != null) return
@@ -187,7 +258,8 @@ object GwmClimateBar {
             worker = null
         }
 
-        private fun value(key: String): Float? {
+        fun value(key: String): Float? {
+            if (projection && key !in values) return null
             pending[key]?.let { (v, at) ->
                 if (System.currentTimeMillis() - at < HOLD_MS && values[key] != v) return v
                 pending.remove(key)
@@ -203,7 +275,7 @@ object GwmClimateBar {
          */
         private fun set(key: String, v: Float, wire: String) {
             pending[key] = v to System.currentTimeMillis()
-            invalidate()
+            changed()
             io.removeCallbacksAndMessages(key)
             io.postAtTime({ send(key, v, wire, retry = true) }, key, android.os.SystemClock.uptimeMillis() + SETTLE_MS)
         }
@@ -212,40 +284,67 @@ object GwmClimateBar {
             write(key, wire)
             AppLog.i("ClimateBar: wrote $key=$wire")
             io.postAtTime({
-                val now = read(context)
+                val now = sample()
                 if (retry && now[key] != null && now[key] != v && pending[key]?.first == v) {
                     AppLog.i("ClimateBar: $key reads ${now[key]}, resending $wire")
                     send(key, v, wire, retry = false)
-                } else main.post { values = now; invalidate() }
+                } else main.post { values = now; changed() }
             }, key, android.os.SystemClock.uptimeMillis() + VERIFY_MS)
         }
 
-        private fun stepTemp(key: String, delta: Float) {
+        fun stepTemp(key: String, delta: Float) {
             val current = value(key) ?: return
             val target = (current + delta).coerceIn(16f, 32f)
-            if (target == current) return
-            set(key, target, if (target % 1f == 0f) target.toInt().toString() else String.format(Locale.US, "%.1f", target))
+            if (target != current) set(key, target, climateWire(target))
         }
 
-        private fun cycleVent(key: String) {
+        fun cycleVent(key: String) {
             val level = value(key)?.toInt() ?: 0
             val target = if (level >= 3 || level < 0) 0 else level + 1
             set(key, target.toFloat(), target.toString())
         }
 
         /** The H7 fan runs 1 to 7. */
-        private fun stepFan(delta: Int) {
+        fun stepFan(delta: Int) {
             val current = value(FAN)?.toInt() ?: return
             val target = (current + delta).coerceIn(1, 7)
             if (target != current) set(FAN, target.toFloat(), target.toString())
         }
 
-        private fun stepVolume(delta: Int) {
+        fun stepVolume(delta: Int) {
             val key = volumeKey
             if (key != null) io.post { runCatching { key(delta > 0) } }
             else audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (delta > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
                 AudioManager.FLAG_SHOW_UI)
         }
+
+        fun applyProjection(control: ProjectionClimateControl, requested: Int) {
+            if (worker == null || control.stepValue(values[control.key]) == null) return
+            val current = value(control.key)
+            val next = control.validTarget(current, requested) ?: return
+            set(control.key, next, climateWire(next))
+        }
+
+    }
+
+    @SuppressLint("ViewConstructor")
+    private class BarView(context: Context) : View(context) {
+        private val state = ClimateState(context, projection = false, changed = ::invalidate)
+        fun start() = state.start()
+        fun stop() = state.stop()
+        private fun value(key: String) = state.value(key)
+        private fun stepTemp(key: String, delta: Float) = state.stepTemp(key, delta)
+        private fun cycleVent(key: String) = state.cycleVent(key)
+        private fun stepFan(delta: Int) = state.stepFan(delta)
+        private fun stepVolume(delta: Int) = state.stepVolume(delta)
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val text = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val accent = Color.rgb(47, 212, 240)
+        private val muted = Color.rgb(184, 204, 225)
+        private val cool = Color.rgb(90, 170, 255)
+        private val buttons = ArrayList<Pair<RectF, () -> Unit>>()
+        private var pressed: RectF? = null
 
         override fun onDraw(canvas: Canvas) {
             val w = width.toFloat()

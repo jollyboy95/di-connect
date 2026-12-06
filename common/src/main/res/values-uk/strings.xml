@@ -1105,4 +1105,5 @@
     <string name="settings_gwm_text_color_original">Початкова тема</string>
     <string name="settings_aa_hud_remaining_distance">Показувати відстань до місця призначення на проєкційному дисплеї Android Auto</string>
     <string name="settings_aa_hud_remaining_distance_description">Вимкніть цей параметр, щоб збільшити час прибуття. Наступний поворот і відстань до нього залишаться видимими.</string>
+    <string name="haval_connection_report">Звіт про підключення й автомобіль</string>
 </resources>

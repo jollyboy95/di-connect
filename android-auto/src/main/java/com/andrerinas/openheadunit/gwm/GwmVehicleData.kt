@@ -1,5 +1,9 @@
 package com.andrerinas.openheadunit.gwm
 
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.Source
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.State
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.Reason
 import android.content.Context
 import android.os.IBinder
 import android.os.Parcel
@@ -85,9 +89,16 @@ internal object GwmVehicleData {
 
     private fun poll(context: Context) {
         val now = SystemClock.elapsedRealtime()
-        val snapshot = runCatching { snapshotFrom(read(context), now) }
+        val snapshot = runCatching { read(context).let { values ->
+            ConnectionTimeline.current.record(Source.GWM_ANDROID_AUTO,
+                if (values.isEmpty()) State.UNAVAILABLE else State.AVAILABLE,
+                if (values.isEmpty()) Reason.NO_READINGS else null, changesOnly = true)
+            snapshotFrom(values, now)
+        } }
             .onSuccess { lastError = null }
             .onFailure { error ->
+                ConnectionTimeline.current.record(Source.GWM_ANDROID_AUTO, State.UNAVAILABLE,
+                    if (error is SecurityException) Reason.PERMISSION_DENIED else Reason.IO, changesOnly = true)
                 binder = null
                 val message = "${error.javaClass.simpleName}: ${error.message}"
                 if (message != lastError) Log.w(TAG, "vehicle read failed: $message")

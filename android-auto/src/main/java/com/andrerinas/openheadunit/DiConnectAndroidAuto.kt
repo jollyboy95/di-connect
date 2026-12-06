@@ -1,5 +1,6 @@
 package com.andrerinas.openheadunit
 
+import com.shilapi.xcertplay.diagnostics.VehicleReading
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -18,6 +19,20 @@ import com.andrerinas.openheadunit.utils.Settings
  * Android Auto opens its projection screen by itself once the phone has connected.
  */
 object DiConnectAndroidAuto {
+    /** Presence only, using the existing cached snapshot; never starts or prolongs polling. */
+    fun observedVehicleReadings(now: Long): Set<VehicleReading> {
+        val value = com.andrerinas.openheadunit.gwm.GwmVehicleData.latest
+            ?.takeIf { now >= it.atMillis && it.fresh(now) } ?: return emptySet()
+        return buildSet {
+            if (value.speedKph != null) add(VehicleReading.SPEED)
+            if (value.gear != null) add(VehicleReading.GEAR)
+            if (value.fuelPercent != null) add(VehicleReading.FUEL)
+            if (value.rangeKm != null) add(VehicleReading.RANGE)
+            if (value.outsideTempC != null) add(VehicleReading.OUTSIDE)
+            if (value.odometerKm != null) add(VehicleReading.ODOMETER)
+        }
+    }
+
     enum class Route { OPENED, USB, WIRELESS, NEEDS_PHONE }
 
     private const val PHONE_ADDRESS = "di_connect_aa_phone_address"

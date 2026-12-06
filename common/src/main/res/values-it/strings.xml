@@ -1183,4 +1183,5 @@
     <string name="settings_gwm_text_color_original">Tema originale</string>
     <string name="settings_aa_hud_remaining_distance">Mostra la distanza rimanente sul display head-up di Android Auto</string>
     <string name="settings_aa_hud_remaining_distance_description">Disattiva questa opzione per ingrandire l’orario di arrivo. La prossima svolta e la relativa distanza restano visibili.</string>
+    <string name="haval_connection_report">Report di connessione e del veicolo</string>
 </resources>

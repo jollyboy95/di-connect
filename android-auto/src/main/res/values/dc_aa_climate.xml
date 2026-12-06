@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dc_aa_aircon">Aircon</string>
+    <string name="dc_aa_climate_restore">Show aircon controls</string>
+    <string name="dc_aa_climate_collapse">Collapse aircon controls</string>
+    <string name="dc_aa_climate_close">Close aircon panel</string>
+    <string name="dc_aa_climate_driver">Driver</string>
+    <string name="dc_aa_climate_passenger">Passenger</string>
+    <string name="dc_aa_climate_driver_temp">Driver temperature</string>
+    <string name="dc_aa_climate_passenger_temp">Passenger temperature</string>
+    <string name="dc_aa_climate_fan">Fan</string>
+    <string name="dc_aa_climate_fan_level">%1$d/7</string>
+    <string name="dc_aa_climate_degrees">%1$s°C</string>
+    <string name="dc_aa_climate_seats">Seats</string>
+    <string name="dc_aa_climate_driver_seat">Driver seat ventilation</string>
+    <string name="dc_aa_climate_passenger_seat">Passenger seat ventilation</string>
+    <string name="dc_aa_climate_more">More</string>
+    <string name="dc_aa_climate_more_title">More aircon controls</string>
+    <string name="dc_aa_climate_ac">A/C</string>
+    <string name="dc_aa_climate_auto">Auto</string>
+    <string name="dc_aa_climate_demist">Front demist</string>
+    <string name="dc_aa_climate_rear">Rear demist</string>
+    <string name="dc_aa_climate_volume_minus">Volume −</string>
+    <string name="dc_aa_climate_volume_plus">Volume +</string>
+    <string name="dc_aa_climate_volume_down">Decrease media volume</string>
+    <string name="dc_aa_climate_volume_up">Increase media volume</string>
+    <string name="dc_aa_climate_decrease">Decrease %1$s</string>
+    <string name="dc_aa_climate_increase">Increase %1$s</string>
+    <string name="dc_aa_climate_unavailable">Unavailable</string>
+    <string name="dc_aa_climate_on">On</string>
+    <string name="dc_aa_climate_off">Off</string>
+    <string name="dc_aa_climate_level">Level %1$d</string>
+</resources>

@@ -1153,4 +1153,5 @@
     <string name="settings_gwm_text_color_original">原始主题</string>
     <string name="settings_aa_hud_remaining_distance">在 Android Auto 抬头显示中显示剩余路程</string>
     <string name="settings_aa_hud_remaining_distance_description">关闭此选项可放大预计到达时间。下一个转弯及距离仍会显示。</string>
+    <string name="haval_connection_report">连接与车辆报告</string>
 </resources>

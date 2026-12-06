@@ -1210,4 +1210,5 @@
     <string name="settings_gwm_text_color_original">Original theme</string>
     <string name="settings_aa_hud_remaining_distance">Show trip distance on Android Auto HUD</string>
     <string name="settings_aa_hud_remaining_distance_description">Turn this off for a larger arrival time. The next turn and distance to it stay visible.</string>
+    <string name="haval_connection_report">Connection and vehicle report</string>
 </resources>
