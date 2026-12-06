@@ -47,10 +47,10 @@ class ProjectionClimateStripTest {
     private val collapseEvents = mutableListOf<Boolean>()
 
     private class Fixture(val root: FrameLayout, val strip: ProjectionClimateStrip, val w: Int, val h: Int) {
-        fun layout() {
-            root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
-            root.layout(0, 0, w, h)
+        fun layout(width: Int = w, height: Int = h) {
+            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            root.layout(0, 0, width, height)
         }
     }
 
@@ -146,17 +146,84 @@ class ProjectionClimateStripTest {
         assertEquals(ProjectionClimateControl.DRIVER, writes.single().first)
     }
 
-    @Test fun compactMoreKeepsSeatsAndDoesNotActOnUnavailableReadings() {
+    @Test fun separateSeatButtonsCycleOnlyTheirOwnSeatAndDisableMissingValues() {
+        val f = mount(dark = false, width = 530, height = 330)
+        val driver = f.temp("Driver seat ventilation,")
+        val passenger = f.temp("Passenger seat ventilation,")
+        assertTrue(driver.x > passenger.x)
+        for (button in listOf(driver, passenger)) assertTrue(button.width >= 48 && button.height >= 48)
+        assertTrue(driver.isSelected)
+        assertFalse(passenger.isSelected)
+        driver.performClick()
+        passenger.performClick()
+        assertFalse(f.strip.hasOpenPanel)
+        assertEquals(listOf(ProjectionClimateControl.DRIVER_SEAT to 2, ProjectionClimateControl.PASSENGER_SEAT to 1), writes)
+        fake.remove(ProjectionClimateControl.DRIVER_SEAT.key)
+        f.strip.refresh(fake::get)
+        assertFalse(driver.isEnabled)
+        driver.performClick()
+        assertEquals(2, writes.size)
+    }
+
+    @Test fun wideStepButtonsAdjustFanAndBothTemperaturesWithoutOpeningASlider() {
+        val f = mount(dark = true)
+        val expected = listOf(
+            Triple("Increase Fan", ProjectionClimateControl.FAN, 4),
+            Triple("Decrease Fan", ProjectionClimateControl.FAN, 3),
+            Triple("Decrease Driver temperature", ProjectionClimateControl.DRIVER, 48),
+            Triple("Increase Driver temperature", ProjectionClimateControl.DRIVER, 49),
+            Triple("Increase Passenger temperature", ProjectionClimateControl.PASSENGER, 45),
+            Triple("Decrease Passenger temperature", ProjectionClimateControl.PASSENGER, 44),
+        )
+        for ((label, control, step) in expected) {
+            val button = f.button(label)
+            assertTrue(button.width >= 48 && button.height >= 48)
+            button.performClick()
+            f.strip.refresh(fake::get)
+            assertEquals(control to step, writes.last())
+            assertFalse(f.strip.hasOpenPanel)
+        }
+        assertEquals(expected.size, writes.size)
+        fake[ProjectionClimateControl.FAN.key] = ProjectionClimateControl.FAN.maximum.toFloat()
+        fake.remove(ProjectionClimateControl.PASSENGER.key)
+        f.strip.refresh(fake::get)
+        for (label in listOf("Increase Fan", "Increase Passenger temperature", "Decrease Passenger temperature")) {
+            val button = f.button(label)
+            assertFalse(button.isEnabled)
+            button.performClick()
+        }
+        assertEquals(expected.size, writes.size)
+        f.temp("Fan,").performClick()
+        assertTrue(f.strip.hasOpenPanel)
+    }
+
+    @Test fun changingWidthSwitchesControlDensityBeforeTheNextFrame() {
+        val f = mount(dark = true)
+        assertTrue(f.button("Increase Fan").width >= 48)
+        f.layout(width = 530, height = 330)
+        assertFalse(descendants(f.strip).any { it.contentDescription == "Increase Fan" })
+        assertTrue(f.temp("Driver seat ventilation,").width >= 48)
+        f.layout(width = 460, height = 330)
+        assertFalse(descendants(f.strip).any { it.contentDescription?.startsWith("Driver seat ventilation,") == true })
+        f.layout()
+        assertTrue(f.button("Increase Fan").width >= 48)
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun narrowMoreKeepsSeparateSeatsAndDisablesUnavailableControls() {
         fake.remove(ProjectionClimateControl.DEMIST.key)
-        val f = mount(dark = true, width = 530, height = 330)
+        val f = mount(dark = true, width = 460, height = 330)
         f.press(R.string.dc_aa_climate_more)
         val panel = descendants(f.strip).filterIsInstance<ScrollView>().single()
         assertTrue(panel.top >= 80)
         val demist = f.temp("Front demist,")
         assertFalse(demist.isEnabled)
-        f.press(R.string.dc_aa_climate_seats)
         f.temp("Driver seat ventilation,").performClick()
-        assertEquals(listOf(ProjectionClimateControl.DRIVER_SEAT to 2), writes)
+        f.temp("Passenger seat ventilation,").performClick()
+        assertEquals(listOf(ProjectionClimateControl.DRIVER_SEAT to 2, ProjectionClimateControl.PASSENGER_SEAT to 1), writes)
+        f.strip.dismissPanel()
+        f.temp("Driver,").performClick()
+        assertTrue(f.strip.hasOpenPanel)
     }
 
     private fun Fixture.snapshot(file: String) {
@@ -182,7 +249,7 @@ class ProjectionClimateStripTest {
         val compact = mount(dark = true, width = 530, height = 330)
         compact.press(R.string.dc_aa_climate_more)
         compact.snapshot("03-compact-dark-additional-controls")
-        compact.press(R.string.dc_aa_climate_seats)
+        assertTrue(compact.strip.dismissPanel())
         compact.snapshot("05-compact-dark-seat-ventilation")
         assertTrue(writes.isEmpty())
     }
