@@ -99,22 +99,30 @@ internal class ProjectionClimateStrip(
         return true
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // A host can measure more than once before layout, for example when projection
+        // returns from Home. Pick the controls from this pass, not a posted callback
+        // that can miss the final width and leave narrow buttons on the strip.
+        val availableWidth = View.MeasureSpec.getSize(widthMeasureSpec)
+        val fontScale = resources.configuration.fontScale.coerceAtLeast(1f)
+        val nextWide = availableWidth >= dp((640 * fontScale).roundToInt())
+        val nextSeats = availableWidth >= dp((510 * fontScale).roundToInt())
+        val nextSteps = availableWidth >= dp((800 * fontScale).roundToInt())
+        if (nextWide != wide || nextSeats != inlineSeats || nextSteps != inlineSteps) {
+            dismissPanel()
+            wide = nextWide
+            inlineSeats = nextSeats
+            inlineSteps = nextSteps
+            buildStrip()
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w <= 0 || h <= 0) return
-        // Apply after the current layout to avoid re-entrant requests from width changes.
         post {
-            val fontScale = resources.configuration.fontScale.coerceAtLeast(1f)
-            val nextWide = width >= dp((640 * fontScale).roundToInt())
-            val nextSeats = width >= dp((510 * fontScale).roundToInt())
-            val nextSteps = width >= dp((800 * fontScale).roundToInt())
             if (screen != null && (w != oldw || h != oldh)) dismissPanel()
-            if (nextWide != wide || nextSeats != inlineSeats || nextSteps != inlineSteps) {
-                wide = nextWide
-                inlineSeats = nextSeats
-                inlineSteps = nextSteps
-                buildStrip()
-            }
             onStripSizeChanged()
         }
     }

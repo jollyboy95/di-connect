@@ -47,10 +47,10 @@ class ProjectionClimateStripTest {
     private val collapseEvents = mutableListOf<Boolean>()
 
     private class Fixture(val root: FrameLayout, val strip: ProjectionClimateStrip, val w: Int, val h: Int) {
-        fun layout() {
-            root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
-            root.layout(0, 0, w, h)
+        fun layout(width: Int = w, height: Int = h) {
+            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            root.layout(0, 0, width, height)
         }
     }
 
@@ -195,6 +195,19 @@ class ProjectionClimateStripTest {
         assertEquals(expected.size, writes.size)
         f.temp("Fan,").performClick()
         assertTrue(f.strip.hasOpenPanel)
+    }
+
+    @Test fun changingWidthSwitchesControlDensityBeforeTheNextFrame() {
+        val f = mount(dark = true)
+        assertTrue(f.button("Increase Fan").width >= 48)
+        f.layout(width = 530, height = 330)
+        assertFalse(descendants(f.strip).any { it.contentDescription == "Increase Fan" })
+        assertTrue(f.temp("Driver seat ventilation,").width >= 48)
+        f.layout(width = 460, height = 330)
+        assertFalse(descendants(f.strip).any { it.contentDescription?.startsWith("Driver seat ventilation,") == true })
+        f.layout()
+        assertTrue(f.button("Increase Fan").width >= 48)
+        assertTrue(writes.isEmpty())
     }
 
     @Test fun narrowMoreKeepsSeparateSeatsAndDisablesUnavailableControls() {
