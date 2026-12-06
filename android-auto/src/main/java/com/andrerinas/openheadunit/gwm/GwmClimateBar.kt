@@ -341,6 +341,7 @@ object GwmClimateBar {
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val text = Paint(Paint.ANTI_ALIAS_FLAG)
         private val accent = Color.rgb(47, 212, 240)
+        private val muted = Color.rgb(184, 204, 225)
         private val cool = Color.rgb(90, 170, 255)
         private val buttons = ArrayList<Pair<RectF, () -> Unit>>()
         private var pressed: RectF? = null
