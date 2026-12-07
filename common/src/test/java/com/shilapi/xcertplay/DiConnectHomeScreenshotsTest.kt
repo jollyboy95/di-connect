@@ -63,15 +63,16 @@ class DiConnectHomeScreenshotsTest {
             val aa = action(R.string.di_connect_connect_android_auto)
             val carPlay = action(R.string.connect_phone)
             val setup = action(R.string.connection_setup)
-            for (button in listOf(aa, carPlay, setup)) {
-                assertTrue("Connection action must have enough touch area: ${button.text} is ${button.width}×${button.height}px at density ${metrics.density}",
+            val shortcuts = listOf(R.string.settings, R.string.di_connect_themes, R.string.di_connect_restart).map(::action)
+            for (button in listOf(aa, carPlay, setup) + shortcuts) {
+                assertTrue("Start action must have enough touch area: ${button.text} is ${button.width}×${button.height}px at density ${metrics.density}",
                     button.width >= (48 * metrics.density).toInt() &&
                         button.height >= (48 * metrics.density).toInt())
                 val layout = requireNotNull(button.layout)
                 for (line in 0 until layout.lineCount) {
-                    assertEquals("Connection label must fit: ${button.text}", 0, layout.getEllipsisCount(line))
+                    assertEquals("Start label must fit: ${button.text}", 0, layout.getEllipsisCount(line))
                 }
-                assertTrue("Connection label must not be clipped: ${button.text}",
+                assertTrue("Start label must not be clipped: ${button.text}",
                     layout.height <= button.height - button.compoundPaddingTop - button.compoundPaddingBottom)
             }
             assertTrue("Setup follows both projection actions",

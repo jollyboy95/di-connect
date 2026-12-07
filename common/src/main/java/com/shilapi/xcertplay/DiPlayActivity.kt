@@ -1553,7 +1553,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             setPadding(dp(10), dp(14), dp(10), dp(10))
             addView(ImageView(this@DiPlayActivity).apply {
                 setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(if (primary && appNight) Color.WHITE else ACCENT)
+                imageTintList = ColorStateList.valueOf(if (primary) (if (appNight) Color.WHITE else ON_ACCENT) else ACCENT)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { gravity = Gravity.CENTER_HORIZONTAL })
             target.background = null
@@ -1573,16 +1573,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
         // The connection actions come before the artwork on the wide start screen.
         val stage = column()
-        val hero = android.widget.FrameLayout(this)
-        hero.addView(VehicleHeroView(this, BG, ACCENT), android.widget.FrameLayout.LayoutParams(-1, -1))
-        hero.addView(column().apply {
-            setPadding(dp(26), dp(22), dp(26), 0)
+        val hero = column().apply {
             addView(label(getString(R.string.your_phone_your_drive), 12, ACCENT, true).apply { letterSpacing = .16f })
-            addView(label("Your drive. Connected.", 30, TEXT, true).apply {
-                setPadding(0, dp(6), 0, 0)
-                setShadowLayer(dp(8).toFloat(), 0f, dp(1).toFloat(), Color.argb(170, 0, 0, 0))
-            })
-        }, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START))
+            addView(label("Your drive. Connected.", 24, TEXT, true).apply { setPadding(0, dp(4), 0, dp(10)) })
+            addView(VehicleHeroView(this@DiPlayActivity, BG, ACCENT), LinearLayout.LayoutParams(-1, dp(170)))
+        }
         val connectionCard = card().apply {
             setPadding(dp(18), dp(16), dp(18), dp(18))
             addView(row().apply {
@@ -1620,7 +1615,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         connectionCard.addView(homeConnectionSetupButton(), homeConnectionAction(CONTROL_GAP_DP))
         setupError?.let { connectionCard.addView(label(it, 16, WARNING).apply { setPadding(0, dp(16), 0, 0) }) }
         stage.addView(connectionCard)
-        stage.addView(hero, LinearLayout.LayoutParams(-1, dp(225)).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+        stage.addView(hero, homeConnectionAction(SETTINGS_BLOCK_GAP_DP))
 
         // Right: phone, automatic connection, USB and the rest, in one glass panel.
         val panel = card().apply { setPadding(dp(22), dp(20), dp(22), dp(20)) }
@@ -1670,14 +1665,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val side = column()
         side.addView(panel)
         side.addView(vehicle, homeConnectionAction(CONTROL_GAP_DP))
-        side.addView(row().apply {
-            fun small(title: String, click: () -> Unit) = addView(homeButton(title, false, click), LinearLayout.LayoutParams(0, dp(52), 1f))
-            small(getString(R.string.settings)) { page = "settings"; render() }
-            addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-            small(getString(R.string.di_connect_themes)) { page = "themes"; render() }
-            addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-            small(getString(R.string.di_connect_restart)) { confirmRestart() }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        val shortcuts = listOf(
+            homeButton(getString(R.string.settings), false) { page = "settings"; render() },
+            homeButton(getString(R.string.di_connect_themes), false) { page = "themes"; render() },
+            homeButton(getString(R.string.di_connect_restart), false) { confirmRestart() },
+        )
+        val stackShortcuts = resources.configuration.fontScale >= 1.3f
+        val shortcutGroup = if (stackShortcuts) column() else row().apply { isBaselineAligned = false }
+        shortcuts.forEachIndexed { index, action ->
+            shortcutGroup.addView(action, if (stackShortcuts) homeConnectionAction(if (index == 0) 0 else CONTROL_GAP_DP)
+                else LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) marginStart = dp(CONTROL_GAP_DP) })
+        }
+        side.addView(shortcutGroup, homeConnectionAction(14))
         availableUpdate?.let { release ->
             val message = getString(R.string.update_available_home)
             val tint = { alpha: Int -> (WARNING and 0x00FFFFFF) or (alpha shl 24) }
@@ -1816,10 +1815,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         right.addView(row().apply {
             gravity = Gravity.END
             addView(homeButton(getString(R.string.di_connect_themes), false) { page = "themes"; render() },
-                LinearLayout.LayoutParams(0, dp(if (compact) 46 else 52), 1f))
+                LinearLayout.LayoutParams(0, -2, 1f))
             addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
             addView(homeButton(getString(R.string.di_connect_restart), false) { confirmRestart() },
-                LinearLayout.LayoutParams(0, dp(if (compact) 46 else 52), 1f))
+                LinearLayout.LayoutParams(0, -2, 1f))
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
         if (compact && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             val compactRight = column().apply {
