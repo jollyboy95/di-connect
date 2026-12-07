@@ -1531,6 +1531,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }, "hotspot-band-now").start()
     }
 
+    private fun homeConnectionSetupButton() = button(getString(R.string.connection_setup), false) {
+        connectionSettingsReturnCategory = null
+        page = "connection"
+        render()
+    }
+
+    private fun homeConnectionAction(top: Int = 0) =
+        LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
+
     private fun homeConcept(content: LinearLayout) {
         fun homeButton(title: String, primary: Boolean, click: () -> Unit) = button(title, primary, click)
         // A tile is a glass panel holding an icon and the action's own button, so the button keeps
@@ -1551,8 +1560,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             target.foreground = null
             // button() gives itself a shaped background after its first layout; the tile is the shape here.
             target.doOnLayout { target.background = null; target.foreground = null }
-            target.minHeight = 0
-            target.minimumHeight = 0
+            target.minHeight = dp(48)
+            target.minimumHeight = dp(48)
             target.textSize = 17f
             target.gravity = Gravity.CENTER
             target.setPadding(dp(4), dp(6), dp(4), dp(2))
@@ -1562,7 +1571,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
         val body = row().apply { gravity = Gravity.TOP }
 
-        // Left: the car, the status over it, and the three tiles.
+        // The connection actions come before the artwork on the wide start screen.
         val stage = column()
         val hero = android.widget.FrameLayout(this)
         hero.addView(VehicleHeroView(this, BG, ACCENT), android.widget.FrameLayout.LayoutParams(-1, -1))
@@ -1574,8 +1583,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 setShadowLayer(dp(8).toFloat(), 0f, dp(1).toFloat(), Color.argb(170, 0, 0, 0))
             })
         }, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.START))
-        hero.addView(column().apply {
-            setPadding(dp(26), 0, dp(26), dp(22))
+        val connectionCard = card().apply {
+            setPadding(dp(18), dp(16), dp(18), dp(18))
             addView(row().apply {
                 gravity = Gravity.CENTER_VERTICAL
                 homeStatusDot = View(this@DiPlayActivity).also {
@@ -1584,13 +1593,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 homeCardTitle = label(getString(R.string.di_connect_home_title), 12, ACCENT, true).apply { letterSpacing = .12f }
                 addView(homeCardTitle)
             })
-            status = label(getString(R.string.ready_when_you_are), 28, TEXT, true).apply {
+            status = label(getString(R.string.ready_when_you_are), 26, TEXT, true).apply {
                 setPadding(0, dp(6), 0, 0)
-                setShadowLayer(dp(8).toFloat(), 0f, dp(1).toFloat(), Color.argb(170, 0, 0, 0))
             }
             addView(status)
-        }, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.START))
-        stage.addView(hero, LinearLayout.LayoutParams(-1, dp(318)))
+        }
 
         connectButton = homeButton(getString(R.string.connect_phone), false) {
             if (CarPlayBackgroundSession.hasSession()) openProjection()
@@ -1602,15 +1609,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             page = "settings"
             openSettingsCategory(SettingsCategory.VEHICLE)
         }
-        stage.addView(row().apply {
+        connectionCard.addView(row().apply {
             isBaselineAligned = false
-            addView(tile(androidAutoButton!!, R.drawable.ic_dp_navigation, true), LinearLayout.LayoutParams(0, dp(132), 1f))
+            addView(tile(androidAutoButton!!, R.drawable.ic_dp_navigation, true), LinearLayout.LayoutParams(0, -1, 1f))
             addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-            addView(tile(connectButton!!, R.drawable.ic_dp_display, false), LinearLayout.LayoutParams(0, dp(132), 1f))
-            addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-            addView(tile(vehicle, R.drawable.ic_dp_car, false), LinearLayout.LayoutParams(0, dp(132), 1f))
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
-        setupError?.let { stage.addView(label(it, 16, WARNING).apply { setPadding(0, dp(16), 0, 0) }) }
+            addView(tile(connectButton!!, R.drawable.ic_dp_display, false), LinearLayout.LayoutParams(0, -1, 1f))
+        }, homeConnectionAction(14))
+        connectionCard.addView(homeConnectionSetupButton(), homeConnectionAction(CONTROL_GAP_DP))
+        setupError?.let { connectionCard.addView(label(it, 16, WARNING).apply { setPadding(0, dp(16), 0, 0) }) }
+        stage.addView(connectionCard)
+        stage.addView(hero, LinearLayout.LayoutParams(-1, dp(225)).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
 
         // Right: phone, automatic connection, USB and the rest, in one glass panel.
         val panel = card().apply { setPadding(dp(22), dp(20), dp(22), dp(20)) }
@@ -1659,6 +1667,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
         val side = column()
         side.addView(panel)
+        side.addView(vehicle, homeConnectionAction(CONTROL_GAP_DP))
         side.addView(row().apply {
             fun small(title: String, click: () -> Unit) = addView(homeButton(title, false, click), LinearLayout.LayoutParams(0, dp(52), 1f))
             small(getString(R.string.settings)) { page = "settings"; render() }
@@ -1721,8 +1730,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             else connect(true)
         }
         androidAutoButton = homeButton(getString(R.string.di_connect_connect_android_auto), true) { connectAndroidAuto() }
-        card.addView(androidAutoButton, matchButton(height = if (compact) 54 else 68))
-        card.addView(connectButton, matchButton(CONTROL_GAP_DP, if (compact) 54 else 68))
+        card.addView(androidAutoButton, homeConnectionAction())
+        card.addView(connectButton, homeConnectionAction(CONTROL_GAP_DP))
+        card.addView(homeConnectionSetupButton(), homeConnectionAction(CONTROL_GAP_DP))
         val connectionHint = when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
             WirelessHotspotMode.EXISTING_WIFI -> getString(R.string.existing_wifi_hint)
             WirelessHotspotMode.MANUAL -> getString(R.string.hotspot_hint_manual)
@@ -1843,12 +1853,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             }
             body.addView(columns(leftStack, rightStack))
         } else {
+            body.addView(card)
+            body.addView(space(26))
             if (!compact) {
                 body.addView(left)
                 body.addView(space(26))
             }
-            body.addView(card)
-            body.addView(space(26))
             body.addView(branding)
             body.addView(space(24))
             body.addView(right)
