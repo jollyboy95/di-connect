@@ -125,6 +125,36 @@ class DiConnectUiPreviewTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun themeGalleryAdaptiveWide() = capture("themes-adaptive-wide") {
+        AirPlayPersistence.saveAppAppearance(it, AppAppearance.LIGHT)
+        ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "eucalypt-tour")
+        ReflectionHelpers.setField(it, "page", "themes")
+    }
+
+    @Test
+    @Config(qualifiers = "en-w800dp-h480dp-land-mdpi")
+    fun themeGalleryAdaptiveMidsize() = capture("themes-adaptive-midsize") {
+        ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "eucalypt-tour")
+        ReflectionHelpers.setField(it, "page", "themes")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w600dp-h360dp-land-xhdpi")
+    fun themeGalleryAdaptiveCompactArabic() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        try {
+            capture("themes-adaptive-compact-ar", scrollTo = com.shilapi.xcertplay.host.R.string.di_connect_theme_in_use,
+                afterAnchorDp = 36) {
+                ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "midnight-sapphire")
+                ReflectionHelpers.setField(it, "page", "themes")
+            }
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
     @Test fun themeGalleryFullLargeFont() = captureThemeGallery("full", "eucalypt-tour")
 
     @Test fun themeGalleryDaylight() = captureThemeGallery("daylight", "midnight-sapphire", AppAppearance.LIGHT)

@@ -6946,28 +6946,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 setCompoundDrawablesRelative(swatch, null, compoundDrawablesRelative[2], null)
             }
         }
-        content.addView(galleryActions(colourControl(false), colourControl(true)),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
-        content.addView(galleryActions(
-            galleryAction("${getString(R.string.di_connect_themes_same)} · ${onOff(same)}", false) {
-                ClusterThemeStore.setSameForBoth(this, !same); render()
-            },
-            galleryAction("${getString(R.string.di_connect_theme_hud)} · ${onOff(hudFollows)}", false) {
-                ClusterThemeStore.setHudFollowsTheme(this, !hudFollows); render()
-            },
-        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
-        content.addView(galleryActions(
-            galleryAction(getString(R.string.di_connect_theme_directions_preview), false) {
-                NavDemo.start()
-                android.widget.Toast.makeText(this, getString(R.string.di_connect_theme_directions_preview_running),
-                    android.widget.Toast.LENGTH_LONG).show()
-            },
-            galleryAction(getString(R.string.di_connect_themes_get_more), true) { downloadThemes() },
-            galleryAction(getString(R.string.di_connect_themes_import), false) { themeFilePicker.launch("*/*") },
-        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
         val selected = ClusterThemeStore.selected(this, connection)
-        // Two across at most: three made each preview too small to tell the themes apart.
-        val columns = if (compact) 1 else 2
+        // Reserve space for content margins and keep the narrower layout for large text.
+        val galleryWidth = (config.screenWidthDp - 48) / config.fontScale.coerceAtLeast(1f)
+        val columns = when {
+            galleryWidth >= 900f -> 3
+            galleryWidth >= 545f -> 2
+            else -> 1
+        }
         // One category at a time, picked from a row of buttons, so the gallery is not one long scroll.
         // Themes that share a design (layout, speed style, map window) and differ only in colour
         // show as one tile with numbered colour dots; the family sits in its first theme's category.
@@ -7074,6 +7060,26 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             })
         }
+        // Let people see the previews before optional theme customisation and imports.
+        content.addView(galleryActions(colourControl(false), colourControl(true)),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        content.addView(galleryActions(
+            galleryAction("${getString(R.string.di_connect_themes_same)} · ${onOff(same)}", false) {
+                ClusterThemeStore.setSameForBoth(this, !same); render()
+            },
+            galleryAction("${getString(R.string.di_connect_theme_hud)} · ${onOff(hudFollows)}", false) {
+                ClusterThemeStore.setHudFollowsTheme(this, !hudFollows); render()
+            },
+        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
+        content.addView(galleryActions(
+            galleryAction(getString(R.string.di_connect_theme_directions_preview), false) {
+                NavDemo.start()
+                android.widget.Toast.makeText(this, getString(R.string.di_connect_theme_directions_preview_running),
+                    android.widget.Toast.LENGTH_LONG).show()
+            },
+            galleryAction(getString(R.string.di_connect_themes_get_more), true) { downloadThemes() },
+            galleryAction(getString(R.string.di_connect_themes_import), false) { themeFilePicker.launch("*/*") },
+        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(CONTROL_GAP_DP) })
         content.addView(label(getString(R.string.di_connect_themes_more), 15, MUTED).apply {
             setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
         })

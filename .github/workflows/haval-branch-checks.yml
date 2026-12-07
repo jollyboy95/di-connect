@@ -127,3 +127,10 @@ jobs:
           name: haval-hud-roundabout-simulated-screenshots
           path: common/build/reports/gwm-cluster/android-auto-hud-roundabout-*.png
           if-no-files-found: error
+      - name: Save adaptive Themes gallery screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: haval-adaptive-themes-simulated-screenshots
+          path: common/build/reports/di-connect-ui/themes-adaptive-*.png
+          if-no-files-found: error
