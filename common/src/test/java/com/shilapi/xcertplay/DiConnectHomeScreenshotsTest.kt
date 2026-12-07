@@ -77,6 +77,10 @@ class DiConnectHomeScreenshotsTest {
             }
             assertTrue("Setup follows both projection actions",
                 bounds(setup).top >= maxOf(bounds(aa).bottom, bounds(carPlay).bottom))
+            if (activity.resources.configuration.screenWidthDp <= 320 && fontScale >= 1.3f) {
+                assertTrue("Large text gets full-width Theme and Restart buttons on a compact screen",
+                    bounds(action(R.string.di_connect_restart)).top >= bounds(action(R.string.di_connect_themes)).bottom)
+            }
             for (id in listOf(R.string.connect_with_usb, R.string.choose_iphone,
                 R.string.settings, R.string.di_connect_themes, R.string.di_connect_restart)) {
                 assertTrue("Existing shortcut stays visible: ${activity.getString(id)}", action(id).isShown)

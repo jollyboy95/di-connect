@@ -1812,14 +1812,19 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 setOnClickListener { openAvailableUpdate(release) }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
-        right.addView(row().apply {
+        val themes = homeButton(getString(R.string.di_connect_themes), false) { page = "themes"; render() }
+        val restart = homeButton(getString(R.string.di_connect_restart), false) { confirmRestart() }
+        val quickActions = if (compact && resources.configuration.fontScale >= 1.3f) column().apply {
+            addView(themes, homeConnectionAction())
+            addView(restart, homeConnectionAction(CONTROL_GAP_DP))
+        } else row().apply {
             gravity = Gravity.END
-            addView(homeButton(getString(R.string.di_connect_themes), false) { page = "themes"; render() },
-                LinearLayout.LayoutParams(0, -2, 1f))
+            isBaselineAligned = false
+            addView(themes, LinearLayout.LayoutParams(0, -2, 1f))
             addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-            addView(homeButton(getString(R.string.di_connect_restart), false) { confirmRestart() },
-                LinearLayout.LayoutParams(0, -2, 1f))
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+            addView(restart, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        right.addView(quickActions, homeConnectionAction(SETTINGS_BLOCK_GAP_DP))
         if (compact && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             val compactRight = column().apply {
                 addView(space(8))
