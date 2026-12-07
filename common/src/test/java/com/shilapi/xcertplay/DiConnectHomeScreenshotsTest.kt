@@ -64,7 +64,7 @@ class DiConnectHomeScreenshotsTest {
             val carPlay = action(R.string.connect_phone)
             val setup = action(R.string.connection_setup)
             for (button in listOf(aa, carPlay, setup)) {
-                assertTrue("Connection action must have enough touch area: ${button.text}",
+                assertTrue("Connection action must have enough touch area: ${button.text} is ${button.width}×${button.height}px at density ${metrics.density}",
                     button.width >= (48 * metrics.density).toInt() &&
                         button.height >= (48 * metrics.density).toInt())
                 val layout = requireNotNull(button.layout)

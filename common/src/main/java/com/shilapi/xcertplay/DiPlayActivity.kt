@@ -1560,8 +1560,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             target.foreground = null
             // button() gives itself a shaped background after its first layout; the tile is the shape here.
             target.doOnLayout { target.background = null; target.foreground = null }
-            target.minHeight = dp(48)
-            target.minimumHeight = dp(48)
+            target.minHeight = dp(56)
+            target.minimumHeight = dp(56)
             target.textSize = 17f
             target.gravity = Gravity.CENTER
             target.setPadding(dp(4), dp(6), dp(4), dp(2))
@@ -1611,9 +1611,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         connectionCard.addView(row().apply {
             isBaselineAligned = false
-            addView(tile(androidAutoButton!!, R.drawable.ic_dp_navigation, true), LinearLayout.LayoutParams(0, -1, 1f))
+            // Measure each tile from its contents. Forcing a shared parent height can
+            // remeasure the text button before its wrap-content height is known.
+            addView(tile(androidAutoButton!!, R.drawable.ic_dp_navigation, true), LinearLayout.LayoutParams(0, -2, 1f))
             addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-            addView(tile(connectButton!!, R.drawable.ic_dp_display, false), LinearLayout.LayoutParams(0, -1, 1f))
+            addView(tile(connectButton!!, R.drawable.ic_dp_display, false), LinearLayout.LayoutParams(0, -2, 1f))
         }, homeConnectionAction(14))
         connectionCard.addView(homeConnectionSetupButton(), homeConnectionAction(CONTROL_GAP_DP))
         setupError?.let { connectionCard.addView(label(it, 16, WARNING).apply { setPadding(0, dp(16), 0, 0) }) }
