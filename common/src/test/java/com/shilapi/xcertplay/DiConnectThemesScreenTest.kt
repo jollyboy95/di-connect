@@ -59,6 +59,60 @@ class DiConnectThemesScreenTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun wideGalleryShowsThreeCardsBeforeThemeCustomisation() = assertBrowseFirstGallery(3)
+
+    @Test
+    @Config(qualifiers = "en-w800dp-h480dp-land-mdpi")
+    fun midsizeGalleryKeepsTwoReadableCards() = assertBrowseFirstGallery(2)
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w600dp-h360dp-land-xhdpi")
+    fun compactRightToLeftGalleryKeepsOneCardAtLargeTextSize() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        try {
+            assertBrowseFirstGallery(1)
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    private fun assertBrowseFirstGallery(columns: Int) {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, ClusterConnection.ANDROID_AUTO, ClusterThemes.MODERN)
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            val card = views(activity).filterIsInstance<LinearLayout>().single {
+                it.isFocusable && it.contentDescription?.toString() == activity.getString(R.string.di_connect_theme_modern)
+            }
+            val firstRow = card.parent as ViewGroup
+            val gallery = firstRow.parent as ViewGroup
+            val cards = (0 until firstRow.childCount).map(firstRow::getChildAt).filterIsInstance<LinearLayout>()
+            assertEquals(columns, cards.size)
+            val directActions = listOf(R.string.settings_gwm_cluster_text_color, R.string.settings_gwm_hud_text_color,
+                R.string.di_connect_themes_same, R.string.di_connect_theme_hud,
+                R.string.di_connect_theme_directions_preview, R.string.di_connect_themes_get_more,
+                R.string.di_connect_themes_import)
+            val search = views(activity).filterIsInstance<TextView>().single {
+                it.isClickable && it.text.toString() == activity.getString(R.string.di_connect_theme_search)
+            }
+            assertTrue(gallery.indexOfChild(search.parent as View) in 0 until gallery.indexOfChild(firstRow))
+            for (id in directActions) {
+                val action = views(activity).filterIsInstance<TextView>().single {
+                    it.isClickable && it.text.toString().substringBefore(" · ") == activity.getString(id)
+                }
+                assertTrue(gallery.indexOfChild(action.parent as View) > gallery.indexOfChild(firstRow))
+            }
+            assertEquals(ClusterThemes.MODERN, ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun homeHasThemesAndRestartAndTheTabsSwitchTheGallery() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
