@@ -2,6 +2,7 @@ package com.shilapi.xcertplay
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -30,11 +31,21 @@ class DiConnectHomeScreenshotsTest {
     @Test @Config(sdk = [29], qualifiers = "ar-ldrtl-w320dp-h700dp")
     fun compactRtlHomeAtLargeFont() = capture("compact-ar")
 
-    private fun capture(name: String) {
-        RuntimeEnvironment.setFontScale(1.5f)
+    @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun wideStartInLightMode() = capture("wide-light", AppAppearance.LIGHT, 1f)
+
+    @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun wideStartInDarkMode() = capture("wide-dark", AppAppearance.DARK, 1f)
+
+    @Test @Config(sdk = [29], qualifiers = "en-w720dp-h450dp-land-mdpi")
+    fun midsizeStartInDarkMode() = capture("midsize-dark", AppAppearance.DARK, 1f)
+
+    private fun capture(name: String, appearance: AppAppearance = AppAppearance.DARK, fontScale: Float = 1.5f) {
+        RuntimeEnvironment.setFontScale(fontScale)
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
         try {
+            AirPlayPersistence.saveAppAppearance(activity, appearance)
             ReflectionHelpers.setField(activity, "page", "home")
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
             val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
@@ -43,13 +54,36 @@ class DiConnectHomeScreenshotsTest {
             root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             root.layout(0, 0, width, root.measuredHeight)
-            val aa = descendants(root).filterIsInstance<TextView>().single {
-                it.text.toString() == activity.getString(R.string.di_connect_connect_android_auto)
+            fun action(id: Int) = descendants(root).filterIsInstance<TextView>().single {
+                it.isClickable && it.text.toString() == activity.getString(id)
             }
-            assertTrue("Android Auto entry must be laid out", aa.width > 0 && aa.height > 0)
-            val layout = aa.layout
-            if (layout != null) for (line in 0 until layout.lineCount) {
-                assertEquals("Android Auto label must fit", 0, layout.getEllipsisCount(line))
+            fun bounds(view: View): Rect = Rect(0, 0, view.width, view.height).also {
+                (root as ViewGroup).offsetDescendantRectToMyCoords(view, it)
+            }
+            val aa = action(R.string.di_connect_connect_android_auto)
+            val carPlay = action(R.string.connect_phone)
+            val setup = action(R.string.connection_setup)
+            val shortcuts = listOf(R.string.settings, R.string.di_connect_themes, R.string.di_connect_restart).map(::action)
+            for (button in listOf(aa, carPlay, setup) + shortcuts) {
+                assertTrue("Start action must have enough touch area: ${button.text} is ${button.width}×${button.height}px at density ${metrics.density}",
+                    button.width >= (48 * metrics.density).toInt() &&
+                        button.height >= (48 * metrics.density).toInt())
+                val layout = requireNotNull(button.layout)
+                for (line in 0 until layout.lineCount) {
+                    assertEquals("Start label must fit: ${button.text}", 0, layout.getEllipsisCount(line))
+                }
+                assertTrue("Start label must not be clipped: ${button.text}",
+                    layout.height <= button.height - button.compoundPaddingTop - button.compoundPaddingBottom)
+            }
+            assertTrue("Setup follows both projection actions",
+                bounds(setup).top >= maxOf(bounds(aa).bottom, bounds(carPlay).bottom))
+            if (activity.resources.configuration.screenWidthDp <= 320 && fontScale >= 1.3f) {
+                assertTrue("Large text gets full-width Theme and Restart buttons on a compact screen",
+                    bounds(action(R.string.di_connect_restart)).top >= bounds(action(R.string.di_connect_themes)).bottom)
+            }
+            for (id in listOf(R.string.connect_with_usb, R.string.choose_iphone,
+                R.string.settings, R.string.di_connect_themes, R.string.di_connect_restart)) {
+                assertTrue("Existing shortcut stays visible: ${activity.getString(id)}", action(id).isShown)
             }
             val image = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             try {
@@ -58,6 +92,11 @@ class DiConnectHomeScreenshotsTest {
                 file.parentFile.mkdirs()
                 file.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             } finally { image.recycle() }
+
+            assertTrue(setup.performClick())
+            assertEquals("connection", ReflectionHelpers.getField<String>(activity, "page"))
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "navigateBack")
+            assertEquals("home", ReflectionHelpers.getField<String>(activity, "page"))
         } finally {
             controller.pause().stop().destroy()
             RuntimeEnvironment.setFontScale(1f)
