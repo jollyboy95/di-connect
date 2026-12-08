@@ -132,3 +132,9 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
 ### H7 HUD arrival-time fallback (development only)
 
 - Centre the existing arrival time and retain its larger type when no trip-km text is displayed, even if the trip-distance setting is on. Keep the existing layout when a valid distance is displayed, the arrival prefix, turn cue, stock HUD readouts and all preferences. Native render regression compares disabled, missing, zero, negative and valid-distance cases. CI pending; do not publish the combined branch while exact climate parity is unresolved.
+
+- **Combined branch verification:** [run 48167566837](https://github.com/jollyboy95/di-connect/actions/runs/48167566837) passed compilation, package/signer/no bundled identity, tests and lint. The two extra temperature views and the AUTO/ECO/four-direction fan view match the actual Home renderer in both modes; all six [simulated captures](https://github.com/jollyboy95/di-connect/actions/runs/48167566837/artifacts/16221007751) were inspected. The HUD fallback render regression passed in the same run. Still no live airflow write, validation or release. Obtain only the existing Home airflow direction report line from the H7 as a next check.
+
+### H7 Start read-only hotspot check (development only)
+
+- Both Start widths now reuse the existing Settings button and its read-only band check; display progress and result inline without mixing them with the cluster scan. Keep the stock car-settings shortcut next to the check, including when it cannot confirm the band. No new commands, automatic setting changes, permissions or projection behaviour changes. Wide simulated success and compact in-progress view tests are included. Candidate verification pending.

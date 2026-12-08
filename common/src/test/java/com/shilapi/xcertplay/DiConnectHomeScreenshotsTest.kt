@@ -46,14 +46,25 @@ class DiConnectHomeScreenshotsTest {
     @Test @Config(sdk = [29], qualifiers = "en-w320dp-h700dp")
     fun gwmCompactStartShowsDirectHotspotShortcutAtLargeFont() = capture("gwm-compact", gwm = true)
 
+    @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun gwmWideStartShowsTheCompletedBandCheckBesideManualRecovery() =
+        capture("gwm-band-result", fontScale = 1f, gwm = true, bandResult = "8:40:10 AM 5 GHz only")
+
+    @Test @Config(sdk = [29], qualifiers = "en-w320dp-h700dp")
+    fun gwmCompactStartShowsProgressWithoutStartingAnotherCheck() =
+        capture("gwm-band-working", gwm = true, bandChecking = true)
+
     private fun capture(name: String, appearance: AppAppearance = AppAppearance.DARK,
-                        fontScale: Float = 1.5f, gwm: Boolean = false) {
+                        fontScale: Float = 1.5f, gwm: Boolean = false,
+                        bandChecking: Boolean = false, bandResult: String? = null) {
         RuntimeEnvironment.setFontScale(fontScale)
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
         try {
             AirPlayPersistence.saveAppAppearance(activity, appearance)
             if (gwm) AirPlayPersistence.saveGwmForced(activity, true)
+            if (bandChecking) ReflectionHelpers.setField(activity, "hotspotBandCheckInProgress", true)
+            if (bandResult != null) ReflectionHelpers.setField(activity, "hotspotBandCheckResult", bandResult)
             ReflectionHelpers.setField(activity, "page", "home")
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
             val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
@@ -73,8 +84,20 @@ class DiConnectHomeScreenshotsTest {
             val setup = action(R.string.connection_setup)
             val shortcuts = listOf(R.string.settings, R.string.di_connect_themes, R.string.di_connect_restart).map(::action)
             val hotspot = if (gwm) action(R.string.open_car_hotspot_settings) else null
+            val bandCheck = if (gwm) action(R.string.settings_gwm_hotspot_5ghz_now) else null
             hotspot?.let { assertTrue("Direct hotspot settings follows Connection setup", bounds(it).top >= bounds(setup).bottom) }
-            for (button in listOf(aa, carPlay, setup) + shortcuts + listOfNotNull(hotspot)) {
+            if (bandCheck != null && hotspot != null) {
+                assertTrue(bounds(bandCheck).top >= bounds(hotspot).bottom)
+                assertEquals(!bandChecking, bandCheck.isEnabled)
+            } else {
+                assertTrue(descendants(root).filterIsInstance<TextView>()
+                    .none { it.text.toString() == activity.getString(R.string.settings_gwm_hotspot_5ghz_now) })
+            }
+            val bandState = if (bandChecking) activity.getString(R.string.settings_gwm_hotspot_5ghz_working) else bandResult
+            bandState?.let { state ->
+                assertTrue(descendants(root).filterIsInstance<TextView>().any { it.isShown && it.text.toString() == state })
+            }
+            for (button in listOf(aa, carPlay, setup) + shortcuts + listOfNotNull(hotspot, bandCheck)) {
                 assertTrue("Start action must have enough touch area: ${button.text} is ${button.width}×${button.height}px at density ${metrics.density}",
                     button.width >= (48 * metrics.density).toInt() &&
                         button.height >= (48 * metrics.density).toInt())
