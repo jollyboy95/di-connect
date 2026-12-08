@@ -40,12 +40,20 @@ class DiConnectHomeScreenshotsTest {
     @Test @Config(sdk = [29], qualifiers = "en-w720dp-h450dp-land-mdpi")
     fun midsizeStartInDarkMode() = capture("midsize-dark", AppAppearance.DARK, 1f)
 
-    private fun capture(name: String, appearance: AppAppearance = AppAppearance.DARK, fontScale: Float = 1.5f) {
+    @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun gwmWideStartShowsOneDirectHotspotShortcut() = capture("gwm-wide", fontScale = 1f, gwm = true)
+
+    @Test @Config(sdk = [29], qualifiers = "en-w320dp-h700dp")
+    fun gwmCompactStartShowsDirectHotspotShortcutAtLargeFont() = capture("gwm-compact", gwm = true)
+
+    private fun capture(name: String, appearance: AppAppearance = AppAppearance.DARK,
+                        fontScale: Float = 1.5f, gwm: Boolean = false) {
         RuntimeEnvironment.setFontScale(fontScale)
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
         try {
             AirPlayPersistence.saveAppAppearance(activity, appearance)
+            if (gwm) AirPlayPersistence.saveGwmForced(activity, true)
             ReflectionHelpers.setField(activity, "page", "home")
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
             val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
@@ -64,7 +72,9 @@ class DiConnectHomeScreenshotsTest {
             val carPlay = action(R.string.connect_phone)
             val setup = action(R.string.connection_setup)
             val shortcuts = listOf(R.string.settings, R.string.di_connect_themes, R.string.di_connect_restart).map(::action)
-            for (button in listOf(aa, carPlay, setup) + shortcuts) {
+            val hotspot = if (gwm) action(R.string.open_car_hotspot_settings) else null
+            hotspot?.let { assertTrue("Direct hotspot settings follows Connection setup", bounds(it).top >= bounds(setup).bottom) }
+            for (button in listOf(aa, carPlay, setup) + shortcuts + listOfNotNull(hotspot)) {
                 assertTrue("Start action must have enough touch area: ${button.text} is ${button.width}×${button.height}px at density ${metrics.density}",
                     button.width >= (48 * metrics.density).toInt() &&
                         button.height >= (48 * metrics.density).toInt())
