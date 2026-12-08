@@ -1503,9 +1503,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun gwmHotspotControls(card: LinearLayout) {
         toggle(card, getString(R.string.settings_gwm_hotspot_5ghz), getString(R.string.settings_gwm_hotspot_5ghz_description),
             HotspotBandGuard.enabled(this)) { HotspotBandGuard.setEnabled(this, it); render() }
-        appendHotspotBandCheck(card)
+        card.addView(hotspotBandCheckButton(primary = true), homeConnectionAction(CONTROL_GAP_DP))
         card.addView(button(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
             matchButton(CONTROL_GAP_DP, 56))
+        appendHotspotBandFeedback(card)
         card.addView(label(getString(R.string.settings_gwm_hotspot_band_help), 14, MUTED).apply {
             setPadding(0, dp(8), 0, dp(CONTROL_GAP_DP))
         })
@@ -1519,9 +1520,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     /** Same existing read-only check on wide Start, compact Start and Settings. */
     private fun appendHotspotBandCheck(card: LinearLayout) {
-        card.addView(button(getString(R.string.settings_gwm_hotspot_5ghz_now), false, ::checkHotspotBandNow).apply {
+        card.addView(hotspotBandCheckButton(), homeConnectionAction(CONTROL_GAP_DP))
+        appendHotspotBandFeedback(card)
+    }
+
+    private fun hotspotBandCheckButton(primary: Boolean = false) =
+        button(getString(R.string.settings_gwm_hotspot_5ghz_now), primary, ::checkHotspotBandNow).apply {
             isEnabled = !hotspotBandCheckInProgress
-        }, homeConnectionAction(CONTROL_GAP_DP))
+        }
+
+    private fun appendHotspotBandFeedback(card: LinearLayout) {
         val message = if (hotspotBandCheckInProgress) getString(R.string.settings_gwm_hotspot_5ghz_working)
             else hotspotBandCheckResult
         message?.let { result ->

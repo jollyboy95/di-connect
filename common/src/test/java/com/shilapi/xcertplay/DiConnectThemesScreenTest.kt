@@ -41,7 +41,9 @@ class DiConnectThemesScreenTest {
         try {
             val card = LinearLayout(activity)
             val result = "Example band check result"
-            ReflectionHelpers.setField(activity, "gwmScanResult", result)
+            val clusterScan = "Example cluster scan result"
+            ReflectionHelpers.setField(activity, "gwmScanResult", clusterScan)
+            ReflectionHelpers.setField(activity, "hotspotBandCheckResult", result)
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "gwmHotspotControls",
                 ReflectionHelpers.ClassParameter.from(LinearLayout::class.java, card))
             val actions = (0 until card.childCount).mapNotNull { card.getChildAt(it) as? TextView }
@@ -53,6 +55,7 @@ class DiConnectThemesScreenTest {
             val settings = visible.indexOf(activity.getString(R.string.open_car_hotspot_settings))
             assertTrue(settings >= 0)
             assertEquals(result, visible.getOrNull(settings + 1))
+            assertTrue(clusterScan !in visible)
             assertEquals(activity.getString(R.string.settings_gwm_hotspot_band_help), visible.getOrNull(settings + 2))
         } finally {
             controller.pause().stop().destroy()
