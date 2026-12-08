@@ -132,7 +132,11 @@ internal fun homeNightMode(carMode: Int?, hourOfDay: Int): Boolean = when (carMo
     else -> hourOfDay >= 19 || hourOfDay < 6
 }
 
-internal class HomeDashboardView(context: Context) : View(context) {
+internal class HomeDashboardView(
+    context: Context,
+    private val climateOnly: Boolean = false,
+    private val climateOutput: ((List<Pair<String, Float>>) -> Unit)? = null,
+) : View(context) {
     // ---- What the screen shows --------------------------------------------------------------------
     /** [pkg] is set for a car or app media session (not the projection), so Home can open and control it. */
     data class Media(val source: String, val title: String?, val artist: String?, val playing: Boolean,
@@ -233,6 +237,17 @@ internal class HomeDashboardView(context: Context) : View(context) {
     private var running = false
     private var lifecycleGeneration = 0
     private var mediaReadInFlight = false
+    private var lastClimateWriteAt = Long.MIN_VALUE
+    private var climateRevision = 0L
+    private var climateReadInFlight = false
+    private val climateOnlyPoll = object : Runnable {
+        override fun run() {
+            if (!running) return
+            val sinceWrite = SystemClock.elapsedRealtime() - lastClimateWriteAt
+            if (lastClimateWriteAt == Long.MIN_VALUE || sinceWrite >= 1_200L) readClimate()
+            main.postDelayed(this, 1_000L)
+        }
+    }
     private val climateReadback = Runnable { if (running) readClimate() }
     private val tick = object : Runnable {
         override fun run() {
@@ -286,6 +301,10 @@ internal class HomeDashboardView(context: Context) : View(context) {
             context.contentResolver.registerContentObserver(Settings.System.getUriFor(HEADLIGHT_MODE), false, headlightModeObserver)
         }
         refreshTheme()
+        if (climateOnly) {
+            if (onCar && climateOutput == null) main.post(climateOnlyPoll)
+            return
+        }
         main.removeCallbacks(tick); main.post(tick)
         main.removeCallbacks(mediaPoll); main.post(mediaPoll)
         main.removeCallbacks(projectionPoll); main.post(projectionPoll)
@@ -316,6 +335,12 @@ internal class HomeDashboardView(context: Context) : View(context) {
         lifecycleGeneration++
         main.removeCallbacks(climateReadback)
         runCatching { context.contentResolver.unregisterContentObserver(headlightModeObserver) }
+        if (climateOnly) {
+            main.removeCallbacks(climateOnlyPoll)
+            climateReadInFlight = false
+            dismissClimatePanel()
+            return
+        }
         main.removeCallbacks(tick)
         main.removeCallbacks(mediaPoll)
         main.removeCallbacks(projectionPoll)
@@ -442,14 +467,22 @@ internal class HomeDashboardView(context: Context) : View(context) {
     }
 
     private fun readClimate() {
+        if (climateOnly && climateReadInFlight) return
+        if (climateOnly) climateReadInFlight = true
+        val revisionAtStart = climateRevision
         val generation = lifecycleGeneration
         val app = context.applicationContext
         Thread({
             val keys = arrayOf(bar.DRIVER_TEMP, bar.PASS_TEMP, bar.FAN, bar.AC, keyAuto, bar.DRIVER_VENT, bar.PASS_VENT, keyFront, keyRear,
-                keySync, keyEco, keyPower, HomeFactoryTargets.CLIMATE_CYCLE_MODE, *HomeAirflow.CANDIDATES)
+                keySync, keyEco, keyPower, HomeFactoryTargets.CLIMATE_CYCLE_MODE) +
+                (if (climateOnly) emptyArray<String>() else HomeAirflow.CANDIDATES)
             val v = runCatching { bar.readKeys(app, keys) }.getOrDefault(emptyMap())
             main.post {
                 if (generation != lifecycleGeneration || !running) return@post
+                if (climateOnly) {
+                    climateReadInFlight = false
+                    if (revisionAtStart != climateRevision) return@post
+                }
                 driverTemp = v[bar.DRIVER_TEMP]; passengerTemp = v[bar.PASS_TEMP]; fan = v[bar.FAN]?.toInt()
                 ac = v[bar.AC]?.let { it.toInt() == 1 }; auto = v[keyAuto]?.let { it.toInt() == 1 }
                 driverSeat = v[bar.DRIVER_VENT]?.toInt(); passengerSeat = v[bar.PASS_VENT]?.toInt()
@@ -457,6 +490,7 @@ internal class HomeDashboardView(context: Context) : View(context) {
                 sync = v[keySync]?.let { it.toInt() == 1 }; eco = v[keyEco]?.let { it.toInt() == 1 }
                 climateOn = v[keyPower]?.let { it.toInt() != 0 }
                 recirculation = HomeRecirculation.fromValue(v[HomeFactoryTargets.CLIMATE_CYCLE_MODE])
+                if (climateOnly) return@post
                 val found = HomeAirflow.CANDIDATES.firstOrNull { v.containsKey(it) }
                 HomeAirflow.note(found, found?.let { v[it] }, HomeAirflow.CANDIDATES.filter { v.containsKey(it) })
                 airflowKey = found; airflow = found?.let { v[it]?.toInt() }
@@ -469,8 +503,15 @@ internal class HomeDashboardView(context: Context) : View(context) {
     /** Sends the changes in order on one thread, then reads the car back. Only allow-listed climate keys go out. */
     private fun writeAll(vararg changes: Pair<String, Float>) {
         if (!onCar) return
-        val allowed = changes.filter { HomeFactoryTargets.climateWritable(it.first) }
+        val allowed = changes.filter { (key, _) ->
+            HomeFactoryTargets.climateWritable(key) && (!climateOnly || key !in HomeAirflow.CANDIDATES)
+        }
         if (allowed.isEmpty()) return
+        climateOutput?.let { it(allowed); return }
+        if (climateOnly) {
+            lastClimateWriteAt = SystemClock.elapsedRealtime()
+            climateRevision++
+        }
         val generation = lifecycleGeneration
         main.removeCallbacks(climateReadback)
         homeClimateWrites.execute {
@@ -542,9 +583,19 @@ internal class HomeDashboardView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         hits.clear()
+        if (climateOnly) slider = null
         s = min(width / W, height / H)
         ox = (width - W * s) / 2f
         oy = (height - H * s) / 2f
+        if (climateOnly) {
+            canvas.save()
+            canvas.translate(ox, oy)
+            canvas.scale(s, s)
+            drawClimateBar(canvas)
+            drawClimatePopover(canvas)
+            canvas.restore()
+            return
+        }
         canvas.save()
         if (expandProjection != null) {
             path.reset()
@@ -568,16 +619,23 @@ internal class HomeDashboardView(context: Context) : View(context) {
         }
         drawTyrePressure(canvas)
         drawClimateBar(canvas)
+        drawClimatePopover(canvas)
+        when (popover) {
+            Popover.APPS -> drawApps(canvas)
+            Popover.SETTINGS -> drawSettings(canvas)
+            Popover.SOURCES -> drawSources(canvas)
+            else -> Unit
+        }
+        canvas.restore()
+    }
+
+    private fun drawClimatePopover(canvas: Canvas) {
         when (popover) {
             Popover.DRIVER_TEMP -> drawTempPopover(canvas, true)
             Popover.PASSENGER_TEMP -> drawTempPopover(canvas, false)
             Popover.FAN -> drawFanPopover(canvas)
-            Popover.APPS -> drawApps(canvas)
-            Popover.SETTINGS -> drawSettings(canvas)
-            Popover.SOURCES -> drawSources(canvas)
-            Popover.NONE -> Unit
+            else -> Unit
         }
-        canvas.restore()
     }
 
     private data class BackdropGlow(val x: Float, val y: Float, val radius: Float, val shader: Shader)
@@ -1113,6 +1171,24 @@ internal class HomeDashboardView(context: Context) : View(context) {
     private val climateTop = 664f
     private val barRect = RectF(0f, climateTop, W, H)
 
+    val climatePanelOpen: Boolean
+        get() = popover == Popover.DRIVER_TEMP || popover == Popover.PASSENGER_TEMP || popover == Popover.FAN
+
+    fun dismissClimatePanel(): Boolean {
+        if (!climatePanelOpen) return false
+        popover = Popover.NONE
+        dragging = false
+        slider = null
+        return true
+    }
+
+    fun climateBottomInsetPx(): Int {
+        if (width <= 0 || height <= 0) return 0
+        val scale = min(width / W, height / H)
+        val top = (height - H * scale) / 2f + climateTop * scale
+        return kotlin.math.ceil(height - top).toInt()
+    }
+
     private val homeClimateShelf = HomeClimateShelf(context)
 
     private fun drawClimateBar(c: Canvas) {
@@ -1320,12 +1396,17 @@ internal class HomeDashboardView(context: Context) : View(context) {
         val sl = slider?.takeIf { popover == Popover.DRIVER_TEMP || popover == Popover.PASSENGER_TEMP || popover == Popover.FAN }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (climateOnly && popover == Popover.NONE && hits.none { it.first.contains(x, y) }) return false
                 if (expandProjection != null && popover == Popover.NONE && zone.contains(x, y) &&
                     !projectionExpandBounds().contains(x, y)) return false
                 dragging = sl != null && abs(y - sl.y) < 32f && x in (sl.x0 - 24f)..(sl.x1 + 24f)
                 if (dragging) slide(sl!!, x)
                 return true
             }
+            MotionEvent.ACTION_CANCEL -> if (climateOnly) {
+                dragging = false
+                return true
+            } else return super.onTouchEvent(event)
             MotionEvent.ACTION_MOVE -> { if (dragging) slide(sl ?: return true, x); return true }
             MotionEvent.ACTION_UP -> {
                 if (dragging) { dragging = false; slide(sl ?: return true, x, force = true); return true }

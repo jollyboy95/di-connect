@@ -27,6 +27,7 @@ internal object DiConnectPlayViews {
                 override fun stop() = dashboard.stop()
             }
         }
+        DiConnectViews.projectionHomeClimate = { createProjectionHomeClimate(it) }
         DiConnectViews.cluster = { displayContext -> ClusterLayer(displayContext, app) }
         DiConnectViews.clusterDirectionsWanted = { NavDemo.active || ClusterThemeStore.directionsCard(app) }
         DiConnectViews.clusterMapWindow = { context ->
@@ -35,6 +36,21 @@ internal object DiConnectPlayViews {
         }
         DiConnectViews.hud = { displayContext, anchor -> HudLayer(displayContext, anchor) }
         DiConnectViews.hudTestLabel = { it.getString(com.shilapi.xcertplay.host.R.string.settings_gwm_hud_test) }
+    }
+
+    internal fun createProjectionHomeClimate(
+        context: Context,
+        climateOutput: ((List<Pair<String, Float>>) -> Unit)? = null,
+    ): DiConnectViews.ProjectionHomeClimate {
+        val dashboard = HomeDashboardView(context, climateOnly = true, climateOutput = climateOutput)
+        return object : DiConnectViews.ProjectionHomeClimate {
+            override val view: View = dashboard
+            override val hasOpenPanel: Boolean get() = dashboard.climatePanelOpen
+            override fun start() = dashboard.start()
+            override fun stop() = dashboard.stop()
+            override fun dismissPanel(): Boolean = dashboard.dismissClimatePanel()
+            override fun bottomInsetPx(): Int = dashboard.climateBottomInsetPx()
+        }
     }
 
     fun guidance(next: DiConnectViews.Guidance?): ClusterTurnGuidance? = next?.takeIf { it.icon != 0 }?.let {

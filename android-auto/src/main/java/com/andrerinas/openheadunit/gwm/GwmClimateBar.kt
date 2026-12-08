@@ -1,6 +1,7 @@
 package com.andrerinas.openheadunit.gwm
 
 import android.annotation.SuppressLint
+import com.andrerinas.openheadunit.DiConnectViews
 import android.content.Context
 import android.app.Activity
 import android.view.ViewGroup
@@ -95,6 +96,11 @@ object GwmClimateBar {
         val strip: ProjectionClimateStrip,
         val state: ClimateState,
     )
+    private class MountedHomeClimate(
+        val root: ViewGroup,
+        val host: DiConnectViews.ProjectionHomeClimate,
+    )
+    private var mountedHomeClimate: MountedHomeClimate? = null
     private var projectionBar: ProjectionBar? = null
     private var projectionCollapsed = false
     private var projectionNight: Boolean? = null
@@ -105,6 +111,31 @@ object GwmClimateBar {
             return
         }
         val root = activity.window?.decorView as? ViewGroup ?: return
+        mountedHomeClimate?.let {
+            if (it.root === root) {
+                it.host.view.visibility = View.VISIBLE
+                it.host.start()
+                return
+            }
+            removeHomeClimate(it)
+        }
+        val factory = DiConnectViews.projectionHomeClimate
+        if (factory != null) {
+            projectionBar?.let(::removeProjection)
+            runCatching {
+                val host = factory(activity)
+                host.view.elevation = 1000f
+                host.view.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+                    if (l != oldL || t != oldT || r != oldR || b != oldB) onInsetChanged()
+                }
+                mountedHomeClimate = MountedHomeClimate(root, host)
+                root.addView(host.view, FrameLayout.LayoutParams(-1, -1))
+                host.start()
+            }.onSuccess { return }.onFailure {
+                mountedHomeClimate?.let(::removeHomeClimate)
+                AppLog.w("Projection Home climate: could not show: ${it.message}")
+            }
+        }
         projectionBar?.let {
             if (it.root === root) {
                 it.strip.visibility = View.VISIBLE
@@ -133,7 +164,14 @@ object GwmClimateBar {
     }
 
     fun hideProjection(activity: Activity) {
+        mountedHomeClimate?.takeIf { it.root === activity.window?.decorView }?.let(::removeHomeClimate)
         projectionBar?.takeIf { it.root === activity.window?.decorView }?.let(::removeProjection)
+    }
+
+    private fun removeHomeClimate(bar: MountedHomeClimate) {
+        mountedHomeClimate = null
+        bar.host.stop()
+        bar.root.removeView(bar.host.view)
     }
 
     private fun removeProjection(bar: ProjectionBar) {
@@ -143,10 +181,12 @@ object GwmClimateBar {
     }
 
     fun hasProjectionPanel(activity: Activity): Boolean =
-        projectionBar?.takeIf { it.root === activity.window?.decorView }?.strip?.hasOpenPanel == true
+        mountedHomeClimate?.takeIf { it.root === activity.window?.decorView }?.host?.hasOpenPanel
+            ?: (projectionBar?.takeIf { it.root === activity.window?.decorView }?.strip?.hasOpenPanel == true)
 
     fun dismissProjectionPanel(activity: Activity): Boolean =
-        projectionBar?.takeIf { it.root === activity.window?.decorView }?.strip?.dismissPanel() ?: false
+        mountedHomeClimate?.takeIf { it.root === activity.window?.decorView }?.host?.dismissPanel()
+            ?: projectionBar?.takeIf { it.root === activity.window?.decorView }?.strip?.dismissPanel() ?: false
 
     fun setProjectionNightMode(night: Boolean) {
         projectionNight = night
@@ -154,6 +194,12 @@ object GwmClimateBar {
     }
 
     fun visibleProjectionContentBottomInset(activity: Activity, videoHeight: Int, marginHeight: Int): Int {
+        mountedHomeClimate?.let { home ->
+            val view = home.host.view
+            if (home.root !== activity.window?.decorView || view.parent !== home.root ||
+                view.visibility != View.VISIBLE) return 0
+            return projectionClimateInset(videoHeight, marginHeight, home.root.height, home.host.bottomInsetPx())
+        }
         val bar = projectionBar ?: return 0
         if (bar.root !== activity.window?.decorView || bar.strip.parent !== bar.root ||
             bar.strip.visibility != View.VISIBLE || bar.strip.collapsed) return 0
