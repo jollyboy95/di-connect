@@ -103,7 +103,8 @@ class ExactHomeClimateParityTest {
                 drawBitmap(projection, width.toFloat(), 0f, null)
             }
             val file = File("build/reports/di-connect-home/exact-home-climate-$label.png")
-            check(file.parentFile.mkdirs() || file.parentFile.isDirectory)
+            val outputDirectory = checkNotNull(file.parentFile)
+            check(outputDirectory.mkdirs() || outputDirectory.isDirectory)
             file.outputStream().use { assertTrue(pair.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             val down = MotionEvent.obtain(0, 1, MotionEvent.ACTION_DOWN, 640f * scale, 300f * scale, 0)
             try { assertFalse(mounted.dispatchTouchEvent(down)) } finally { down.recycle() }
