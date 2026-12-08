@@ -474,8 +474,7 @@ internal class HomeDashboardView(
         val app = context.applicationContext
         Thread({
             val keys = arrayOf(bar.DRIVER_TEMP, bar.PASS_TEMP, bar.FAN, bar.AC, keyAuto, bar.DRIVER_VENT, bar.PASS_VENT, keyFront, keyRear,
-                keySync, keyEco, keyPower, HomeFactoryTargets.CLIMATE_CYCLE_MODE) +
-                (if (climateOnly) emptyArray<String>() else HomeAirflow.CANDIDATES)
+                keySync, keyEco, keyPower, HomeFactoryTargets.CLIMATE_CYCLE_MODE, *HomeAirflow.CANDIDATES)
             val v = runCatching { bar.readKeys(app, keys) }.getOrDefault(emptyMap())
             main.post {
                 if (generation != lifecycleGeneration || !running) return@post
@@ -490,7 +489,6 @@ internal class HomeDashboardView(
                 sync = v[keySync]?.let { it.toInt() == 1 }; eco = v[keyEco]?.let { it.toInt() == 1 }
                 climateOn = v[keyPower]?.let { it.toInt() != 0 }
                 recirculation = HomeRecirculation.fromValue(v[HomeFactoryTargets.CLIMATE_CYCLE_MODE])
-                if (climateOnly) return@post
                 val found = HomeAirflow.CANDIDATES.firstOrNull { v.containsKey(it) }
                 HomeAirflow.note(found, found?.let { v[it] }, HomeAirflow.CANDIDATES.filter { v.containsKey(it) })
                 airflowKey = found; airflow = found?.let { v[it]?.toInt() }
@@ -503,9 +501,7 @@ internal class HomeDashboardView(
     /** Sends the changes in order on one thread, then reads the car back. Only allow-listed climate keys go out. */
     private fun writeAll(vararg changes: Pair<String, Float>) {
         if (!onCar) return
-        val allowed = changes.filter { (key, _) ->
-            HomeFactoryTargets.climateWritable(key) && (!climateOnly || key !in HomeAirflow.CANDIDATES)
-        }
+        val allowed = changes.filter { (key, _) -> HomeFactoryTargets.climateWritable(key) }
         if (allowed.isEmpty()) return
         climateOutput?.let { it(allowed); return }
         if (climateOnly) {

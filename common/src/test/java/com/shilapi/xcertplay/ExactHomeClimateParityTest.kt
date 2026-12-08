@@ -212,6 +212,24 @@ class ExactHomeClimateParityTest {
         val popovers = mapOf(HomeClimateShelf.Action.DRIVER to HomeDashboardView.Popover.DRIVER_TEMP,
             HomeClimateShelf.Action.PASSENGER to HomeDashboardView.Popover.PASSENGER_TEMP,
             HomeClimateShelf.Action.FAN to HomeDashboardView.Popover.FAN)
+        // Use a synthetic reply from the existing Home allow-list, with an injected output only.
+        val testAirflowKey = HomeAirflow.CANDIDATES.first()
+        view.sample(false)
+        view.airflowKey = testAirflowKey
+        view.airflow = 1
+        view.popover = HomeDashboardView.Popover.FAN
+        for (mode in 0..3) {
+            view.draw(canvas)
+            writes.clear()
+            // Centre of each existing airflow chip. All four must remain tappable over projection.
+            tap(333f + 128f * mode, 538f)
+            assertEquals(listOf(testAirflowKey to mode.toFloat()), writes)
+            assertEquals(mode, view.airflow)
+        }
+        assertTrue(bar.dismissProjectionPanel(activity))
+        view.airflowKey = null
+        view.airflow = null
+
         hits.forEach { (action, bounds) ->
             view.sample(false)
             view.draw(canvas)
