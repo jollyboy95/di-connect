@@ -109,6 +109,7 @@ class ExactHomeClimateParityTest {
             val down = MotionEvent.obtain(0, 1, MotionEvent.ACTION_DOWN, 640f * scale, 300f * scale, 0)
             try { assertFalse(mounted.dispatchTouchEvent(down)) } finally { down.recycle() }
             if (label == "light") checkControls(activity, mounted, projection, writes)
+            if (label != "compact") compareReferencePopovers(original, mounted, dark, home, projection, pair)
             GwmClimateBar.hideProjection(activity)
             assertNull(mounted.parent)
             assertEquals(0, GwmClimateBar.visibleProjectionContentBottomInset(activity, height, 0))
@@ -121,6 +122,56 @@ class ExactHomeClimateParityTest {
             home.recycle()
             projection.recycle()
             pair.recycle()
+        }
+    }
+
+    /** Synthetic replies recreate the three panels photographed on the H7, not a vehicle write. */
+    private fun compareReferencePopovers(
+        homeView: HomeDashboardView,
+        projectionView: HomeDashboardView,
+        dark: Boolean,
+        home: Bitmap,
+        projection: Bitmap,
+        pair: Bitmap,
+    ) {
+        val panels = listOf(
+            Triple(HomeDashboardView.Popover.PASSENGER_TEMP, "passenger-sync", RectF(50f, 452f, 510f, 560f)),
+            Triple(HomeDashboardView.Popover.DRIVER_TEMP, "driver-sync", RectF(770f, 452f, 1230f, 560f)),
+            Triple(HomeDashboardView.Popover.FAN, "fan-airflow", RectF(239f, 370f, 739f, 560f)),
+        )
+        for ((page, label, bounds) in panels) {
+            for (view in listOf(homeView, projectionView)) {
+                view.sample(dark)
+                view.driverTemp = 16f
+                view.passengerTemp = 16f
+                view.sync = true
+                view.eco = true
+                view.fan = 2
+                // A fixture-only reply displays the existing airflow row without claiming a real key.
+                view.airflowKey = "simulated-airflow"
+                view.airflow = 1
+                view.popover = page
+            }
+            home.eraseColor(Color.TRANSPARENT)
+            homeView.draw(Canvas(home))
+            projection.eraseColor(if (dark) Color.rgb(32, 48, 63) else Color.rgb(227, 235, 239))
+            projectionView.draw(Canvas(projection))
+            val x = bounds.left.toInt()
+            val y = bounds.top.toInt()
+            val w = bounds.width().toInt()
+            val h = bounds.height().toInt()
+            val original = IntArray(w * h)
+            val mounted = IntArray(w * h)
+            home.getPixels(original, 0, w, x, y, w, h)
+            projection.getPixels(mounted, 0, w, x, y, w, h)
+            assertTrue("$label must match the opaque part of the Home popover", original.contentEquals(mounted))
+            Canvas(pair).apply {
+                drawBitmap(home, 0f, 0f, null)
+                drawBitmap(projection, home.width.toFloat(), 0f, null)
+            }
+            val theme = if (dark) "dark" else "light"
+            val capture = File("build/reports/di-connect-home/exact-home-climate-$label-$theme.png")
+            capture.outputStream().use { assertTrue(pair.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         }
     }
 
