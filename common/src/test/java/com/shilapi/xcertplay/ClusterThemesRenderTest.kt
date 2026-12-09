@@ -84,8 +84,15 @@ class ClusterThemesRenderTest {
                 paint.strokeWidth = .009f * h
                 for (i in 1..10) drawLine(i * .09f * w, 0f, (i * .09f + .06f) * w, h.toFloat(), paint)
                 for (i in 1..6) drawLine(0f, i * .13f * h, w.toFloat(), (i * .13f + .08f) * h, paint)
+            }
+            val routeMap = map.copy(Bitmap.Config.ARGB_8888, true)
+            Canvas(routeMap).apply {
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
                 paint.color = Color.rgb(20, 164, 220)
                 paint.strokeWidth = .016f * h
+                paint.style = android.graphics.Paint.Style.STROKE
+                paint.strokeCap = android.graphics.Paint.Cap.ROUND
+                paint.strokeJoin = android.graphics.Paint.Join.ROUND
                 val route = android.graphics.Path().apply {
                     moveTo(.51f * w, .88f * h); lineTo(.48f * w, .63f * h)
                     lineTo(.58f * w, .45f * h); lineTo(.54f * w, .12f * h)
@@ -93,7 +100,7 @@ class ClusterThemesRenderTest {
                 drawPath(route, paint)
             }
             fun draw(theme: ClusterTheme, flat: Boolean, active: Boolean): Bitmap {
-                val bitmap = map.copy(Bitmap.Config.ARGB_8888, true)
+                val bitmap = (if (active) routeMap else map).copy(Bitmap.Config.ARGB_8888, true)
                 val view = ThemedClusterView(context, theme, ClusterConnection.ANDROID_AUTO,
                     preview = true, previewFlatRail = flat)
                 view.layout(0, 0, w, h)
@@ -111,17 +118,18 @@ class ClusterThemesRenderTest {
             val currentDeck = draw(deck, false, true)
             val currentPano = draw(panoramic, false, true)
             fun unchanged(bitmap: Bitmap, left: Float, top: Float, right: Float, bottom: Float) {
+                val background = if (bitmap === empty) map else routeMap
                 for (y in (top * h).toInt() until (bottom * h).toInt() step 2)
                     for (x in (left * w).toInt() until (right * w).toInt() step 2)
-                        assertEquals("Overlay entered clear area at $x,$y", map.getPixel(x, y), bitmap.getPixel(x, y))
+                        assertEquals("Overlay entered clear area at $x,$y", background.getPixel(x, y), bitmap.getPixel(x, y))
             }
             for (bitmap in listOf(flat, empty)) {
                 unchanged(bitmap, .34f, .05f, .72f, .895f) // map route and its immediate surroundings
                 unchanged(bitmap, .75f, .40f, .99f, .75f) // Google
                 unchanged(bitmap, .89f, .17f, .99f, .40f) // warnings
                 unchanged(bitmap, .05f, .80f, .20f, .895f) // EV, speed sign, lane telltales
-                unchanged(bitmap, .76f, .92f, .82f, .99f) // drive mode
-                unchanged(bitmap, .44f, .92f, .55f, .99f) // READY
+                unchanged(bitmap, .75f, .90f, .83f, 1f) // drive mode
+                unchanged(bitmap, .44f, .90f, .58f, 1f) // READY
             }
             unchanged(empty, .04f, .13f, .28f, .31f) // no empty or fabricated turn card
             assertNotEquals(map.getPixel(w / 8, h / 5), flat.getPixel(w / 8, h / 5))
@@ -139,7 +147,7 @@ class ClusterThemesRenderTest {
             File(output, "flat-rail-no-route-$w-$mode.png").outputStream().use {
                 assertTrue(empty.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
-            listOf(map, flat, empty, currentDeck, currentPano, comparison).forEach(Bitmap::recycle)
+            listOf(map, routeMap, flat, empty, currentDeck, currentPano, comparison).forEach(Bitmap::recycle)
         }
     }
 

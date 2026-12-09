@@ -1001,25 +1001,28 @@ internal class ThemedClusterView(
     private fun drawFlatRailPreview(canvas: Canvas, w: Float, h: Float) {
         val railTop = .90f * h
         val layer = canvas.save()
-        // Leave factory READY and drive-mode regions transparent, including on API 24–25.
+        // Three aligned pods, not holes in a continuous rail. Keep every factory pixel
+        // beneath READY and drive mode untouched, with margins for firmware variation.
+        val sections = listOf(.012f to .435f, .585f to .745f, .835f to .988f)
+        val radius = .021f * h
         val mask = Path().apply {
-            addRect(0f, railTop, w, .915f * h, Path.Direction.CW)
-            addRect(0f, .915f * h, .435f * w, h, Path.Direction.CW)
-            addRect(.555f * w, .915f * h, .755f * w, h, Path.Direction.CW)
-            addRect(.825f * w, .915f * h, w, h, Path.Direction.CW)
+            sections.forEach { (left, right) ->
+                addRoundRect(left * w, railTop, right * w, h, radius, radius, Path.Direction.CW)
+            }
         }
         canvas.clipPath(mask)
         fill.shader = null
         fill.color = Color.rgb(12, 19, 29)
         canvas.drawRect(0f, railTop, w, h, fill)
-        fill.color = Color.rgb(49, 67, 83)
-        canvas.drawRect(0f, railTop, w, railTop + .003f * h, fill)
         val value = snapshot?.speedKph?.roundToInt()?.toString() ?: "—"
-        studioText(canvas, value, .345f * w, .973f * h, .075f * h, weight = 700, align = Paint.Align.RIGHT)
-        studioText(canvas, "km/h", .355f * w, .973f * h, .028f * h, theme.secondary, width = .055f * w)
+        studioText(canvas, value, .347f * w, .979f * h, .095f * h,
+            color = Color.WHITE, weight = 800, width = .10f * w, align = Paint.Align.RIGHT)
+        val secondary = Color.rgb(197, 210, 224)
+        studioText(canvas, "km/h", .357f * w, .975f * h, .031f * h, secondary, width = .065f * w)
         studioFooter(canvas, w, h, centre = true)
         music.info.title?.takeIf { it.isNotBlank() }?.let {
-            studioText(canvas, it, .575f * w, .962f * h, .028f * h, width = .16f * w)
+            studioText(canvas, it, .665f * w, .966f * h, .031f * h, color = secondary,
+                width = .126f * w, align = Paint.Align.CENTER)
         }
         canvas.restoreToCount(layer)
         nineNav()?.let { next ->
