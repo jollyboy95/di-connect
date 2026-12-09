@@ -9,6 +9,8 @@ import com.shilapi.xcertplay.hud.ClusterTurnGuidance
 import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,7 +69,35 @@ class ClusterThemesRenderTest {
         }
     }
 
-    @Test fun flatRailPreviewLeavesTheMapAndFactoryOverlaysClear() {
+    @Test fun flatRailIsOptInAndLeavesLinkedCarPlayUntouched() {
+        val aa = ClusterConnection.ANDROID_AUTO
+        val cp = ClusterConnection.CARPLAY
+        val prefs = context.getSharedPreferences("xcertplay_airplay", 0)
+        prefs.edit().clear().commit()
+        try {
+            val flat = ClusterThemes.byId(ClusterThemes.FLAT_RAIL)!!
+            assertNull(flat.mapWindow)
+            assertTrue(flat in ClusterThemes.availableFor(aa))
+            assertFalse(flat in ClusterThemes.availableFor(cp))
+            assertEquals(ClusterThemes.MODERN, ClusterThemeStore.selected(context, aa).id)
+            assertEquals(ClusterThemes.GLASS, ClusterThemeStore.selected(context, cp).id)
+            ClusterThemeStore.setSameForBoth(context, true)
+            ClusterThemeStore.select(context, aa, "grand-tourer")
+            ClusterThemeStore.select(context, aa, flat.id)
+            assertEquals(flat.id, ClusterThemeStore.selected(context, aa).id)
+            assertEquals("grand-tourer", ClusterThemeStore.selected(context, cp).id)
+            ClusterThemeStore.select(context, cp, flat.id)
+            ClusterThemeStore.setSameForBoth(context, false)
+            ClusterThemeStore.setSameForBoth(context, true)
+            assertEquals("grand-tourer", ClusterThemeStore.selected(context, cp).id)
+            ClusterThemeStore.select(context, aa, "horizon")
+            assertEquals("horizon", ClusterThemeStore.selected(context, cp).id)
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test fun flatRailLeavesTheMapAndFactoryOverlaysClear() {
         val deck = ClusterThemes.builtIn.first { it.id == "horizon" }
         val catalogue = sequenceOf(File("../_integration/themes.json"), File("_integration/themes.json"))
             .first { it.isFile }.readText().let(ThemePacks::parse)
@@ -99,10 +129,9 @@ class ClusterThemesRenderTest {
                 }
                 drawPath(route, paint)
             }
-            fun draw(theme: ClusterTheme, flat: Boolean, active: Boolean): Bitmap {
+            fun draw(theme: ClusterTheme, active: Boolean, preview: Boolean = true): Bitmap {
                 val bitmap = (if (active) routeMap else map).copy(Bitmap.Config.ARGB_8888, true)
-                val view = ThemedClusterView(context, theme, ClusterConnection.ANDROID_AUTO,
-                    preview = true, previewFlatRail = flat)
+                val view = ClusterThemeFrame.create(context, theme, ClusterConnection.ANDROID_AUTO, preview) as ThemedClusterView
                 view.layout(0, 0, w, h)
                 if (active) {
                     view.setSnapshot(GwmVehicleData.Snapshot(64f, "D", 72f, 480f, 22f,
@@ -113,17 +142,19 @@ class ClusterThemesRenderTest {
                 view.draw(Canvas(bitmap))
                 return bitmap
             }
-            val flat = draw(deck, true, true)
-            val empty = draw(deck, true, false)
-            val currentDeck = draw(deck, false, true)
-            val currentPano = draw(panoramic, false, true)
+            val rail = ClusterThemes.byId(ClusterThemes.FLAT_RAIL)!!
+            val flat = draw(rail, true)
+            val empty = draw(rail, false)
+            val currentDeck = draw(deck, true)
+            val currentPano = draw(panoramic, true)
+            val live = draw(rail, true, preview = false)
             fun unchanged(bitmap: Bitmap, left: Float, top: Float, right: Float, bottom: Float) {
                 val background = if (bitmap === empty) map else routeMap
                 for (y in (top * h).toInt() until (bottom * h).toInt() step 2)
                     for (x in (left * w).toInt() until (right * w).toInt() step 2)
                         assertEquals("Overlay entered clear area at $x,$y", background.getPixel(x, y), bitmap.getPixel(x, y))
             }
-            for (bitmap in listOf(flat, empty)) {
+            for (bitmap in listOf(flat, empty, live)) {
                 unchanged(bitmap, .34f, .05f, .72f, .895f) // map route and its immediate surroundings
                 unchanged(bitmap, .75f, .40f, .99f, .75f) // Google
                 unchanged(bitmap, .89f, .17f, .99f, .40f) // warnings
@@ -132,6 +163,8 @@ class ClusterThemesRenderTest {
                 unchanged(bitmap, .44f, .90f, .58f, 1f) // READY
             }
             unchanged(empty, .04f, .13f, .28f, .31f) // no empty or fabricated turn card
+            unchanged(empty, .585f, .90f, .745f, 1f) // no track: no empty music pod
+            unchanged(empty, .835f, .90f, .988f, 1f) // no odometer: no empty odometer pod
             assertNotEquals(map.getPixel(w / 8, h / 5), flat.getPixel(w / 8, h / 5))
             assertNotEquals(map.getPixel(w / 4, (h * .985f).toInt()), flat.getPixel(w / 4, (h * .985f).toInt()))
             val comparison = Bitmap.createBitmap(w, h * 3, Bitmap.Config.ARGB_8888)
@@ -147,7 +180,7 @@ class ClusterThemesRenderTest {
             File(output, "flat-rail-no-route-$w-$mode.png").outputStream().use {
                 assertTrue(empty.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
-            listOf(map, routeMap, flat, empty, currentDeck, currentPano, comparison).forEach(Bitmap::recycle)
+            listOf(map, routeMap, flat, empty, currentDeck, currentPano, comparison, live).forEach(Bitmap::recycle)
         }
     }
 

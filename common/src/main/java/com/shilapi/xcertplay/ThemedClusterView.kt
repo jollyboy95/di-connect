@@ -39,7 +39,6 @@ internal class ThemedClusterView(
     val theme: ClusterTheme,
     private val connection: ClusterConnection,
     private val preview: Boolean = false,
-    private val previewFlatRail: Boolean = false,
 ) : View(context) {
     private var snapshot: GwmVehicleData.Snapshot? = null
     private var guidance: ClusterTurnGuidance? = null
@@ -129,13 +128,13 @@ internal class ThemedClusterView(
         // whichever is drawn first.
         musicLast.clear(); musicLast.addAll(musicNow); musicNow.clear()
         advanceSmoothing()
-        if (preview && previewFlatRail && connection == ClusterConnection.ANDROID_AUTO) {
-            drawFlatRailPreview(canvas, w, h)
-            return
-        }
         if (theme.dim > 0) canvas.drawColor(Color.argb(theme.dim, 0, 0, 0))
         val showMusic = preview || AirPlayPersistence.loadGwmMusicCard(context)
         when (theme.layout) {
+            ClusterTheme.Layout.FLAT_RAIL -> {
+                drawFlatRail(canvas, w, h, showMusic)
+                return // The rail places its own navigation card, using the existing switch.
+            }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
@@ -997,20 +996,20 @@ internal class ThemedClusterView(
 
     // ---- bottom deck -----------------------------------------------------------------------
 
-    /** Native design study only. Existing themes, vehicle readings and projection are unchanged. */
-    private fun drawFlatRailPreview(canvas: Canvas, w: Float, h: Float) {
+    /** Full-width map with independent pods; no new vehicle data or projection settings. */
+    private fun drawFlatRail(canvas: Canvas, w: Float, h: Float, showMusic: Boolean) {
+        val track = music.info.title?.takeIf { showMusic && it.isNotBlank() }
+        val hasOdometer = snapshot?.odometerKm != null
         val railTop = .90f * h
         val layer = canvas.save()
         // Three aligned pods, not holes in a continuous rail. Keep every factory pixel
         // beneath READY and drive mode untouched, with margins for firmware variation.
-        val sections = listOf(.012f to .435f, .585f to .745f, .835f to .988f)
         val radius = .021f * h
-        val mask = Path().apply {
-            sections.forEach { (left, right) ->
-                addRoundRect(left * w, railTop, right * w, h, radius, radius, Path.Direction.CW)
-            }
-        }
-        canvas.clipPath(mask)
+        path.reset()
+        path.addRoundRect(.012f * w, railTop, .435f * w, h, radius, radius, Path.Direction.CW)
+        if (track != null) path.addRoundRect(.585f * w, railTop, .745f * w, h, radius, radius, Path.Direction.CW)
+        if (hasOdometer) path.addRoundRect(.835f * w, railTop, .988f * w, h, radius, radius, Path.Direction.CW)
+        canvas.clipPath(path)
         fill.shader = null
         fill.color = Color.rgb(12, 19, 29)
         canvas.drawRect(0f, railTop, w, h, fill)
@@ -1020,7 +1019,7 @@ internal class ThemedClusterView(
         val secondary = Color.rgb(197, 210, 224)
         studioText(canvas, "km/h", .357f * w, .975f * h, .031f * h, secondary, width = .065f * w)
         studioFooter(canvas, w, h, centre = true)
-        music.info.title?.takeIf { it.isNotBlank() }?.let {
+        track?.let {
             studioText(canvas, it, .665f * w, .966f * h, .031f * h, color = secondary,
                 width = .126f * w, align = Paint.Align.CENTER)
         }

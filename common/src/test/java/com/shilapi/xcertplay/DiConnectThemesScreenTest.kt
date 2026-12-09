@@ -142,6 +142,43 @@ class DiConnectThemesScreenTest {
         }
     }
 
+    @Test fun flatRailCanBeSelectedFromAndroidAutoConceptsAndNotFromCarPlay() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        val aa = ClusterConnection.ANDROID_AUTO
+        val cp = ClusterConnection.CARPLAY
+        val name = ClusterThemes.byId(ClusterThemes.FLAT_RAIL)!!.name
+        try {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, aa, ClusterThemes.MODERN)
+            ClusterThemeStore.select(activity, cp, ClusterThemes.GLASS)
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.setField(activity, "themesTab", 0)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            val concepts = activity.getString(R.string.di_connect_theme_category_concept)
+            val conceptsTab = views(activity).filterIsInstance<TextView>().first {
+                it.isClickable && it.text.toString() == concepts
+            }
+            assertTrue(conceptsTab.performClick())
+
+            fun flatCard() = views(activity).filterIsInstance<LinearLayout>()
+                .firstOrNull { it.isFocusable && it.contentDescription?.toString() == name }
+            assertFalse(flatCard()!!.isSelected)
+            assertEquals(ClusterThemes.MODERN, ClusterThemeStore.selected(activity, aa).id)
+            assertTrue(flatCard()!!.performClick())
+            assertTrue(flatCard()!!.isSelected)
+            assertEquals(ClusterThemes.FLAT_RAIL, ClusterThemeStore.selected(activity, aa).id)
+
+            ReflectionHelpers.setField(activity, "themesTab", 1)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            assertTrue(flatCard() == null)
+            assertEquals(ClusterThemes.GLASS, ClusterThemeStore.selected(activity, cp).id)
+        } finally {
+            ClusterThemeStore.select(activity, aa, ClusterThemes.MODERN)
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun favouritesPinAnExactColourWithoutApplyingItAndFilterForTheConnection() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
