@@ -136,6 +136,33 @@ class GwmAndroidAutoHudRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun missingTripKilometresUseTheSameArrivalLayoutAsWhenTheSettingIsOff() {
+        val context = RuntimeEnvironment.getApplication()
+        val original = AndroidAutoHudLayout.showRemainingDistance(AndroidAutoHudLayout.preferences(context))
+        val view = GwmAndroidAutoHeadUpView(context).apply {
+            setAnchor(GwmAndroidAutoHeadUpView.Anchor.LEFT)
+            setArrivalText("10:31 AM")
+            layout(0, 0, 480, 240)
+        }
+        fun render(show: Boolean, remaining: Long?): Bitmap {
+            AndroidAutoHudLayout.saveShowRemainingDistance(context, show)
+            view.setGuidance(ClusterTurnGuidance(3, 0, 300, "Next road", remainingMeters = remaining))
+            return Bitmap.createBitmap(480, 240, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+        }
+        val captures = mutableListOf<Bitmap>()
+        try {
+            fun capture(show: Boolean, remaining: Long?) = render(show, remaining).also { captures.add(it) }
+            val clean = capture(false, 16_000L)
+            assertTrue(clean.sameAs(capture(true, null)))
+            assertTrue(clean.sameAs(capture(true, 0L)))
+            assertTrue(clean.sameAs(capture(true, -1L)))
+            assertTrue(!clean.sameAs(capture(true, 16_000L)))
+        } finally {
+            AndroidAutoHudLayout.saveShowRemainingDistance(context, original)
+            captures.forEach(Bitmap::recycle)
+        }
+    }
+
     @Test fun cleanAndTouringKeepTheirTextInsideTheH7Aperture() {
         val context = RuntimeEnvironment.getApplication()
         val prefs = AndroidAutoHudLayout.preferences(context)

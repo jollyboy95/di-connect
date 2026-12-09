@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay
 
+import com.andrerinas.openheadunit.gwm.HomeClimateShelf
 import android.app.Activity
 import android.bluetooth.BluetoothManager
 import android.content.ComponentName
@@ -131,7 +132,11 @@ internal fun homeNightMode(carMode: Int?, hourOfDay: Int): Boolean = when (carMo
     else -> hourOfDay >= 19 || hourOfDay < 6
 }
 
-internal class HomeDashboardView(context: Context) : View(context) {
+internal class HomeDashboardView(
+    context: Context,
+    private val climateOnly: Boolean = false,
+    private val climateOutput: ((List<Pair<String, Float>>) -> Unit)? = null,
+) : View(context) {
     // ---- What the screen shows --------------------------------------------------------------------
     /** [pkg] is set for a car or app media session (not the projection), so Home can open and control it. */
     data class Media(val source: String, val title: String?, val artist: String?, val playing: Boolean,
@@ -232,6 +237,17 @@ internal class HomeDashboardView(context: Context) : View(context) {
     private var running = false
     private var lifecycleGeneration = 0
     private var mediaReadInFlight = false
+    private var lastClimateWriteAt = Long.MIN_VALUE
+    private var climateRevision = 0L
+    private var climateReadInFlight = false
+    private val climateOnlyPoll = object : Runnable {
+        override fun run() {
+            if (!running) return
+            val sinceWrite = SystemClock.elapsedRealtime() - lastClimateWriteAt
+            if (lastClimateWriteAt == Long.MIN_VALUE || sinceWrite >= 1_200L) readClimate()
+            main.postDelayed(this, 1_000L)
+        }
+    }
     private val climateReadback = Runnable { if (running) readClimate() }
     private val tick = object : Runnable {
         override fun run() {
@@ -285,6 +301,10 @@ internal class HomeDashboardView(context: Context) : View(context) {
             context.contentResolver.registerContentObserver(Settings.System.getUriFor(HEADLIGHT_MODE), false, headlightModeObserver)
         }
         refreshTheme()
+        if (climateOnly) {
+            if (onCar && climateOutput == null) main.post(climateOnlyPoll)
+            return
+        }
         main.removeCallbacks(tick); main.post(tick)
         main.removeCallbacks(mediaPoll); main.post(mediaPoll)
         main.removeCallbacks(projectionPoll); main.post(projectionPoll)
@@ -315,6 +335,12 @@ internal class HomeDashboardView(context: Context) : View(context) {
         lifecycleGeneration++
         main.removeCallbacks(climateReadback)
         runCatching { context.contentResolver.unregisterContentObserver(headlightModeObserver) }
+        if (climateOnly) {
+            main.removeCallbacks(climateOnlyPoll)
+            climateReadInFlight = false
+            dismissClimatePanel()
+            return
+        }
         main.removeCallbacks(tick)
         main.removeCallbacks(mediaPoll)
         main.removeCallbacks(projectionPoll)
@@ -441,6 +467,9 @@ internal class HomeDashboardView(context: Context) : View(context) {
     }
 
     private fun readClimate() {
+        if (climateOnly && climateReadInFlight) return
+        if (climateOnly) climateReadInFlight = true
+        val revisionAtStart = climateRevision
         val generation = lifecycleGeneration
         val app = context.applicationContext
         Thread({
@@ -449,6 +478,10 @@ internal class HomeDashboardView(context: Context) : View(context) {
             val v = runCatching { bar.readKeys(app, keys) }.getOrDefault(emptyMap())
             main.post {
                 if (generation != lifecycleGeneration || !running) return@post
+                if (climateOnly) {
+                    climateReadInFlight = false
+                    if (revisionAtStart != climateRevision) return@post
+                }
                 driverTemp = v[bar.DRIVER_TEMP]; passengerTemp = v[bar.PASS_TEMP]; fan = v[bar.FAN]?.toInt()
                 ac = v[bar.AC]?.let { it.toInt() == 1 }; auto = v[keyAuto]?.let { it.toInt() == 1 }
                 driverSeat = v[bar.DRIVER_VENT]?.toInt(); passengerSeat = v[bar.PASS_VENT]?.toInt()
@@ -468,8 +501,13 @@ internal class HomeDashboardView(context: Context) : View(context) {
     /** Sends the changes in order on one thread, then reads the car back. Only allow-listed climate keys go out. */
     private fun writeAll(vararg changes: Pair<String, Float>) {
         if (!onCar) return
-        val allowed = changes.filter { HomeFactoryTargets.climateWritable(it.first) }
+        val allowed = changes.filter { (key, _) -> HomeFactoryTargets.climateWritable(key) }
         if (allowed.isEmpty()) return
+        climateOutput?.let { it(allowed); return }
+        if (climateOnly) {
+            lastClimateWriteAt = SystemClock.elapsedRealtime()
+            climateRevision++
+        }
         val generation = lifecycleGeneration
         main.removeCallbacks(climateReadback)
         homeClimateWrites.execute {
@@ -541,9 +579,19 @@ internal class HomeDashboardView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         hits.clear()
+        if (climateOnly) slider = null
         s = min(width / W, height / H)
         ox = (width - W * s) / 2f
         oy = (height - H * s) / 2f
+        if (climateOnly) {
+            canvas.save()
+            canvas.translate(ox, oy)
+            canvas.scale(s, s)
+            drawClimateBar(canvas)
+            drawClimatePopover(canvas)
+            canvas.restore()
+            return
+        }
         canvas.save()
         if (expandProjection != null) {
             path.reset()
@@ -567,16 +615,23 @@ internal class HomeDashboardView(context: Context) : View(context) {
         }
         drawTyrePressure(canvas)
         drawClimateBar(canvas)
+        drawClimatePopover(canvas)
+        when (popover) {
+            Popover.APPS -> drawApps(canvas)
+            Popover.SETTINGS -> drawSettings(canvas)
+            Popover.SOURCES -> drawSources(canvas)
+            else -> Unit
+        }
+        canvas.restore()
+    }
+
+    private fun drawClimatePopover(canvas: Canvas) {
         when (popover) {
             Popover.DRIVER_TEMP -> drawTempPopover(canvas, true)
             Popover.PASSENGER_TEMP -> drawTempPopover(canvas, false)
             Popover.FAN -> drawFanPopover(canvas)
-            Popover.APPS -> drawApps(canvas)
-            Popover.SETTINGS -> drawSettings(canvas)
-            Popover.SOURCES -> drawSources(canvas)
-            Popover.NONE -> Unit
+            else -> Unit
         }
-        canvas.restore()
     }
 
     private data class BackdropGlow(val x: Float, val y: Float, val radius: Float, val shader: Shader)
@@ -1112,140 +1167,72 @@ internal class HomeDashboardView(context: Context) : View(context) {
     private val climateTop = 664f
     private val barRect = RectF(0f, climateTop, W, H)
 
+    val climatePanelOpen: Boolean
+        get() = popover == Popover.DRIVER_TEMP || popover == Popover.PASSENGER_TEMP || popover == Popover.FAN
+
+    fun dismissClimatePanel(): Boolean {
+        if (!climatePanelOpen) return false
+        popover = Popover.NONE
+        dragging = false
+        slider = null
+        return true
+    }
+
+    fun climateBottomInsetPx(): Int {
+        if (width <= 0 || height <= 0) return 0
+        val scale = min(width / W, height / H)
+        val top = (height - H * scale) / 2f + climateTop * scale
+        return kotlin.math.ceil(height - top).toInt()
+    }
+
+    private val homeClimateShelf = HomeClimateShelf(context)
+
     private fun drawClimateBar(c: Canvas) {
-        p.color = Color.BLACK
-        // Climate is a solid shelf so changing scenery does not change control contrast.
-        p.shader = LinearGradient(0f, barRect.top, 0f, barRect.bottom,
-            if (night) Color.rgb(35, 49, 74) else Color.rgb(224, 236, 248),
-            if (night) Color.rgb(16, 25, 45) else Color.rgb(188, 206, 227), Shader.TileMode.CLAMP)
-        path.reset()
-        path.addRoundRect(barRect, floatArrayOf(28f, 28f, 28f, 28f, 0f, 0f, 0f, 0f), Path.Direction.CW)
-        c.drawPath(path, p)
-        p.shader = null
-        p.strokeWidth = 1f
-        p.color = if (night) Color.argb(140, 143, 185, 248) else Color.argb(200, 245, 251, 255)
-        c.drawLine(barRect.left + 28f, barRect.top + 1f, barRect.right - 28f, barRect.top + 1f, p)
-        val cy = barRect.centerY()
-        // Passenger on the left and driver on the right in a right-hand-drive car; mirrored otherwise.
-        tempGroup(c, mx(146f), cy, false)
-        tempGroup(c, mx(1140f), cy, true)
-        seat(c, mx(298f), cy, false)
-        seat(c, mx(996f), cy, true)
-        // Fan: − and + change it at once; the middle opens the slider.
-        fan?.let { level ->
-            circleButton(c, 370f, cy, 16f, "−", 28f) { setFan(level - 1) }
-            r.set(400f, cy - 24f, 578f, cy + 24f)
-            if (popover == Popover.FAN) glass(c, r, 20f, 2f)
-            icon(c, R.drawable.ic_dc_fan, 428f, cy, 22f, ink)
-            for (i in 1..7) {
-                p.color = if (i <= level) accent else Color.argb(55, 255, 255, 255)
-                val bx = 438f + i * 17f; val bh = 6f + i * 2.6f
-                c.drawRoundRect(bx, cy + 11f - bh, bx + 8f, cy + 11f, 3f, 3f, p)
-            }
-            hit(RectF(r)) { popover = if (popover == Popover.FAN) Popover.NONE else Popover.FAN }
-            circleButton(c, 608f, cy, 16f, "+", 28f) { setFan(level + 1) }
+        homeClimateShelf.draw(c, barRect, HomeClimateShelf.State(
+            night = night, rightHandDrive = rightHandDrive, passengerTemp = passengerTemp,
+            driverTemp = driverTemp, passengerSeat = passengerSeat, driverSeat = driverSeat, fan = fan,
+            ac = ac, recirculation = recirculation?.let { HomeClimateShelf.Recirculation.valueOf(it.name) },
+            auto = auto, frontDemist = frontDemist, rearDemist = rearDemist, sync = sync,
+            climateOn = climateOn, open = when (popover) {
+                Popover.DRIVER_TEMP -> HomeClimateShelf.Action.DRIVER
+                Popover.PASSENGER_TEMP -> HomeClimateShelf.Action.PASSENGER
+                Popover.FAN -> HomeClimateShelf.Action.FAN
+                else -> null
+            },
+        )) { bounds, action -> hit(bounds) { homeClimateAction(action) } }
+    }
+
+    private fun homeClimateAction(action: HomeClimateShelf.Action) {
+        fun togglePopover(page: Popover) {
+            popover = if (popover == page) Popover.NONE else page
         }
-        var x = 646f
-        fun toggle(label: String, on: Boolean?, action: (Boolean) -> Unit) {
-            val state = on ?: return
-            t.textSize = 15f; t.typeface = medium
-            val w = max(52f, t.measureText(label) + 24f)
-            r.set(x, cy - 17f, x + w, cy + 17f)
-            if (state) glass(c, r, 24f, 2.6f)
-            text(c, label, r.centerX(), cy + 5.5f, 15f, if (state) ink else quiet, medium, Paint.Align.CENTER)
-            hit(RectF(x, barRect.top, x + w, barRect.bottom)) { action(!state) }
-            x += w + 6f
+        fun seatChange(driver: Boolean) {
+            val level = (if (driver) driverSeat else passengerSeat) ?: return
+            val next = if (level >= 3 || level < 0) 0 else level + 1
+            if (driver) driverSeat = next else passengerSeat = next
+            write(if (driver) bar.DRIVER_VENT else bar.PASS_VENT, next.toFloat())
         }
-        toggle("A/C", ac) { ac = it; write(bar.AC, if (it) 1f else 0f) }
-        recirculation?.let { mode ->
-            val width = 48f
-            r.set(x, cy - 17f, x + width, cy + 17f)
-            if (mode != HomeRecirculation.FRESH) glass(c, r, 25f, 1.8f)
-            drawRecirculationIcon(c, r.centerX(), cy, mode)
-            hit(RectF(x, barRect.top, x + width, barRect.bottom)) {
-                val next = mode.toggle()
+        when (action) {
+            HomeClimateShelf.Action.PASSENGER -> togglePopover(Popover.PASSENGER_TEMP)
+            HomeClimateShelf.Action.DRIVER -> togglePopover(Popover.DRIVER_TEMP)
+            HomeClimateShelf.Action.FAN -> togglePopover(Popover.FAN)
+            HomeClimateShelf.Action.PASSENGER_DOWN -> passengerTemp?.let { setZoneTemp(false, it - .5f) }
+            HomeClimateShelf.Action.PASSENGER_UP -> passengerTemp?.let { setZoneTemp(false, it + .5f) }
+            HomeClimateShelf.Action.DRIVER_DOWN -> driverTemp?.let { setZoneTemp(true, it - .5f) }
+            HomeClimateShelf.Action.DRIVER_UP -> driverTemp?.let { setZoneTemp(true, it + .5f) }
+            HomeClimateShelf.Action.FAN_DOWN -> fan?.let { setFan(it - 1) }
+            HomeClimateShelf.Action.FAN_UP -> fan?.let { setFan(it + 1) }
+            HomeClimateShelf.Action.PASSENGER_SEAT -> seatChange(false)
+            HomeClimateShelf.Action.DRIVER_SEAT -> seatChange(true)
+            HomeClimateShelf.Action.AC -> ac?.let { ac = !it; write(bar.AC, if (it) 0f else 1f) }
+            HomeClimateShelf.Action.AUTO -> auto?.let { auto = !it; write(keyAuto, if (it) 0f else 1f) }
+            HomeClimateShelf.Action.DEMIST -> frontDemist?.let { frontDemist = !it; write(keyFront, if (it) 0f else 1f) }
+            HomeClimateShelf.Action.REAR -> rearDemist?.let { rearDemist = !it; write(keyRear, if (it) 0f else 1f) }
+            HomeClimateShelf.Action.RECIRCULATION -> recirculation?.let {
+                val next = it.toggle()
                 recirculation = next
                 write(HomeFactoryTargets.CLIMATE_CYCLE_MODE, next.value)
             }
-            x += width + 6f
-        }
-        toggle("AUTO", auto) { auto = it; write(keyAuto, if (it) 1f else 0f) }
-        toggle("Demist", frontDemist) { frontDemist = it; write(keyFront, if (it) 1f else 0f) }
-        toggle("Rear", rearDemist) { rearDemist = it; write(keyRear, if (it) 1f else 0f) }
-    }
-
-    private fun drawRecirculationIcon(c: Canvas, cx: Float, cy: Float, mode: HomeRecirculation) {
-        c.save()
-        c.translate(cx, cy)
-        p.color = if (mode == HomeRecirculation.RECIRCULATE) accent else ink
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.8f
-        p.strokeCap = Paint.Cap.ROUND
-        p.strokeJoin = Paint.Join.ROUND
-        path.reset()
-        path.moveTo(-13f, 6f)
-        path.lineTo(-15f, 4f)
-        path.lineTo(-15f, 0f)
-        path.quadTo(-14f, -5f, -9f, -5f)
-        path.quadTo(-1f, -14f, 8f, -9f)
-        path.quadTo(15f, -7f, 15f, -2f)
-        path.lineTo(15f, 5f)
-        path.lineTo(11f, 7f)
-        path.moveTo(-9f, 7f)
-        path.lineTo(7f, 7f)
-        c.drawPath(path, p)
-        if (mode == HomeRecirculation.AUTO) {
-            text(c, "A", 1f, 4f, 11f, quiet, medium, Paint.Align.CENTER)
-        } else {
-            c.drawArc(-6f, -5f, 7f, 4f, 30f, 277f, false, p)
-            c.drawLine(5f, -4f, 7f, -1f, p)
-            c.drawLine(7f, -1f, 3f, 0f, p)
-        }
-        p.style = Paint.Style.FILL
-        c.restore()
-    }
-
-    private fun tempGroup(c: Canvas, cx: Float, cy: Float, driver: Boolean) {
-        val v = (if (driver) driverTemp else passengerTemp) ?: return
-        circleButton(c, cx - 86f, cy, 17f, "−", 28f) { setZoneTemp(driver, v - .5f) }
-        circleButton(c, cx + 86f, cy, 17f, "+", 28f) { setZoneTemp(driver, v + .5f) }
-        r.set(cx - 56f, barRect.top, cx + 56f, barRect.bottom)
-        val open = popover == if (driver) Popover.DRIVER_TEMP else Popover.PASSENGER_TEMP
-        if (open) glass(c, r, 20f, 2f)
-        val zone = if (driver) "DRIVER" else "PASSENGER"
-        val label = if (!driver && sync == true) "$zone · SYNC" else zone
-        text(c, label, cx, cy - 7f, 10.5f, quiet, medium, Paint.Align.CENTER)
-        if (climateOn == false) text(c, "Off", cx, cy + 17f, 23f, quiet, light, Paint.Align.CENTER)
-        else text(c, tempLabel(v), cx, cy + 17f, 25f, tempColor(v), light, Paint.Align.CENTER)
-        hit(RectF(r)) {
-            val mine = if (driver) Popover.DRIVER_TEMP else Popover.PASSENGER_TEMP
-            popover = if (popover == mine) Popover.NONE else mine
-        }
-    }
-
-    private fun seat(c: Canvas, cx: Float, cy: Float, driver: Boolean) {
-        val level = (if (driver) driverSeat else passengerSeat) ?: return
-        val key = if (driver) bar.DRIVER_VENT else bar.PASS_VENT
-        r.set(cx - 30f, barRect.top, cx + 30f, barRect.bottom)
-        c.save()
-        c.scale(.76f, .76f, cx, cy)
-        if (level > 0) glass(c, r, 18f, 2f)
-        // A seat, drawn as its back and cushion.
-        p.style = Paint.Style.FILL; p.color = ink
-        c.save(); c.rotate(-12f, cx - 6f, cy - 2f)
-        c.drawRoundRect(cx - 11f, cy - 18f, cx - 2f, cy + 6f, 4.5f, 4.5f, p)
-        c.restore()
-        c.drawRoundRect(cx - 7f, cy + 1f, cx + 13f, cy + 9f, 4f, 4f, p)
-        c.drawRoundRect(cx - 14f, cy - 22f, cx - 6f, cy - 16f, 3f, 3f, p)
-        for (i in 1..3) {
-            p.color = if (i <= level) Color.rgb(140, 200, 255) else Color.argb(60, 255, 255, 255)
-            c.drawRoundRect(cx - 12f + (i - 1) * 9f, cy + 13f, cx - 5f + (i - 1) * 9f, cy + 17f, 2f, 2f, p)
-        }
-        c.restore()
-        hit(RectF(r)) {
-            val next = if (level >= 3 || level < 0) 0 else level + 1
-            if (driver) driverSeat = next else passengerSeat = next
-            write(key, next.toFloat())
         }
     }
 
@@ -1405,12 +1392,17 @@ internal class HomeDashboardView(context: Context) : View(context) {
         val sl = slider?.takeIf { popover == Popover.DRIVER_TEMP || popover == Popover.PASSENGER_TEMP || popover == Popover.FAN }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (climateOnly && popover == Popover.NONE && hits.none { it.first.contains(x, y) }) return false
                 if (expandProjection != null && popover == Popover.NONE && zone.contains(x, y) &&
                     !projectionExpandBounds().contains(x, y)) return false
                 dragging = sl != null && abs(y - sl.y) < 32f && x in (sl.x0 - 24f)..(sl.x1 + 24f)
                 if (dragging) slide(sl!!, x)
                 return true
             }
+            MotionEvent.ACTION_CANCEL -> if (climateOnly) {
+                dragging = false
+                return true
+            } else return super.onTouchEvent(event)
             MotionEvent.ACTION_MOVE -> { if (dragging) slide(sl ?: return true, x); return true }
             MotionEvent.ACTION_UP -> {
                 if (dragging) { dragging = false; slide(sl ?: return true, x, force = true); return true }
@@ -1776,3 +1768,4 @@ internal object HomeAirflow {
         else "key $key = ${value ?: "?"}" + if (answered.size > 1) " (also answered: ${answered.drop(1).joinToString()})" else ""
     }
 }
+

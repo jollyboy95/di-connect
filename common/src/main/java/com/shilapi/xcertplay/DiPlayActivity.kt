@@ -207,6 +207,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private var setupError: String? = null
     // GWM H7 cluster tools: last display scan, and the read-only steering probe while it runs.
     private var gwmScanResult: String? = null
+    private var hotspotBandCheckInProgress = false
+    private var hotspotBandCheckResult: String? = null
     private var gwmSteeringObserver: org.dplay.gwm.GwmSteeringKeyObserver? = null
     private val gwmSteeringEvents = ArrayDeque<String>()
     private var gwmSteeringLabel: TextView? = null
@@ -1501,15 +1503,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun gwmHotspotControls(card: LinearLayout) {
         toggle(card, getString(R.string.settings_gwm_hotspot_5ghz), getString(R.string.settings_gwm_hotspot_5ghz_description),
             HotspotBandGuard.enabled(this)) { HotspotBandGuard.setEnabled(this, it); render() }
-        card.addView(button(getString(R.string.settings_gwm_hotspot_5ghz_now), true) { checkHotspotBandNow() }, matchButton(10, 56))
+        card.addView(hotspotBandCheckButton(primary = true), homeConnectionAction(CONTROL_GAP_DP))
         card.addView(button(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
             matchButton(CONTROL_GAP_DP, 56))
-        gwmScanResult?.let { result ->
-            card.addView(label(result, 15, TEXT).apply {
-                setTextIsSelectable(true)
-                setPadding(0, dp(8), 0, 0)
-            })
-        }
+        appendHotspotBandFeedback(card)
         card.addView(label(getString(R.string.settings_gwm_hotspot_band_help), 14, MUTED).apply {
             setPadding(0, dp(8), 0, dp(CONTROL_GAP_DP))
         })
@@ -1521,13 +1518,43 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             com.andrerinas.openheadunit.gwm.GwmVoiceKey.enabled(this)) { com.andrerinas.openheadunit.gwm.GwmVoiceKey.setEnabled(this, it) }
     }
 
+    /** Same existing read-only check on wide Start, compact Start and Settings. */
+    private fun appendHotspotBandCheck(card: LinearLayout) {
+        card.addView(hotspotBandCheckButton(), homeConnectionAction(CONTROL_GAP_DP))
+        appendHotspotBandFeedback(card)
+    }
+
+    private fun hotspotBandCheckButton(primary: Boolean = false) =
+        button(getString(R.string.settings_gwm_hotspot_5ghz_now), primary, ::checkHotspotBandNow).apply {
+            isEnabled = !hotspotBandCheckInProgress
+        }
+
+    private fun appendHotspotBandFeedback(card: LinearLayout) {
+        val message = if (hotspotBandCheckInProgress) getString(R.string.settings_gwm_hotspot_5ghz_working)
+            else hotspotBandCheckResult
+        message?.let { result ->
+            card.addView(label(result, 15, TEXT).apply {
+                setTextIsSelectable(true)
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+                setPadding(0, dp(8), 0, 0)
+            })
+        }
+    }
+
     private fun checkHotspotBandNow() {
-        gwmScanResult = getString(R.string.settings_gwm_hotspot_5ghz_working)
+        if (hotspotBandCheckInProgress) return
+        hotspotBandCheckInProgress = true
         render()
         val app = applicationContext
         Thread({
             val result = HotspotBandGuard.checkBand(app)
-            runOnUiThread { if (!isFinishing && !isDestroyed) { gwmScanResult = result; render() } }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    hotspotBandCheckResult = result
+                    hotspotBandCheckInProgress = false
+                    render()
+                }
+            }
         }, "hotspot-band-now").start()
     }
 
@@ -1613,6 +1640,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             addView(tile(connectButton!!, R.drawable.ic_dp_display, false), LinearLayout.LayoutParams(0, -2, 1f))
         }, homeConnectionAction(14))
         connectionCard.addView(homeConnectionSetupButton(), homeConnectionAction(CONTROL_GAP_DP))
+        val hasDirectHotspotShortcut = GwmMode.active(this)
+        if (hasDirectHotspotShortcut) {
+            connectionCard.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
+                homeConnectionAction(CONTROL_GAP_DP))
+            appendHotspotBandCheck(connectionCard)
+        }
         setupError?.let { connectionCard.addView(label(it, 16, WARNING).apply { setPadding(0, dp(16), 0, 0) }) }
         stage.addView(connectionCard)
         stage.addView(hero, homeConnectionAction(SETTINGS_BLOCK_GAP_DP))
@@ -1637,19 +1670,22 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 !CarHotspotSetup.isBydHeadUnit(this) && CarHotspotTethering.appStartSupported()
             panel.addView(label(if (allowOnSystemScreen) getString(R.string.settings_write_settings_missing)
                 else hotspotResultText(startupProblem), 15, WARNING).apply { setPadding(0, dp(12), 0, 0) })
-            panel.addView(
-                if (allowOnSystemScreen) homeButton(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() }
-                else homeButton(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
-                matchButton(CONTROL_GAP_DP, 52))
+            if (allowOnSystemScreen) {
+                panel.addView(homeButton(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() },
+                    matchButton(CONTROL_GAP_DP, 52))
+            } else if (!hasDirectHotspotShortcut) {
+                panel.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
+                    matchButton(CONTROL_GAP_DP, 52))
+            }
         } else if (carHotspotOff()) {
             val name = AirPlayPersistence.loadManualHotspotSsid(this)
             val off = if (name.isBlank()) getString(R.string.hotspot_details_off) else getString(R.string.msg_car_hotspot_off, name)
             panel.addView(label(off, 15, WARNING).apply { setPadding(0, dp(12), 0, 0) })
-            panel.addView(homeButton(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() }, matchButton(CONTROL_GAP_DP, 52))
+            if (!hasDirectHotspotShortcut) panel.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
+                matchButton(CONTROL_GAP_DP, 52))
         }
         if (GwmMode.active(this) && HotspotBandGuard.needsHelp()) {
             panel.addView(label(getString(R.string.settings_gwm_hotspot_5ghz_home), 15, WARNING).apply { setPadding(0, dp(12), 0, 0) })
-            panel.addView(homeButton(getString(R.string.settings_gwm_hotspot_5ghz_now), true) { checkHotspotBandNow() }, matchButton(CONTROL_GAP_DP, 52))
         }
         panel.addView(homeButton(getString(R.string.choose_iphone), false) { choosePhone() }, matchButton(14, 52))
         disconnectButton = homeButton(getString(R.string.disconnect), false) {
@@ -1734,6 +1770,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         card.addView(androidAutoButton, homeConnectionAction())
         card.addView(connectButton, homeConnectionAction(CONTROL_GAP_DP))
         card.addView(homeConnectionSetupButton(), homeConnectionAction(CONTROL_GAP_DP))
+        val hasDirectHotspotShortcut = GwmMode.active(this)
+        if (hasDirectHotspotShortcut) {
+            card.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
+                homeConnectionAction(CONTROL_GAP_DP))
+            appendHotspotBandCheck(card)
+        }
         val connectionHint = when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
             WirelessHotspotMode.EXISTING_WIFI -> getString(R.string.existing_wifi_hint)
             WirelessHotspotMode.MANUAL -> getString(R.string.hotspot_hint_manual)
@@ -1753,16 +1795,22 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 !CarHotspotSetup.isBydHeadUnit(this) && CarHotspotTethering.appStartSupported()
             card.addView(label(if (allowOnSystemScreen) getString(R.string.settings_write_settings_missing)
                 else hotspotResultText(startupProblem), 15, WARNING))
-            if (!compact) card.addView(
-                if (allowOnSystemScreen) homeButton(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() }
-                else homeButton(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() },
-                matchButton(CONTROL_GAP_DP, 56))
+            if (!compact && allowOnSystemScreen) {
+                card.addView(homeButton(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() },
+                    matchButton(CONTROL_GAP_DP, 56))
+            } else if (!compact && !hasDirectHotspotShortcut) {
+                card.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
+                    matchButton(CONTROL_GAP_DP, 56))
+            }
         } else if (carHotspotOff()) {
             // No name is saved before Connection setup, and the sentence that quotes it would show “”.
             val name = AirPlayPersistence.loadManualHotspotSsid(this)
             val off = if (name.isBlank()) getString(R.string.hotspot_details_off) else getString(R.string.msg_car_hotspot_off, name)
             card.addView(label(off, 15, WARNING).apply { setPadding(0, dp(14), 0, 0) })
-            if (!compact) card.addView(homeButton(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() }, matchButton(CONTROL_GAP_DP, 56))
+            if (!compact && !hasDirectHotspotShortcut) {
+                card.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
+                    matchButton(CONTROL_GAP_DP, 56))
+            }
         }
         card.addView(homeButton(getString(R.string.choose_iphone), false) { choosePhone() }, matchButton(if (compact) CONTROL_GAP_DP else 16, if (compact) 46 else 56))
         disconnectButton = homeButton(getString(R.string.disconnect), false) {

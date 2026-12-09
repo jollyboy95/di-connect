@@ -249,7 +249,7 @@ internal class GwmAndroidAutoHeadUpView(context: Context) : View(context) {
         val clock = eta.substringBefore(' ')
         etaPaint.textAlign = Paint.Align.LEFT
         etaLabelPaint.textAlign = Paint.Align.LEFT
-        etaPaint.textSize = lineTwo * if (showRemainingDistance) 0.86f else 1.04f
+        etaPaint.textSize = lineTwo * if (km != null) 0.86f else 1.04f
         var space = 0f
         fun rowWidth(): Float {
             etaLabelPaint.textSize = etaPaint.textSize * 0.72f
@@ -259,7 +259,7 @@ internal class GwmAndroidAutoHeadUpView(context: Context) : View(context) {
         }
         while (etaPaint.textSize > 8f && rowWidth() > boxW) etaPaint.textSize *= 0.95f
         val baseline = lineTwoTop + lineTwo / 2f - (etaPaint.descent() + etaPaint.ascent()) / 2f
-        var x = if (showRemainingDistance) left else left + (boxW - rowWidth()).coerceAtLeast(0f) / 2f
+        var x = if (km != null) left else left + (boxW - rowWidth()).coerceAtLeast(0f) / 2f
         km?.let { canvas.drawText(it, x, baseline, etaPaint); x += etaPaint.measureText(it) + space * 1.6f }
         canvas.drawText(ARRIVAL_MARK, x, baseline, etaLabelPaint)
         canvas.drawText(clock, x + etaLabelPaint.measureText(ARRIVAL_MARK) + space, baseline, etaPaint)

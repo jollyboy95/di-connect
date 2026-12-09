@@ -15,6 +15,18 @@ object DiConnectViews {
         fun stop()
     }
 
+    /** A projection-only host for the app's own Home climate UI. */
+    interface ProjectionHomeClimate {
+        val view: View
+        val hasOpenPanel: Boolean
+        fun start()
+        fun stop()
+        fun dismissPanel(): Boolean
+        fun bottomInsetPx(): Int
+    }
+
+    @Volatile var projectionHomeClimate: ((Context) -> ProjectionHomeClimate)? = null
+
     var projectionHome: ((android.app.Activity, () -> Unit) -> ProjectionHome)? = null
 
     /** Next turn in the AMap broadcast codes D-Play's views draw (DiAuto's cluster codes). */
