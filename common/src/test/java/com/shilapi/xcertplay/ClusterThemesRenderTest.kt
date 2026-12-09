@@ -71,7 +71,8 @@ class ClusterThemesRenderTest {
         val deck = ClusterThemes.builtIn.first { it.id == "horizon" }
         val catalogue = sequenceOf(File("../_integration/themes.json"), File("_integration/themes.json"))
             .first { it.isFile }.readText().let(ThemePacks::parse)
-        val panoramic = catalogue.first { it.id == "map-panoramic" }
+        val panoramic = catalogue.single { it.id == ThemePacks.ID_PREFIX + "map-panoramic" }
+        assertEquals(ClusterTheme.Layout.MAP_PANORAMIC, panoramic.layout)
         val output = File("build/reports/gwm-cluster/flat-rail").apply { mkdirs() }
         for ((w, h) in listOf(1920 to 720, 960 to 360)) for (dark in listOf(true, false)) {
             val map = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
