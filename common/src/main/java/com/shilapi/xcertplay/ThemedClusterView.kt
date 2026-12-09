@@ -131,10 +131,6 @@ internal class ThemedClusterView(
         if (theme.dim > 0) canvas.drawColor(Color.argb(theme.dim, 0, 0, 0))
         val showMusic = preview || AirPlayPersistence.loadGwmMusicCard(context)
         when (theme.layout) {
-            ClusterTheme.Layout.FLAT_RAIL -> {
-                drawFlatRail(canvas, w, h, showMusic)
-                return // The rail places its own navigation card, using the existing switch.
-            }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
@@ -995,44 +991,6 @@ internal class ThemedClusterView(
     }
 
     // ---- bottom deck -----------------------------------------------------------------------
-
-    /** Full-width map with independent pods; no new vehicle data or projection settings. */
-    private fun drawFlatRail(canvas: Canvas, w: Float, h: Float, showMusic: Boolean) {
-        val track = music.info.title?.takeIf { showMusic && it.isNotBlank() }
-        val hasOdometer = snapshot?.odometerKm != null
-        val railTop = .90f * h
-        val layer = canvas.save()
-        // Three aligned pods, not holes in a continuous rail. Keep every factory pixel
-        // beneath READY and drive mode untouched, with margins for firmware variation.
-        val radius = .021f * h
-        path.reset()
-        path.addRoundRect(.012f * w, railTop, .435f * w, h, radius, radius, Path.Direction.CW)
-        if (track != null) path.addRoundRect(.585f * w, railTop, .745f * w, h, radius, radius, Path.Direction.CW)
-        if (hasOdometer) path.addRoundRect(.835f * w, railTop, .988f * w, h, radius, radius, Path.Direction.CW)
-        canvas.clipPath(path)
-        fill.shader = null
-        fill.color = Color.rgb(12, 19, 29)
-        canvas.drawRect(0f, railTop, w, h, fill)
-        val value = snapshot?.speedKph?.roundToInt()?.toString() ?: "—"
-        studioText(canvas, value, .347f * w, .979f * h, .095f * h,
-            color = Color.WHITE, weight = 800, width = .10f * w, align = Paint.Align.RIGHT)
-        val secondary = Color.rgb(197, 210, 224)
-        studioText(canvas, "km/h", .357f * w, .975f * h, .031f * h, secondary, width = .065f * w)
-        studioFooter(canvas, w, h, centre = true)
-        track?.let {
-            studioText(canvas, it, .665f * w, .966f * h, .031f * h, color = secondary,
-                width = .126f * w, align = Paint.Align.CENTER)
-        }
-        canvas.restoreToCount(layer)
-        nineNav()?.let { next ->
-            // Keep this chip away from the map's centre and the factory and Google overlays.
-            val box = RectF(.032f * w, .12f * h, .285f * w, .32f * h)
-            val chip = canvas.save()
-            canvas.clipRect(box)
-            glassNav(canvas, box, next)
-            canvas.restoreToCount(chip)
-        }
-    }
 
     /** A console along the bottom edge with a raised centre for the speed; the top stays map. */
     private fun drawDeck(canvas: Canvas, w: Float, h: Float, showMusic: Boolean) {

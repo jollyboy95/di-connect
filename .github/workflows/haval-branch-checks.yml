@@ -141,10 +141,3 @@ jobs:
           name: haval-start-screen-simulated-screenshots
           path: common/build/reports/di-connect-home/*.png
           if-no-files-found: error
-      - name: Save native cluster layout comparisons
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: haval-flat-rail-simulated-screenshots
-          path: common/build/reports/gwm-cluster/flat-rail/*.png
-          if-no-files-found: error
