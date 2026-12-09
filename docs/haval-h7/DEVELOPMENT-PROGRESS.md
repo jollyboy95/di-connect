@@ -146,3 +146,7 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
 ### 10 December — continuity and map-first audit
 - [Autonomous operating loop](AUTONOMOUS-DEVELOPMENT.md) records the standing project instructions. Use recurring checkpoints, independent fallback work and the verified updater gate.
 - [Map-first audit](MAP-FIRST-THEME-AUDIT.md) compares compact native renders and identifies Deck as the nearest existing design. Next, prototype a flat navigation rail and compare it with Deck and Panoramic; no theme has been released from this audit.
+
+#### Flat navigation rail preview
+- Implemented an Android Auto design study in the native renderer, enabled only by the test preview flag. It keeps the map centre blank of overlays, relocates guidance to a compact upper-left panel and draws a quiet lower strip clipped away from stock READY and drive-mode regions. No selectable theme, map change, vehicle changes or APK release.
+- Added full/compact simulated comparisons against Horizon (Deck) and Panoramic on the same light and dark map, with no-route/unavailable readings and protected-region pixel checks. Review the actual native outputs before enabling the option in any build.

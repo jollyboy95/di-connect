@@ -67,6 +67,81 @@ class ClusterThemesRenderTest {
         }
     }
 
+    @Test fun flatRailPreviewLeavesTheMapAndFactoryOverlaysClear() {
+        val deck = ClusterThemes.builtIn.first { it.id == "horizon" }
+        val catalogue = sequenceOf(File("../_integration/themes.json"), File("_integration/themes.json"))
+            .first { it.isFile }.readText().let(ThemePacks::parse)
+        val panoramic = catalogue.first { it.id == "map-panoramic" }
+        val output = File("build/reports/gwm-cluster/flat-rail").apply { mkdirs() }
+        for ((w, h) in listOf(1920 to 720, 960 to 360)) for (dark in listOf(true, false)) {
+            val map = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val backdrop = if (dark) Color.rgb(16, 39, 56) else Color.rgb(204, 221, 224)
+            Canvas(map).apply {
+                drawColor(backdrop)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                paint.color = if (dark) Color.rgb(65, 87, 100) else Color.rgb(169, 187, 197)
+                paint.strokeWidth = .009f * h
+                for (i in 1..10) drawLine(i * .09f * w, 0f, (i * .09f + .06f) * w, h.toFloat(), paint)
+                for (i in 1..6) drawLine(0f, i * .13f * h, w.toFloat(), (i * .13f + .08f) * h, paint)
+                paint.color = Color.rgb(20, 164, 220)
+                paint.strokeWidth = .016f * h
+                val route = android.graphics.Path().apply {
+                    moveTo(.51f * w, .88f * h); lineTo(.48f * w, .63f * h)
+                    lineTo(.58f * w, .45f * h); lineTo(.54f * w, .12f * h)
+                }
+                drawPath(route, paint)
+            }
+            fun draw(theme: ClusterTheme, flat: Boolean, active: Boolean): Bitmap {
+                val bitmap = map.copy(Bitmap.Config.ARGB_8888, true)
+                val view = ThemedClusterView(context, theme, ClusterConnection.ANDROID_AUTO,
+                    preview = true, previewFlatRail = flat)
+                view.layout(0, 0, w, h)
+                if (active) {
+                    view.setSnapshot(GwmVehicleData.Snapshot(64f, "D", 72f, 480f, 22f,
+                        SystemClock.elapsedRealtime(), 35500f, -6f, 2500f))
+                    view.setGuidance(ClusterTurnGuidance(3, 0, 300, "Pacific Hwy"))
+                    view.setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title = "Midnight Sun", artist = "Aiger")))
+                }
+                view.draw(Canvas(bitmap))
+                return bitmap
+            }
+            val flat = draw(deck, true, true)
+            val empty = draw(deck, true, false)
+            val currentDeck = draw(deck, false, true)
+            val currentPano = draw(panoramic, false, true)
+            fun unchanged(bitmap: Bitmap, left: Float, top: Float, right: Float, bottom: Float) {
+                for (y in (top * h).toInt() until (bottom * h).toInt() step 2)
+                    for (x in (left * w).toInt() until (right * w).toInt() step 2)
+                        assertEquals("Overlay entered clear area at $x,$y", map.getPixel(x, y), bitmap.getPixel(x, y))
+            }
+            for (bitmap in listOf(flat, empty)) {
+                unchanged(bitmap, .34f, .05f, .72f, .895f) // map route and its immediate surroundings
+                unchanged(bitmap, .75f, .40f, .99f, .75f) // Google
+                unchanged(bitmap, .89f, .17f, .99f, .40f) // warnings
+                unchanged(bitmap, .05f, .80f, .20f, .895f) // EV, speed sign, lane telltales
+                unchanged(bitmap, .76f, .92f, .82f, .99f) // drive mode
+                unchanged(bitmap, .44f, .92f, .55f, .99f) // READY
+            }
+            unchanged(empty, .04f, .13f, .28f, .31f) // no empty or fabricated turn card
+            assertNotEquals(map.getPixel(w / 8, h / 5), flat.getPixel(w / 8, h / 5))
+            assertNotEquals(map.getPixel(w / 4, (h * .985f).toInt()), flat.getPixel(w / 4, (h * .985f).toInt()))
+            val comparison = Bitmap.createBitmap(w, h * 3, Bitmap.Config.ARGB_8888)
+            Canvas(comparison).apply {
+                drawBitmap(currentDeck, 0f, 0f, null)
+                drawBitmap(currentPano, 0f, h.toFloat(), null)
+                drawBitmap(flat, 0f, 2f * h, null)
+            }
+            val mode = if (dark) "dark" else "light"
+            File(output, "deck-panoramic-flat-rail-$w-$mode.png").outputStream().use {
+                assertTrue(comparison.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+            File(output, "flat-rail-no-route-$w-$mode.png").outputStream().use {
+                assertTrue(empty.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+            listOf(map, flat, empty, currentDeck, currentPano, comparison).forEach(Bitmap::recycle)
+        }
+    }
+
     private val conceptLayouts = setOf(ClusterTheme.Layout.TURBINE_LUXURY, ClusterTheme.Layout.PERFORMANCE_COCKPIT,
         ClusterTheme.Layout.MUSIC_PANORAMA, ClusterTheme.Layout.DAYLIGHT_FUTURE, ClusterTheme.Layout.SMOKED_GLASS,
         ClusterTheme.Layout.AURUM_TOUR, ClusterTheme.Layout.WOODLAND_RETREAT, ClusterTheme.Layout.AURORA_OPEN,
