@@ -142,3 +142,7 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
 ### 9 December — reuse the existing Home airflow behaviour
 - Steve confirmed his Home aircon buttons work on the H7. DiConnect’s H7/GWM additions, including both aircon bars and the custom Home dashboard, were built in-house by Steve with Chatty and Claude; full-screen aircon came first. This does not change the upstream attribution.
 - Full-screen Android Auto now uses the same existing Home airflow read, mode values, allow-list and writes. It still shows the four controls only when the car replies for an existing key. No new keys, commands or mappings. No new report is required from Steve. The injected-input/output fixture tests all four taps without contacting a car; candidate integration still requires branch CI, visual review and appropriate vehicle checks before treating it as verified.
+
+### 10 December — continuity and map-first audit
+- [Autonomous operating loop](AUTONOMOUS-DEVELOPMENT.md) records the standing project instructions. Use recurring checkpoints, independent fallback work and the verified updater gate.
+- [Map-first audit](MAP-FIRST-THEME-AUDIT.md) compares compact native renders and identifies Deck as the nearest existing design. Next, prototype a flat navigation rail and compare it with Deck and Panoramic; no theme has been released from this audit.
