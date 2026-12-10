@@ -229,7 +229,14 @@ class WideWindowStudyTest {
             ForgedTouringInstrument.draw(Canvas(fullWithDockRequested),w,h,64f,480f,-23f)
             save("forged-window-geometry",fullWithDockRequested,withDock)
             val forgedTheme = ClusterThemes.byId(ClusterThemes.FORGED_TOURING)!!
-            assertEquals(ClusterTheme.CENTRE_MAP, forgedTheme.mapWindow)
+            assertEquals(ClusterTheme.FORGED_WINDOW, forgedTheme.projectionWindow)
+            val forgeBounds = forgedTheme.projectionWindow.pixels(w,h)
+            val forgeReference = base.copy(Bitmap.Config.ARGB_8888,true)
+            Canvas(forgeReference).apply {
+                drawColor(Color.BLACK)
+                drawBitmap(route,null,android.graphics.Rect(forgeBounds.left,forgeBounds.top,
+                    forgeBounds.right,forgeBounds.bottom),null)
+            }
             assertTrue(forgedTheme.availableFor(ClusterConnection.ANDROID_AUTO))
             assertTrue(!forgedTheme.availableFor(ClusterConnection.CARPLAY))
             fun candidate(source: Bitmap, withData: Boolean, window: DiConnectViews.MapWindow): Bitmap {
@@ -244,7 +251,7 @@ class WideWindowStudyTest {
                 }
                 return bitmap
             }
-            val centreComposite = (centreReference.copy(Bitmap.Config.ARGB_8888,true)).also { bitmap ->
+            val centreComposite = (forgeReference.copy(Bitmap.Config.ARGB_8888,true)).also { bitmap ->
                 ThemedClusterView(app, forgedTheme, ClusterConnection.ANDROID_AUTO, preview = true).apply {
                     layout(0,0,w,h)
                     setSnapshot(snapshot)
@@ -253,17 +260,24 @@ class WideWindowStudyTest {
                     draw(Canvas(bitmap))
                 }
             }
-            val emptyComposite = candidate(centreReference,false,centreWindow)
+            val emptyComposite = candidate(forgeReference,false,forgedTheme.projectionWindow)
             val beforeReconnect = candidate(route,true,DiConnectViews.MapWindow.FULL)
             for (composite in listOf(centreComposite,emptyComposite)) {
-                unchanged(composite,centreReference,.25f,0f,.75f,1f)
+                val pixelCount = forgeBounds.width*forgeBounds.height
+                val expected = IntArray(pixelCount)
+                val actual = IntArray(pixelCount)
+                forgeReference.getPixels(expected,0,forgeBounds.width,forgeBounds.left,forgeBounds.top,
+                    forgeBounds.width,forgeBounds.height)
+                composite.getPixels(actual,0,forgeBounds.width,forgeBounds.left,forgeBounds.top,
+                    forgeBounds.width,forgeBounds.height)
+                assertTrue("Forged must not paint into any attached map pixel",expected.contentEquals(actual))
             }
             unchanged(beforeReconnect,route,.25f,0f,1f,1f)
             // The stock EV, speed sign and lane indicator occupy the lower left on H7.
             // Decoration is allowed behind them; app telemetry must not enter that area.
             unchanged(centreComposite,emptyComposite,.015f,.77f,.243f,.93f)
-            assertEquals(coverColour,pixel(centreComposite,.790f,.64f))
-            assertNotEquals(coverColour,pixel(emptyComposite,.790f,.64f))
+            assertEquals(coverColour,pixel(centreComposite,.823f,.852f))
+            assertNotEquals(coverColour,pixel(emptyComposite,.823f,.852f))
             save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
             val lens = ClusterThemes.byId(ClusterThemes.JUNCTION_LENS)!!
             fun junction(metres: Int, playing: Boolean = true): Bitmap {
@@ -290,10 +304,11 @@ class WideWindowStudyTest {
             assertEquals(coverColour,pixel(near,.846f,.66f))
             assertNotEquals(coverColour,pixel(idleLens,.846f,.66f))
             save("junction-lens-candidate",cruise,near,idleLens)
-            listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,withDock,
+            listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,forgeReference,withDock,
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
-                ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer")) {
+                ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer",
+                ClusterThemes.MATERIAL_MOTION to "material-motion")) {
                 val theme = ClusterThemes.byId(id)!!
                 val aperture = theme.projectionWindow
                 assertTrue(aperture.valid && !aperture.full)
@@ -343,6 +358,7 @@ class WideWindowStudyTest {
                 val (dockX,dockY) = when (id) {
                     ClusterThemes.PANORAMA_GT -> .241f to .753f
                     ClusterThemes.RALLY_WORKS -> .734f to .673f
+                    ClusterThemes.MATERIAL_MOTION -> .249f to .845f
                     else -> .792f to .822f
                 }
                 assertEquals(coverColour,pixel(active,dockX,dockY))
