@@ -1856,8 +1856,9 @@ internal class ThemedClusterView(
     private fun drawPanoramaGt(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         val map = theme.projectionWindow
         if (!preview && attachedMapWindow != map) return
-        val start = map.bottom * h
-        val top = map.top * h
+        val bounds = map.pixels(width,height)
+        val start = bounds.bottom.toFloat()
+        val top = bounds.top.toFloat()
         fill.shader = LinearGradient(0f,0f,0f,top,0xff1c2028.toInt(),0xff090f16.toInt(),Shader.TileMode.CLAMP)
         canvas.drawRect(0f,0f,w,top,fill)
         fill.shader = LinearGradient(0f,start,0f,h,0xff2b2e34.toInt(),0xff0e1015.toInt(),Shader.TileMode.CLAMP)
@@ -1905,7 +1906,7 @@ internal class ThemedClusterView(
     private fun drawRallyWorks(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         val map = theme.projectionWindow
         if (!preview && attachedMapWindow != map) return
-        val start = map.right*w
+        val start = map.pixels(width,height).right.toFloat()
         fill.shader = LinearGradient(start,0f,w,h,0xff222829.toInt(),0xff0b1115.toInt(),Shader.TileMode.CLAMP)
         canvas.drawRect(start,0f,w,h,fill)
         val shoulder = Path().apply {

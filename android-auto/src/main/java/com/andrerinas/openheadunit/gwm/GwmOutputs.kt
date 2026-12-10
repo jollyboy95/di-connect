@@ -147,10 +147,10 @@ internal object GwmOutputs {
         root.addView(mapView(app, displayContext, display, profile),
             if (window.full || !sizedPanel) FrameLayout.LayoutParams(-1, -1)
             else {
-                val (width, height) = window.contentSize(panel.x, panel.y)
-                FrameLayout.LayoutParams(width, if (window.top == 0f && window.bottom == 1f) -1 else height).apply {
-                    leftMargin = (panel.x * window.left).toInt()
-                    topMargin = (panel.y * window.top).toInt()
+                val bounds = window.pixels(panel.x,panel.y)
+                FrameLayout.LayoutParams(bounds.width, if (window.top == 0f && window.bottom == 1f) -1 else bounds.height).apply {
+                    leftMargin = bounds.left
+                    topMargin = bounds.top
                 }
             })
         if (gwm.styledLayer) {

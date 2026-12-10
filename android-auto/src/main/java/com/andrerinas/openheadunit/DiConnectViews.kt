@@ -68,7 +68,16 @@ object DiConnectViews {
         val full: Boolean get() = this == FULL
         val valid: Boolean get() = width in .2f..1f && height in .5f..1f &&
             left >= 0f && right <= 1f && top >= 0f && bottom <= 1f
-        fun contentSize(w: Int, h: Int) = (w * width).toInt() to (h * height).toInt()
+        // Use one rounding rule for declared content, attached texture, and overlay bounds.
+        data class Pixels(val left: Int, val top: Int, val width: Int, val height: Int) {
+            val right: Int get() = left + width
+            val bottom: Int get() = top + height
+        }
+
+        fun pixels(w: Int, h: Int): Pixels =
+            Pixels((w * left).toInt(), (h * top).toInt(), (w * width).toInt(), (h * height).toInt())
+
+        fun contentSize(w: Int, h: Int) = pixels(w,h).let { it.width to it.height }
         companion object { val FULL = MapWindow(0f, 1f) }
     }
 

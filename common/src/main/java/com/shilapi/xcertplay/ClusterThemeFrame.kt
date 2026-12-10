@@ -163,10 +163,11 @@ internal object ClusterThemePreview {
      * resemble a projection without imitating either provider's UI or inventing a provider card.
      */
     private fun drawMap(canvas: Canvas, width: Float, height: Float, window: DiConnectViews.MapWindow) {
-        val left = width * window.left
-        val right = width * window.right
-        val top = height * window.top
-        val bottom = height * window.bottom
+        val exact = window.pixels(width.toInt(),height.toInt())
+        val left = exact.left.toFloat()
+        val right = exact.right.toFloat()
+        val top = exact.top.toFloat()
+        val bottom = exact.bottom.toFloat()
         val w = right - left
         val h = bottom - top
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)

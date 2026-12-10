@@ -43,6 +43,13 @@ class GwmClusterProfileTest {
         assertTrue(!tooShort.valid)
         val (w, h) = vertical.contentSize(1920, 720)
         assertEquals(1920 to 360, w to h)
+        assertEquals(90, vertical.pixels(1920,720).top)
+        assertEquals(450, vertical.pixels(1920,720).bottom)
+        val odd = com.andrerinas.openheadunit.DiConnectViews.MapWindow(.01f, .64f, .13f, .67f)
+        for ((pw,ph) in listOf(1920 to 720,960 to 360,1279 to 487)) {
+            val bounds = odd.pixels(pw,ph)
+            assertEquals(odd.contentSize(pw,ph), (bounds.right-bounds.left) to (bounds.bottom-bounds.top))
+        }
         assertEquals(960 to 720, side.contentSize(1920, 720))
         assertEquals(1920 to 720, full.contentSize(1920, 720))
         val declared = profile(w, h)

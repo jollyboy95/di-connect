@@ -299,13 +299,14 @@ class WideWindowStudyTest {
                 assertTrue(aperture.valid && !aperture.full)
                 assertTrue(theme.availableFor(ClusterConnection.ANDROID_AUTO))
                 assertTrue(!theme.availableFor(ClusterConnection.CARPLAY))
+                val bounds = aperture.pixels(w,h)
                 val backdrop = base.copy(Bitmap.Config.ARGB_8888,true).apply {
                     Canvas(this).apply {
                         drawColor(Color.BLACK)
                         val clipped = save()
-                        clipRect(aperture.left*w,aperture.top*h,aperture.right*w,aperture.bottom*h)
-                        drawBitmap(route,null,android.graphics.RectF(aperture.left*w,aperture.top*h,
-                            aperture.right*w,aperture.bottom*h),null)
+                        clipRect(bounds.left,bounds.top,bounds.right,bounds.bottom)
+                        drawBitmap(route,null,android.graphics.Rect(bounds.left,bounds.top,
+                            bounds.right,bounds.bottom),null)
                         restoreToCount(clipped)
                     }
                 }
@@ -325,8 +326,15 @@ class WideWindowStudyTest {
                 val active = luxury(true,true,backdrop)
                 val empty = luxury(false,true,backdrop)
                 val unmatched = luxury(true,false,route)
+                // Save the diagnostics before asserting; a regression still gets its own render.
+                save("$name-candidate",active,empty,unmatched)
+                val expected = IntArray(bounds.width * bounds.height)
+                val observed = IntArray(expected.size)
+                backdrop.getPixels(expected,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
                 for (frame in listOf(active,empty)) {
-                    unchanged(frame,backdrop,aperture.left,aperture.top,aperture.right,aperture.bottom)
+                    frame.getPixels(observed,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
+                    val differentAt = expected.indices.firstOrNull { expected[it] != observed[it] }
+                    assertTrue("$name painted into the actual map at index $differentAt", differentAt == null)
                 }
                 unchanged(unmatched,route,0f,0f,1f,1f)
                 // Compare against the same neutral chrome without readings.
@@ -336,7 +344,6 @@ class WideWindowStudyTest {
                 val dockY = if (id == ClusterThemes.PANORAMA_GT) .753f else .673f
                 assertEquals(coverColour,pixel(active,dockX,dockY))
                 assertNotEquals(coverColour,pixel(empty,dockX,dockY))
-                save("$name-candidate",active,empty,unmatched)
                 listOf(backdrop,active,empty,unmatched).forEach(Bitmap::recycle)
             }
             (siblings + missing).forEach(Bitmap::recycle)
