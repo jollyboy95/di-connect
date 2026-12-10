@@ -58,6 +58,9 @@ object DiConnectViews {
         fun setGuidance(guidance: Guidance?)
         /** Actual attached map surface, not the theme being requested for a future session. */
         fun setMapWindow(window: MapWindow) = Unit
+        /** Reposition the current decoded map locally; never renegotiate its stream. */
+        fun setMapPreviewRequest(request: (MapWindow) -> Boolean) = Unit
+        fun onMapPreviewReady() = Unit
         fun release()
     }
 

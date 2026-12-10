@@ -79,6 +79,10 @@ internal object DiConnectPlayViews {
         init { GwmVehicleData.addListener(app, vehicle) }
 
         override fun setMapWindow(window: DiConnectViews.MapWindow) { hud.setMapWindow(window) }
+        override fun setMapPreviewRequest(request: (DiConnectViews.MapWindow) -> Boolean) {
+            hud.setMapPreviewRequest(request)
+        }
+        override fun onMapPreviewReady() { hud.onMapPreviewReady() }
 
         override fun setGuidance(guidance: DiConnectViews.Guidance?) {
             // The parked preview replaces real guidance while it runs.

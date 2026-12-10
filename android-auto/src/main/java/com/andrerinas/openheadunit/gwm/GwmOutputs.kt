@@ -19,6 +19,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import com.andrerinas.openheadunit.App
+import com.andrerinas.openheadunit.DiConnectViews
 import com.andrerinas.openheadunit.hud.ClusterMapConfig
 import com.andrerinas.openheadunit.hud.DashboardGuidance
 import com.andrerinas.openheadunit.utils.AppLog
@@ -144,7 +145,8 @@ internal object GwmOutputs {
         val window = GwmClusterProfile.declaredWindow
         val panel = sizeOf(display)
         val sizedPanel = panel.x > 0 && panel.y > 0
-        root.addView(mapView(app, displayContext, display, profile),
+        val texture = mapView(app, displayContext, display, profile)
+        root.addView(texture,
             if (window.full || !sizedPanel) FrameLayout.LayoutParams(-1, -1)
             else {
                 val bounds = window.pixels(panel.x,panel.y)
@@ -179,6 +181,31 @@ internal object GwmOutputs {
         clusterManager = windows
         clusterRoot = root
         clusterDisplayId = target
+        var localWindow = if (sizedPanel) window else DiConnectViews.MapWindow.FULL
+        dplayLayer?.setMapPreviewRequest { requested ->
+            // Keep the current surface, decoder and Android Auto session intact. Only the
+            // TextureView's bounds change; its existing size callback reapplies codec margins.
+            if (!sizedPanel || !requested.valid || clusterRoot !== root ||
+                !texture.isAvailable || surface?.isValid != true) {
+                false
+            } else if (requested == localWindow) {
+                true
+            } else {
+                val bounds = requested.pixels(panel.x, panel.y)
+                val fit = if (requested == window) bounds
+                    else GwmMapPreviewFit.inside(profile.contentWidth, profile.contentHeight, bounds)
+                if (fit == null) {
+                    false
+                } else {
+                    texture.layoutParams = FrameLayout.LayoutParams(fit.width, fit.height).apply {
+                        leftMargin = fit.left
+                        topMargin = fit.top
+                    }
+                    localWindow = requested
+                    true
+                }
+            }
+        }
         // D-Play's layer reads the car's values itself.
         if (layer != null && gwm.vehicleStrip) GwmVehicleData.addListener(app, vehicleListener)
         val size = sizeOf(display)
@@ -205,6 +232,7 @@ internal object GwmOutputs {
                 App.provide(app).clusterVideoDecoder.setSurface(s)
                 // A codec on a new surface needs a keyframe before it can draw anything.
                 App.provide(app).commManager.requestClusterKeyframe()
+                dplayLayer?.onMapPreviewReady()
             }
 
             override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = applyCrop(width, height)

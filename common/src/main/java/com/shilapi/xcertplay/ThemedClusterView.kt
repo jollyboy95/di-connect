@@ -2160,33 +2160,53 @@ internal class ThemedClusterView(
             addRect(0f, top, edge, bottom, Path.Direction.CW)
         }
         canvas.clipPath(outside)
+        // A continuous chamfered surround, with a stone-dark face, rather than a separate
+        // outline and floating diagonal line. The provider still has its full safe rectangle.
+        val surround = RectF(.011f * w, .027f * h, .989f * w, .972f * h)
+        line.shader = LinearGradient(0f, surround.top, 0f, surround.bottom,
+            intArrayOf(0xff9a8470.toInt(), 0xff37302a.toInt(), 0xffad9780.toInt()),
+            floatArrayOf(0f, .52f, 1f), Shader.TileMode.CLAMP)
+        line.strokeWidth = .0055f * h
+        canvas.drawRoundRect(surround, .075f * h, .075f * h, line)
+        line.strokeWidth = .0018f * h
         line.shader = null
-        line.strokeWidth = .0027f * h
-        line.color = 0xff5d5043.toInt()
-        canvas.drawRoundRect(RectF(.012f * w, .033f * h, .988f * w, .967f * h),
-            .061f * h, .061f * h, line)
-        val join = Path().apply {
-            moveTo(.735f * w, .101f * h)
-            cubicTo(.718f * w, .185f * h, .703f * w, .525f * h, edge, .85f * h)
+        line.color = 0xffb5a28b.toInt()
+        val fine = RectF(surround).apply { inset(.007f * h, .007f * h) }
+        canvas.drawRoundRect(fine, .068f * h, .068f * h, line)
+
+        val arch = Path().apply {
+            moveTo(.733f * w, .049f * h)
+            quadTo(.727f * w, .095f * h, .718f * w, .162f * h)
+            lineTo(.675f * w, .816f * h)
+            quadTo(.666f * w, .917f * h, .651f * w, .941f * h)
+            lineTo(.676f * w, .941f * h)
+            lineTo(.746f * w, .049f * h)
+            close()
         }
-        line.shader = LinearGradient(0f, .101f * h, 0f, .85f * h,
-            intArrayOf(0xff948573.toInt(), 0xff6e5741.toInt(), 0xffad9679.toInt()),
-            floatArrayOf(0f, .54f, 1f), Shader.TileMode.CLAMP)
-        line.strokeWidth = .007f * h
-        canvas.drawPath(join, line)
-        line.shader = null
-        val pod = RectF(.223f * w, .767f * h, .432f * w, .926f * h)
-        fill.shader = LinearGradient(0f, pod.top, 0f, pod.bottom,
-            0xff352e26.toInt(), 0xff23201c.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(pod, .045f * h, .045f * h, fill)
+        fill.shader = LinearGradient(.649f * w, 0f, .746f * w, 0f,
+            intArrayOf(0xff92785e.toInt(), 0xff332d28.toInt(), 0xffd8bea0.toInt(), 0xff4d4137.toInt()),
+            floatArrayOf(0f, .41f, .81f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawPath(arch, fill)
         fill.shader = null
-        line.color = 0xff716151.toInt()
+
+        val speedBay = Path().apply {
+            moveTo(.222f * w, .963f * h)
+            lineTo(.222f * w, .828f * h)
+            lineTo(.350f * w, .828f * h)
+            cubicTo(.39f * w, .828f * h, .393f * w, .939f * h, .438f * w, .963f * h)
+            close()
+        }
+        fill.shader = LinearGradient(0f, .828f * h, 0f, .965f * h,
+            0xff302720.toInt(), 0xff171411.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawPath(speedBay, fill)
+        fill.shader = null
+        line.color = 0xff887460.toInt()
         line.strokeWidth = .002f * h
-        canvas.drawRoundRect(pod, .045f * h, .045f * h, line)
+        canvas.drawPath(speedBay, line)
         canvas.restoreToCount(borderClip)
-        studioText(canvas, currentRoadSpeed(), .318f * w, .887f * h, .113f * h,
-            weight = 740, width = .081f * w, align = Paint.Align.RIGHT)
-        studioText(canvas, "km/h", .328f * w, .883f * h, .038f * h, theme.secondary, width = .077f * w)
+        studioText(canvas, currentRoadSpeed(), .318f * w, .937f * h, .12f * h,
+            weight = 740, width = .083f * w, align = Paint.Align.RIGHT)
+        studioText(canvas, "km/h", .328f * w, .93f * h, .037f * h, theme.secondary, width = .063f * w)
 
         val x = .755f * w
         val right = .972f * w
@@ -2217,7 +2237,7 @@ internal class ThemedClusterView(
             line.color = 0xff5d5143.toInt()
             line.strokeWidth = .003f * h
             canvas.drawLine(x, .572f * h, right, .572f * h, line)
-            studioMusic(canvas, RectF(x, .614f * h, right, .789f * h), large = true, wave = false)
+            studioMusic(canvas, RectF(x, .614f * h, right, .822f * h), large = true, wave = false)
         }
     }
 

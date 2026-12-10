@@ -1,0 +1,5 @@
+# Theme-first preview
+
+Steven clarified that it is enough to see the chosen theme straight away, as on the older themes that use a smaller map. He can choose to restart later for the exact new map size. Do not change restart behavior or attempt a new projection negotiation.
+
+Development-only prototype fits the complete existing decoded viewport into the newly selected theme's aperture, using the original decoder/surface and aspect ratio. The map can have empty margins until the next connection, but attribution, visible route and original content stay in frame. The overlay switches only if a live surface exists and the local map rectangle can safely fit. Same-aperture switches and unaffected legacy/CarPlay behaviour do not need the new path. Stock overlays remain fixed. Verify on-device decoder continuity, attribution/navigation contrast, quick theme changes and manual reconnect before considering this usable on the H7. No publication or new theme work while fidelity approval is pending.

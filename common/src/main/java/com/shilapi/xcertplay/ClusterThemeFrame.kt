@@ -29,6 +29,14 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
     private var current: View? = null
     internal val displayedThemeId: String? get() = shownTheme?.id
     private var stopObserving: (() -> Unit)? = null
+    private var mapPreviewRequest: ((DiConnectViews.MapWindow) -> Boolean)? = null
+
+    fun setMapPreviewRequest(request: (DiConnectViews.MapWindow) -> Boolean) {
+        mapPreviewRequest = request
+        syncSelection()
+    }
+
+    fun onMapPreviewReady() = syncSelection()
 
     init { show(ClusterThemeStore.selected(context, connection)) }
 
@@ -69,14 +77,19 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
 
     private fun syncSelection() {
         val theme = ClusterThemeStore.selected(context, connection)
-        if (theme.id == displayedThemeId) {
-            current?.invalidate()
-            return
-        }
-        // Do not put a layout over a map it is not compatible with. The real attached
-        // window (not the saved selection) is the authority over when a change is safe.
+        // Do not put a layout over a map it is not compatible with. The current local
+        // aperture (not the saved selection) determines whether the render is safe.
         val needsWindow = theme.requiresAttachedMap || shownTheme?.requiresAttachedMap == true
-        if (!needsWindow || theme.projectionWindow == attachedMapWindow) show(theme)
+        val requestedWindow = theme.projectionWindow
+        if (needsWindow && requestedWindow != attachedMapWindow) {
+            if (connection != ClusterConnection.ANDROID_AUTO ||
+                mapPreviewRequest?.invoke(requestedWindow) != true) return
+            // The existing map now fits inside (but may not fill) this reserved aperture.
+            // Future service discovery still uses the saved choice for a native-sized map.
+            attachedMapWindow = requestedWindow
+            (current as? ThemedClusterView)?.setMapWindow(requestedWindow)
+        }
+        if (theme.id == displayedThemeId) current?.invalidate() else show(theme)
     }
 
     override fun onDetachedFromWindow() {

@@ -29,7 +29,7 @@ class ClusterThemeFrameTest {
         val bitmap = Bitmap.createBitmap(960, 360, Bitmap.Config.ARGB_8888)
         try {
             view.draw(Canvas(bitmap))
-            val colours = (287 until 321).flatMap { y -> (236 until 307).map { x -> bitmap.getPixel(x, y) } }
+            val colours = (302 until 345).flatMap { y -> (236 until 307).map { x -> bitmap.getPixel(x, y) } }
             assertTrue(colours.contains(theme.text))
             assertTrue(!colours.contains(Color.GREEN))
             assertEquals(Color.GREEN, ClusterThemeStore.textColor(app, hud = false))
