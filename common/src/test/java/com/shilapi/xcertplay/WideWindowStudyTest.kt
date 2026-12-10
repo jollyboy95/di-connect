@@ -259,6 +259,9 @@ class WideWindowStudyTest {
                 unchanged(composite,centreReference,.25f,0f,.75f,1f)
             }
             unchanged(beforeReconnect,route,.25f,0f,1f,1f)
+            // The stock EV, speed sign and lane indicator occupy the lower left on H7.
+            // Decoration is allowed behind them; app telemetry must not enter that area.
+            unchanged(centreComposite,emptyComposite,.015f,.77f,.243f,.93f)
             assertEquals(coverColour,pixel(centreComposite,.790f,.64f))
             assertNotEquals(coverColour,pixel(emptyComposite,.790f,.64f))
             save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
@@ -283,9 +286,9 @@ class WideWindowStudyTest {
             assertTrue((.38f*h).toInt().until((.70f*h).toInt()).any { y ->
                 (.78f*w).toInt().until((.981f*w).toInt()).any { x -> cruise.getPixel(x,y) != near.getPixel(x,y) }
             })
-            assertEquals(coverColour,pixel(cruise,.818f,.67f))
-            assertEquals(coverColour,pixel(near,.818f,.67f))
-            assertNotEquals(coverColour,pixel(idleLens,.818f,.67f))
+            assertEquals(coverColour,pixel(cruise,.846f,.66f))
+            assertEquals(coverColour,pixel(near,.846f,.66f))
+            assertNotEquals(coverColour,pixel(idleLens,.846f,.66f))
             save("junction-lens-candidate",cruise,near,idleLens)
             listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,withDock,
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)

@@ -106,7 +106,7 @@ internal object ForgedTouringInstrument {
         canvas.drawText("km/h", 318f, 405f, paint)
         rangeKm?.takeIf { it.isFinite() && it in 0f..9999f }?.let { range ->
             paint.textSize = 24f
-            canvas.drawText("${range.roundToInt()} km range", 312f, 482f, paint)
+            canvas.drawText("${range.roundToInt()} km range", 312f, 466f, paint)
         }
         canvas.restoreToCount(inside)
 

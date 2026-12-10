@@ -1916,7 +1916,7 @@ internal class ThemedClusterView(
             }
         }
         if (fits && showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
-            studioMusic(canvas, RectF(.806f * w, .643f * h, .97f * w, .751f * h), large = false, wave = false)
+            studioMusic(canvas, RectF(.835f * w, .628f * h, .97f * w, .736f * h), large = false, wave = false)
         }
     }
 
@@ -1951,15 +1951,15 @@ internal class ThemedClusterView(
             },
         )
         if (footer.isNotEmpty()) {
-            val top = .773f * h
-            fill.shader = LinearGradient(0f, top, 0f, .864f * h,
+            val top = .684f * h
+            fill.shader = LinearGradient(0f, top, 0f, .743f * h,
                 0xff283134.toInt(), 0xff121a1d.toInt(), Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(.052f * w, top, .242f * w, .864f * h, .015f * h, .015f * h, fill)
+            canvas.drawRoundRect(.068f * w, top, .223f * w, .743f * h, .012f * h, .012f * h, fill)
             fill.shader = null
             line.shader = null; line.color = 0xff57646a.toInt(); line.strokeWidth = .002f * h
-            canvas.drawLine(.063f * w, top, .228f * w, top, line)
-            studioText(canvas, footer.joinToString("  ·  "), .146f * w, .829f * h, .03f * h,
-                theme.secondary, width = .176f * w, align = Paint.Align.CENTER)
+            canvas.drawLine(.078f * w, top, .212f * w, top, line)
+            studioText(canvas, footer.joinToString("  ·  "), .146f * w, .723f * h, .026f * h,
+                theme.secondary, width = .146f * w, align = Paint.Align.CENTER)
         }
         val next = guidance?.takeIf { showGuidance && it.icon != 0 }
         if (next != null) {
