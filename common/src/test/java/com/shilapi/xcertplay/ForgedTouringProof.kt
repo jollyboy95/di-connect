@@ -1,0 +1,105 @@
+package com.shilapi.xcertplay
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
+import android.graphics.Typeface
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Native, test-only instrument well from the approved Forged Touring concept. */
+internal object ForgedTouringProof {
+    fun draw(canvas: Canvas, width: Int, height: Int, speedKph: Float?, powerKw: Float?) {
+        if (width <= 0 || height <= 0) return
+        val saved = canvas.save()
+        canvas.scale(width / 1920f, height / 720f)
+        // Whole-screen coordinates. Keep the real upper telltales and lower
+        // READY/road-sign areas entirely open, not just the previous fixture boxes.
+        canvas.clipRect(54f, 142f, 492f, 548f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val outer = Path().apply {
+            moveTo(137f, 147f); lineTo(414f, 147f)
+            quadTo(449f, 147f, 455f, 182f)
+            cubicTo(438f, 270f, 435f, 417f, 478f, 514f)
+            quadTo(479f, 541f, 444f, 541f); lineTo(112f, 541f)
+            quadTo(80f, 541f, 73f, 504f)
+            cubicTo(56f, 393f, 64f, 279f, 91f, 184f)
+            quadTo(99f, 147f, 137f, 147f); close()
+        }
+        paint.shader = LinearGradient(62f, 200f, 470f, 448f,
+            intArrayOf(0xff14191e.toInt(), 0xff586168.toInt(), 0xff20292d.toInt(),
+                0xff39464b.toInt(), 0xff101619.toInt()),
+            floatArrayOf(0f, .22f, .53f, .82f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawPath(outer, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.2f
+        paint.color = 0xff7a888e.toInt(); canvas.drawPath(outer, paint)
+        paint.style = Paint.Style.FILL
+        val well = Path().apply {
+            moveTo(153f, 164f); lineTo(399f, 164f)
+            quadTo(425f, 164f, 426f, 194f)
+            cubicTo(409f, 294f, 405f, 417f, 446f, 508f)
+            quadTo(446f, 523f, 418f, 523f); lineTo(131f, 523f)
+            quadTo(112f, 523f, 107f, 497f)
+            cubicTo(93f, 389f, 96f, 279f, 123f, 191f)
+            quadTo(130f, 164f, 153f, 164f); close()
+        }
+        paint.color = 0xff090f12.toInt()
+        canvas.drawPath(well, paint)
+        val inside = canvas.save()
+        canvas.clipPath(well)
+        paint.shader = LinearGradient(133f, 169f, 309f, 516f,
+            intArrayOf(0xff354145.toInt(), 0xff10181b.toInt(), 0xff273438.toInt()),
+            floatArrayOf(0f, .48f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(100f, 165f, 450f, 525f, paint)
+        paint.shader = null
+        paint.color = 0xff748489.toInt()
+        for (i in 0..15) {
+            val y = 181f + 21f * i
+            val length = if (i % 3 == 0) 63f else 32f
+            paint.alpha = if (i % 3 == 0) 101 else 55
+            canvas.drawLine(151f, y, 151f + length, y, paint)
+        }
+        paint.alpha = 255
+        paint.color = 0xff080e10.toInt()
+        canvas.drawRect(223f, 270f, 445f, 423f, paint)
+        paint.color = 0xff64767b.toInt()
+        canvas.drawLine(223f, 270f, 445f, 270f, paint)
+        canvas.drawLine(223f, 423f, 445f, 423f, paint)
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        paint.color = Color.rgb(247, 248, 238)
+        val speed = speedKph?.takeIf { it.isFinite() && it >= 0f }?.roundToInt()?.toString() ?: "—"
+        paint.textSize = 106f
+        val measured = paint.measureText(speed)
+        if (measured > 173f) paint.textSize *= 173f / measured
+        canvas.drawText(speed, 318f, 371f, paint)
+        paint.textSize = 29f
+        paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        paint.color = 0xffbac8ca.toInt()
+        canvas.drawText("km/h", 318f, 405f, paint)
+        canvas.restoreToCount(inside)
+
+        // The decorative tick marks are not a second speed scale.
+        // Power lights only from a finite input; missing data leaves an unlit rail.
+        val rail = Path().apply {
+            moveTo(112f, 260f); quadTo(90f, 376f, 108f, 473f)
+        }
+        paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeWidth = 10f; paint.color = 0xff151f20.toInt()
+        canvas.drawPath(rail, paint)
+        powerKw?.takeIf { it.isFinite() && it != 0f }?.let { power ->
+            val active = canvas.save()
+            val fill = (abs(power) / GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW).coerceIn(0f, 1f)
+            canvas.clipRect(79f, 477f - 223f * fill, 124f, 477f)
+            paint.strokeWidth = 7f
+            paint.color = if (power < 0) 0xff80ddc0.toInt() else 0xffa2ee79.toInt()
+            canvas.drawPath(rail, paint)
+            canvas.restoreToCount(active)
+        }
+        canvas.restoreToCount(saved)
+    }
+}

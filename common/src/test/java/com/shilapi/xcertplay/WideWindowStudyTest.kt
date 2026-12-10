@@ -165,6 +165,13 @@ class WideWindowStudyTest {
                         draw(canvas)
                         unchanged(bitmap,reference,.36f,.17f,.73f,.91f)
                     }
+                    4 -> {
+                        ForgedTouringProof.draw(canvas, w, h, speed, kw)
+                        unchanged(bitmap,reference,0f,0f,1f,.195f) // upper OEM telltales and gear
+                        unchanged(bitmap,reference,0f,.763f,1f,1f) // lower OEM signs and READY
+                        unchanged(bitmap,reference,.26f,.19f,1f,.77f) // map and provider rail
+                        assertNotEquals(pixel(reference,.14f,.45f), pixel(bitmap,.14f,.45f))
+                    }
                 }
                 unchanged(bitmap,reference,.755f,.404f,.99f,.745f) // provider card
                 unchanged(bitmap,reference,.895f,.174f,.99f,.396f) // stock warnings
@@ -190,6 +197,9 @@ class WideWindowStudyTest {
             val missing = List(4) { sibling(it, false) }
             save("concepts", *siblings.toTypedArray())
             save("concepts-unavailable", *missing.toTypedArray())
+            val forged = listOf(sibling(4, true), sibling(4, false))
+            save("forged-touring-proof", *forged.toTypedArray())
+            forged.forEach(Bitmap::recycle)
             (siblings + missing).forEach(Bitmap::recycle)
             save("compare",horizon,panorama,proposed)
             save("states",placeholder,off,idle)
