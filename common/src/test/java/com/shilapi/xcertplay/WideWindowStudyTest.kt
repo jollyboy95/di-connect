@@ -145,7 +145,15 @@ class WideWindowStudyTest {
                         drawMediaWingStudy(canvas, withData, withData)
                     }
                     1 -> GenesisTourStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
-                    2 -> RetroSportStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
+                    2 -> {
+                        RetroSportStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
+                        unchanged(bitmap,reference,.34f,.10f,.75f,.91f)
+                        assertNotEquals(pixel(reference,.10f,.23f),pixel(bitmap,.10f,.23f))
+                        if (!withData) {
+                            unchanged(bitmap,reference,.045f,.405f,.328f,.513f) // no fake route
+                            unchanged(bitmap,reference,.045f,.659f,.328f,.775f) // no idle media
+                        }
+                    }
                     3 -> ThemedClusterView(app, ClusterThemes.byId(ClusterThemes.SKYLINE)!!,
                         ClusterConnection.ANDROID_AUTO, preview = true).apply {
                         layout(0,0,w,h)
