@@ -52,7 +52,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -68,7 +68,7 @@ internal data class ClusterTheme(
         else -> null
     }
 
-    val androidAutoExclusive: Boolean get() = layout == Layout.WIDE_STAGE
+    val androidAutoExclusive: Boolean get() = layout == Layout.WIDE_STAGE || layout == Layout.SKYLINE
 
     fun availableFor(connection: ClusterConnection) =
         (native == null || native == connection) &&
@@ -87,6 +87,7 @@ internal object ClusterThemes {
     const val GLASS = "glass"
     const val CO_PILOT = "co-pilot"
     const val WIDE_STAGE = "wide-stage"
+    const val SKYLINE = "skyline"
 
     /** The themes built into the app. */
     val builtIn: List<ClusterTheme> = listOf(
@@ -94,6 +95,8 @@ internal object ClusterThemes {
         ClusterTheme(GLASS, "Glass", ThemeCategory.EVERYDAY, native = ClusterConnection.CARPLAY),
         ClusterTheme(WIDE_STAGE, "Wide Stage", ThemeCategory.CONCEPT, layout = ClusterTheme.Layout.WIDE_STAGE,
             accent = Color.rgb(117, 219, 240), surface = Color.rgb(12, 23, 38)),
+        ClusterTheme(SKYLINE, "Skyline", ThemeCategory.CONCEPT, layout = ClusterTheme.Layout.SKYLINE,
+            accent = Color.rgb(115, 216, 255), surface = Color.rgb(8, 17, 27)),
         ClusterTheme("mono-line", "Mono Line", ThemeCategory.EVERYDAY, panel = ClusterTheme.Panel.NONE,
             layout = ClusterTheme.Layout.MONO_LINE, accent = Color.rgb(127, 224, 255)),
         ClusterTheme("widget", "Widget Glass", ThemeCategory.TECH, panel = ClusterTheme.Panel.WIDGET,

@@ -58,6 +58,11 @@ class ClusterThemesRenderTest {
                     bitmap.getPixel((width * .16f).toInt(), (height * .21f).toInt()))
                 assertEquals("Wide Stage keeps the right provider area clear", background,
                     bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
+            } else if (connection == ClusterConnection.ANDROID_AUTO && theme.layout == ClusterTheme.Layout.SKYLINE) {
+                assertNotEquals("Skyline draws its route information band", background,
+                    bitmap.getPixel((width * .50f).toInt(), (height * .08f).toInt()))
+                assertEquals("Skyline keeps the right provider area clear", background,
+                    bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
             } else if (connection == ClusterConnection.ANDROID_AUTO && theme.dim == 0 && theme.mapWindow == null &&
                 theme.layout != ClusterTheme.Layout.BAVARIAN && theme.layout != ClusterTheme.Layout.MUSIC_LOUNGE &&
                 theme.layout !in conceptLayouts) {
