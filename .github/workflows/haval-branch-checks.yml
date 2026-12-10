@@ -77,6 +77,14 @@ jobs:
           fetch pom d4918b9791ff87c4b7eb51beef56394d8b58e96a153318f978160d7807173173
           fetch jar 33e0a0982b3ba599763af250b86eb8d67ab6c186c2fa2c5e823ee003bdcd4ed8
           cat > "$RUNNER_TEMP/haval-maven.init.gradle" <<'GRADLE'
+          // Robolectric's SDK resolver bypasses Gradle. Keep its SHA-512 validation,
+          // but use the official Google-hosted Maven Central mirror for this branch's test JVMs.
+          gradle.beforeProject { project ->
+              project.tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+                  systemProperty 'robolectric.dependency.repo.url',
+                      'https://maven-central.storage-download.googleapis.com/maven2'
+              }
+          }
           gradle.settingsEvaluated { settings ->
               def repositories = settings.dependencyResolutionManagement.repositories
               repositories.exclusiveContent { rule ->
