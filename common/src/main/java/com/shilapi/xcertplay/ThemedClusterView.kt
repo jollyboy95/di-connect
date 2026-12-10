@@ -131,6 +131,10 @@ internal class ThemedClusterView(
         if (theme.dim > 0) canvas.drawColor(Color.argb(theme.dim, 0, 0, 0))
         val showMusic = preview || AirPlayPersistence.loadGwmMusicCard(context)
         when (theme.layout) {
+            ClusterTheme.Layout.WIDE_STAGE -> {
+                drawWideStage(canvas, showMusic, preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
@@ -991,11 +995,11 @@ internal class ThemedClusterView(
     }
 
     /**
-     * Native design study, invoked only by render tests. It draws over the existing map;
-     * no theme catalogue, production call site, projection negotiation or input handling.
+     * Wide Stage draws over the unchanged Android Auto map; the current music and
+     * directions switches decide which cards appear. No projection or input handling.
      */
-    internal fun drawWideWindowStudy(canvas: Canvas, musicEnabled: Boolean, guidanceEnabled: Boolean) {
-        check(preview && connection == ClusterConnection.ANDROID_AUTO)
+    internal fun drawWideStage(canvas: Canvas, musicEnabled: Boolean, guidanceEnabled: Boolean) {
+        if (connection != ClusterConnection.ANDROID_AUTO) return
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0 || h <= 0) return

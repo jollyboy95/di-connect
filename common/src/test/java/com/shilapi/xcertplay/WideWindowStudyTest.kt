@@ -76,10 +76,11 @@ class WideWindowStudyTest {
                     view.setPreviewMusic(ClusterMusicState.Snapshot(info, artwork))
                 }
                 val canvas = Canvas(bitmap)
-                if (comparison) view.draw(canvas) else view.drawWideWindowStudy(canvas, widgets, widgets)
+                if (comparison) view.draw(canvas) else view.drawWideStage(canvas, widgets, widgets)
                 return bitmap
             }
-            val proposed = draw()
+            val actual = ClusterThemes.byId(ClusterThemes.WIDE_STAGE)!!
+            val proposed = draw(theme = actual, comparison = true)
             val off = draw(widgets = false)
             val idle = draw(active = false)
             val placeholder = draw(info = media.copy(durationMillis = null, elapsedMillis = null), artwork = null)

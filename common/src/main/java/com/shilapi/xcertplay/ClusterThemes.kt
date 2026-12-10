@@ -52,7 +52,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -68,8 +68,11 @@ internal data class ClusterTheme(
         else -> null
     }
 
+    val androidAutoExclusive: Boolean get() = layout == Layout.WIDE_STAGE
+
     fun availableFor(connection: ClusterConnection) =
-        (native == null || native == connection) && (mapWindow == null || connection == ClusterConnection.ANDROID_AUTO)
+        (native == null || native == connection) &&
+            (connection == ClusterConnection.ANDROID_AUTO || (mapWindow == null && !androidAutoExclusive))
 
     companion object {
         /** Split: instruments on the left half, the map on the right half. */
@@ -83,11 +86,14 @@ internal object ClusterThemes {
     const val MODERN = "modern"
     const val GLASS = "glass"
     const val CO_PILOT = "co-pilot"
+    const val WIDE_STAGE = "wide-stage"
 
     /** The themes built into the app. */
     val builtIn: List<ClusterTheme> = listOf(
         ClusterTheme(MODERN, "Modern", ThemeCategory.EVERYDAY, native = ClusterConnection.ANDROID_AUTO),
         ClusterTheme(GLASS, "Glass", ThemeCategory.EVERYDAY, native = ClusterConnection.CARPLAY),
+        ClusterTheme(WIDE_STAGE, "Wide Stage", ThemeCategory.CONCEPT, layout = ClusterTheme.Layout.WIDE_STAGE,
+            accent = Color.rgb(117, 219, 240), surface = Color.rgb(12, 23, 38)),
         ClusterTheme("mono-line", "Mono Line", ThemeCategory.EVERYDAY, panel = ClusterTheme.Panel.NONE,
             layout = ClusterTheme.Layout.MONO_LINE, accent = Color.rgb(127, 224, 255)),
         ClusterTheme("widget", "Widget Glass", ThemeCategory.TECH, panel = ClusterTheme.Panel.WIDGET,
@@ -263,15 +269,24 @@ internal object ClusterThemeStore {
     fun selected(context: Context, connection: ClusterConnection): ClusterTheme {
         ThemePacks.themes(context)
         val prefs = prefs(context)
-        val id = if (prefs.getBoolean(KEY_SAME, false)) prefs.getString(KEY_ANDROID_AUTO, null)
-            else prefs.getString(key(connection), null)
-        val theme = ClusterThemes.byId(id) ?: return ClusterThemes.defaultFor(connection)
+        val androidAuto = ClusterThemes.byId(prefs.getString(KEY_ANDROID_AUTO, null))
+        val linked = prefs.getBoolean(KEY_SAME, false)
+        val theme = if (connection == ClusterConnection.ANDROID_AUTO || (linked && androidAuto?.androidAutoExclusive != true))
+            androidAuto else ClusterThemes.byId(prefs.getString(KEY_CARPLAY, null))
+        if (theme == null) return ClusterThemes.defaultFor(connection)
         return if (theme.availableFor(connection)) theme else ClusterThemes.defaultFor(connection)
     }
 
     fun select(context: Context, connection: ClusterConnection, id: String) {
-        val edit = prefs(context).edit()
-        if (sameForBoth(context)) edit.putString(KEY_ANDROID_AUTO, id).putString(KEY_CARPLAY, id)
+        val prefs = prefs(context)
+        val edit = prefs.edit()
+        val exclusive = ClusterThemes.byId(id)?.androidAutoExclusive == true
+        if (exclusive && connection != ClusterConnection.ANDROID_AUTO) return
+        // An Android Auto-only design must not overwrite a working linked CarPlay choice.
+        val retainAndroidAuto = connection == ClusterConnection.CARPLAY &&
+            ClusterThemes.byId(prefs.getString(KEY_ANDROID_AUTO, null))?.androidAutoExclusive == true
+        if (sameForBoth(context) && !exclusive && !retainAndroidAuto)
+            edit.putString(KEY_ANDROID_AUTO, id).putString(KEY_CARPLAY, id)
         else edit.putString(key(connection), id)
         edit.apply()
     }
@@ -281,7 +296,8 @@ internal object ClusterThemeStore {
     fun setSameForBoth(context: Context, same: Boolean) {
         val prefs = prefs(context)
         val edit = prefs.edit().putBoolean(KEY_SAME, same)
-        if (same) edit.putString(KEY_CARPLAY, prefs.getString(KEY_ANDROID_AUTO, ClusterThemes.MODERN))
+        val androidAuto = prefs.getString(KEY_ANDROID_AUTO, ClusterThemes.MODERN)
+        if (same && ClusterThemes.byId(androidAuto)?.androidAutoExclusive != true) edit.putString(KEY_CARPLAY, androidAuto)
         edit.apply()
     }
 
