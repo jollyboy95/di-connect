@@ -27,7 +27,7 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
     private var shownTheme: ClusterTheme? = null
     private var attachedMapWindow = DiConnectViews.MapWindow.FULL
     private var current: View? = null
-    private var currentId: String? = null
+    internal val displayedThemeId: String? get() = shownTheme?.id
     private var stopObserving: (() -> Unit)? = null
 
     init { show(ClusterThemeStore.selected(context, connection)) }
@@ -35,6 +35,9 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
     fun setMapWindow(window: DiConnectViews.MapWindow) {
         attachedMapWindow = window
         (current as? ThemedClusterView)?.setMapWindow(window)
+        // The map and preference can arrive in either order. Apply an already-selected theme
+        // as soon as its real map window is attached; do not require another gallery tap.
+        syncSelection()
     }
 
     fun setSnapshot(next: GwmVehicleData.Snapshot?) {
@@ -60,19 +63,20 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        stopObserving = ClusterThemeStore.observe(context) {
-            post {
-                val theme = ClusterThemeStore.selected(context, connection)
-                if (theme.id == currentId) current?.invalidate()
-                else {
-                    val requestedWindow = theme.projectionWindow
-                    // Keep the current instrument with its actual map until the next natural
-                    // connection, in either direction when changing this window-aware theme.
-                    val needsWindow = theme.requiresAttachedMap || shownTheme?.requiresAttachedMap == true
-                    if (!needsWindow || requestedWindow == attachedMapWindow) show(theme)
-                }
-            }
+        stopObserving = ClusterThemeStore.observe(context) { post { if (isAttachedToWindow) syncSelection() } }
+        syncSelection()
+    }
+
+    private fun syncSelection() {
+        val theme = ClusterThemeStore.selected(context, connection)
+        if (theme.id == displayedThemeId) {
+            current?.invalidate()
+            return
         }
+        // Do not put a layout over a map it is not compatible with. The real attached
+        // window (not the saved selection) is the authority over when a change is safe.
+        val needsWindow = theme.requiresAttachedMap || shownTheme?.requiresAttachedMap == true
+        if (!needsWindow || theme.projectionWindow == attachedMapWindow) show(theme)
     }
 
     override fun onDetachedFromWindow() {
@@ -86,7 +90,6 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
         val view = create(context, theme, connection)
         current = view
         shownTheme = theme
-        currentId = theme.id
         (view as? ThemedClusterView)?.setMapWindow(attachedMapWindow)
         addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         push()

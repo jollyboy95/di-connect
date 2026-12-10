@@ -262,7 +262,9 @@ internal class ThemedClusterView(
     private fun type(size: Float, color: Int, weight: Int = 400, align: Paint.Align = Paint.Align.LEFT, spacing: Float = 0f) {
         text.typeface = face(weight)
         text.textSize = size
-        text.color = if (color == theme.text || color == theme.secondary) ClusterThemeStore.projectedTextColor(context, color) else color
+        val fixedConcept = theme.category == ThemeCategory.CONCEPT && theme.requiresAttachedMap
+        text.color = if (!fixedConcept && (color == theme.text || color == theme.secondary))
+            ClusterThemeStore.projectedTextColor(context, color) else color
         text.textAlign = align
         text.letterSpacing = spacing
         text.textSkewX = 0f
