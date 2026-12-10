@@ -308,7 +308,7 @@ class WideWindowStudyTest {
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
                 ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer",
-                ClusterThemes.MATERIAL_MOTION to "material-motion")) {
+                ClusterThemes.MATERIAL_MOTION to "material-motion", ClusterThemes.ROADBOOK to "roadbook")) {
                 val theme = ClusterThemes.byId(id)!!
                 val aperture = theme.projectionWindow
                 assertTrue(aperture.valid && !aperture.full)
@@ -325,13 +325,15 @@ class WideWindowStudyTest {
                         restoreToCount(clipped)
                     }
                 }
-                fun luxury(active: Boolean, preview: Boolean, source: Bitmap): Bitmap {
+                fun luxury(active: Boolean, preview: Boolean, source: Bitmap, trip: Boolean = true): Bitmap {
                     val frame = source.copy(Bitmap.Config.ARGB_8888,true)
                     ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=preview).apply {
                         layout(0,0,w,h)
                         if (active) {
                             setSnapshot(snapshot)
-                            setGuidance(turn)
+                            setGuidance(if (id == ClusterThemes.ROADBOOK && trip) turn.copy(
+                                remainingSeconds = 2520L, remainingMeters = 38000L,
+                                arrivalEpochSeconds = 1_800_012_000L) else turn)
                             setPreviewMusic(musicSnapshot)
                         }
                         draw(Canvas(frame))
@@ -359,10 +361,23 @@ class WideWindowStudyTest {
                     ClusterThemes.PANORAMA_GT -> .241f to .753f
                     ClusterThemes.RALLY_WORKS -> .734f to .673f
                     ClusterThemes.MATERIAL_MOTION -> .249f to .845f
+                    ClusterThemes.ROADBOOK -> .774f to .653f
                     else -> .792f to .822f
                 }
                 assertEquals(coverColour,pixel(active,dockX,dockY))
                 assertNotEquals(coverColour,pixel(empty,dockX,dockY))
+                if (id == ClusterThemes.ROADBOOK) {
+                    val turnOnly = luxury(true, true, backdrop, trip = false)
+                    save("roadbook-turn-only", turnOnly)
+                    unchanged(turnOnly, empty, .755f, .205f, .972f, .435f)
+                    unchanged(active, turnOnly, .755f, .445f, .972f, .795f)
+                    assertTrue((.225f*h).toInt().until((.415f*h).toInt()).any { y ->
+                        (.755f*w).toInt().until((.972f*w).toInt()).any { x ->
+                            active.getPixel(x,y) != turnOnly.getPixel(x,y)
+                        }
+                    })
+                    turnOnly.recycle()
+                }
                 listOf(backdrop,active,empty,unmatched).forEach(Bitmap::recycle)
             }
             (siblings + missing).forEach(Bitmap::recycle)

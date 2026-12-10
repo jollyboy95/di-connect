@@ -175,6 +175,11 @@ internal class ThemedClusterView(
                     ClusterThemeStore.directionsCard(context))
                 return
             }
+            ClusterTheme.Layout.ROADBOOK -> {
+                drawRoadbook(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
@@ -2118,6 +2123,70 @@ internal class ThemedClusterView(
             fill.color = 0xff23342e.toInt()
             canvas.drawRoundRect(box,.036f*h,.036f*h,fill)
             studioMusic(canvas,RectF(.238f*w,.81f*h,.424f*w,.918f*h),large=false,wave=false)
+        }
+    }
+
+    /** A map-led grand tour: trip details have their own wing, not a speed dial in disguise. */
+    private fun drawRoadbook(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val aperture = theme.projectionWindow
+        if (!preview && attachedMapWindow != aperture) return
+        val px = aperture.pixels(width, height)
+        val edge = px.right.toFloat()
+        val top = px.top.toFloat()
+        val bottom = px.bottom.toFloat()
+        fill.shader = LinearGradient(0f, 0f, w, h, 0xff292521.toInt(), 0xff141311.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, top, fill)
+        canvas.drawRect(0f, bottom, w, h, fill)
+        canvas.drawRect(edge, top, w, bottom, fill)
+        fill.shader = null
+
+        // Angle only the metal beside the exact rectangular map surface, never the map itself.
+        val join = Path().apply {
+            moveTo(edge, .884f * h)
+            lineTo(edge, .103f * h)
+            lineTo(.743f * w, .103f * h)
+            close()
+        }
+        fill.shader = LinearGradient(edge, 0f, .743f * w, 0f,
+            intArrayOf(0xff312b24.toInt(), 0xff7f6b55.toInt(), 0xff342d25.toInt()),
+            floatArrayOf(0f, .62f, 1f), Shader.TileMode.CLAMP)
+        val trim = canvas.save()
+        canvas.clipRect(edge, 0f, w, h)
+        canvas.drawPath(join, fill)
+        canvas.restoreToCount(trim)
+        fill.shader = null
+
+        studioText(canvas, currentRoadSpeed(), .245f * w, .89f * h, .116f * h, weight = 740, width = .106f * w)
+        studioText(canvas, "km/h", .358f * w, .884f * h, .035f * h, theme.secondary, width = .06f * w)
+
+        val x = .755f * w
+        val right = .972f * w
+        val next = guidance?.takeIf { showGuidance }
+        if (next != null) {
+            val (duration, distance, clock) = nineJourney(next)
+            val headline = clock?.let { context.getString(R.string.turn_card_info_arrival, it) }
+                ?: duration ?: distance
+            val remaining = listOfNotNull(distance, duration).filter { it != headline }.joinToString("  ·  ")
+            if (headline != null) {
+                studioText(canvas, headline, x, .315f * h, .080f * h, weight = 740, width = right - x)
+                if (remaining.isNotEmpty()) studioText(canvas, remaining, x, .405f * h, .043f * h,
+                    theme.secondary, width = right - x)
+            }
+            if (next.icon != 0 && next.distanceMeters >= 0) {
+                val icon = .074f * h
+                nineArrow(canvas, next, RectF(x, .449f * h, x + icon, .449f * h + icon), theme.accent)
+                val detail = listOf(distanceLabel(next.distanceMeters), nineRoad(next)).filter { it.isNotBlank() }
+                    .joinToString("  ·  ")
+                val detailX = x + icon + .009f * w
+                studioText(canvas, detail, detailX, .504f * h, .043f * h, width = right - detailX)
+            }
+        }
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            line.shader = null
+            line.color = 0xff5d5143.toInt()
+            line.strokeWidth = .003f * h
+            canvas.drawLine(x, .572f * h, right, .572f * h, line)
+            studioMusic(canvas, RectF(x, .614f * h, right, .789f * h), large = true, wave = false)
         }
     }
 
