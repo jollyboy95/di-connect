@@ -1094,6 +1094,68 @@ internal class ThemedClusterView(
         canvas.restoreToCount(saved)
     }
 
+    /** Design B uses an independent left wing, not a box floating over the route. Test only. */
+    internal fun drawMediaWingStudy(canvas: Canvas, musicEnabled: Boolean, guidanceEnabled: Boolean) {
+        check(preview && connection == ClusterConnection.ANDROID_AUTO)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        val saved = canvas.save()
+        // In this study the map surface starts at .305w. This never negotiates a map window.
+        canvas.clipRect(0f, .07f*h, .294f*w, .786f*h)
+        fill.shader = null
+        val paper = Color.rgb(224, 237, 248)
+        val muted = Color.rgb(168, 191, 212)
+        fill.color = Color.rgb(13, 24, 38)
+        val chrome = RectF(.018f*w, .078f*h, .291f*w, .782f*h)
+        canvas.drawRoundRect(chrome, .04f*h, .04f*h, fill)
+        line.shader = null
+        line.color = Color.rgb(70, 99, 125)
+        line.strokeWidth = .003f*h
+        canvas.drawRoundRect(chrome, .04f*h, .04f*h, line)
+        val speed = snapshot?.speedKph?.takeIf(Float::isFinite)?.roundToInt()?.toString() ?: "—"
+        val sx = .045f*w
+        studioText(canvas, speed, sx, .257f*h, .127f*h, paper, 700, .133f*w)
+        studioText(canvas, "km/h", .181f*w, .25f*h, .032f*h, muted)
+        snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let {
+            studioText(canvas, "${it.roundToInt()} km range", sx, .33f*h, .037f*h, muted, width = .22f*w)
+        }
+        canvas.drawLine(sx, .36f*h, .266f*w, .36f*h, line)
+        val info = music.info
+        val title = info.title?.takeIf { it.isNotBlank() }
+        val artist = info.artist?.takeIf { it.isNotBlank() }
+        if (musicEnabled && (title != null || artist != null)) {
+            val card = RectF(sx,.402f*h,.267f*w,.603f*h)
+            fill.color = Color.rgb(27,42,60)
+            canvas.drawRoundRect(card, .024f*h, .024f*h, fill)
+            val inset = .020f*h
+            val side = .118f*h
+            studioAlbum(canvas, RectF(card.left+inset, card.top+inset,
+                card.left+inset+side, card.top+inset+side), .012f*h)
+            val tx = card.left+2f*inset+side
+            val tw = card.right-tx-inset
+            studioText(canvas, title ?: artist.orEmpty(), tx, card.top+.063f*h, .038f*h, paper, 700, tw)
+            if (title != null && artist != null)
+                studioText(canvas, artist, tx, card.top+.110f*h, .027f*h, muted, width = tw)
+            progress()?.let { played ->
+                val y = card.bottom-.032f*h
+                line.color = Color.rgb(100,130,151)
+                canvas.drawLine(card.left+inset, y, card.right-inset, y, line)
+                if (played > 0) {
+                    line.color = Color.rgb(116,216,235)
+                    canvas.drawLine(card.left+inset, y, card.left+inset+(card.width()-2*inset)*played, y, line)
+                }
+            }
+        }
+        guidance?.takeIf { guidanceEnabled && it.icon != 0 }?.let { next ->
+            val top = .649f*h
+            nineArrow(canvas, next, RectF(sx,top,sx+.062f*h,top+.063f*h), paper)
+            studioText(canvas, distanceLabel(next.distanceMeters), sx+.082f*h,top+.044f*h,.031f*h,paper,700,.10f*w)
+            studioText(canvas, nineRoad(next), sx, top+.093f*h, .024f*h, muted, width = .22f*w)
+        }
+        canvas.restoreToCount(saved)
+    }
+
     // ---- bottom deck -----------------------------------------------------------------------
 
     /** A console along the bottom edge with a raised centre for the speed; the top stays map. */

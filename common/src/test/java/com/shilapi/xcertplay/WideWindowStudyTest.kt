@@ -119,6 +119,49 @@ class WideWindowStudyTest {
                 }
                 sheet.recycle()
             }
+            // Four independent directions, only reachable from this native test.
+            fun sibling(index: Int, withData: Boolean): Bitmap {
+                val reference = (if (withData) route else base).copy(Bitmap.Config.ARGB_8888, true)
+                if (index == 0) {
+                    // Fixture only: model the separate physical screen area; don't negotiate it.
+                    Canvas(reference).drawRect(0f,0f,.305f*w,h.toFloat(),
+                        Paint().apply { color = Color.rgb(7,14,23) })
+                }
+                val bitmap = reference.copy(Bitmap.Config.ARGB_8888, true)
+                val canvas = Canvas(bitmap)
+                val ui = if (withData) ClusterMusicState.Snapshot(media, cover) else ClusterMusicState.Snapshot()
+                val speed = if (withData) 64f else null
+                val range = if (withData) 480f else null
+                val kw = if (withData) -23f else null
+                val instruction = if (withData) turn.copy(arrivalEpochSeconds = 1_800_012_000L) else null
+                when (index) {
+                    0 -> ThemedClusterView(app, deck, ClusterConnection.ANDROID_AUTO, preview = true).apply {
+                        layout(0,0,w,h)
+                        if (withData) {
+                            setSnapshot(snapshot)
+                            setGuidance(turn)
+                            setPreviewMusic(ui)
+                        }
+                        drawMediaWingStudy(canvas, withData, withData)
+                    }
+                    1 -> GenesisTourStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
+                    2 -> RetroSportStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
+                    3 -> SkylinePanelStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
+                }
+                unchanged(bitmap,reference,.755f,.404f,.99f,.745f) // provider card
+                unchanged(bitmap,reference,.895f,.174f,.99f,.396f) // stock warnings
+                unchanged(bitmap,reference,.05f,.802f,.198f,.99f) // EV, sign and lanes
+                unchanged(bitmap,reference,.445f,.923f,.58f,.99f) // READY and gear
+                unchanged(bitmap,reference,.75f,.923f,.835f,.99f) // drive mode
+                if (index == 0) unchanged(bitmap,reference,.305f,0f,.999f,.999f) // map separate from wing
+                reference.recycle()
+                return bitmap
+            }
+            val siblings = List(4) { sibling(it, true) }
+            val missing = List(4) { sibling(it, false) }
+            save("concepts", *siblings.toTypedArray())
+            save("concepts-unavailable", *missing.toTypedArray())
+            (siblings + missing).forEach(Bitmap::recycle)
             save("compare",horizon,panorama,proposed)
             save("states",placeholder,off,idle)
             listOf(base,route,proposed,off,idle,placeholder,horizon,panorama).forEach(Bitmap::recycle)
