@@ -135,6 +135,10 @@ internal class ThemedClusterView(
                 drawWideStage(canvas, showMusic, preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
                 return
             }
+            ClusterTheme.Layout.SKYLINE -> {
+                drawSkyline(canvas, showMusic, preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
@@ -1092,6 +1096,18 @@ internal class ThemedClusterView(
             }
         }
         canvas.restoreToCount(saved)
+    }
+
+    /** Skyline keeps the full map and honours the same switches as Wide Stage. */
+    internal fun drawSkyline(canvas: Canvas, musicEnabled: Boolean, guidanceEnabled: Boolean) {
+        if (connection != ClusterConnection.ANDROID_AUTO) return
+        SkylinePanelStudy.draw(
+            canvas, width.toFloat(), height.toFloat(), snapshot?.speedKph,
+            if (musicEnabled) music else ClusterMusicState.Snapshot(),
+            guidance.takeIf { guidanceEnabled },
+            if (musicEnabled && (music.info.elapsedMillis ?: -1L) >= 0L) progress() else null,
+            ::nineArrow,
+        )
     }
 
     /** Design B uses an independent left wing, not a box floating over the route. Test only. */

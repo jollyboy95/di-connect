@@ -146,7 +146,17 @@ class WideWindowStudyTest {
                     }
                     1 -> GenesisTourStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
                     2 -> RetroSportStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
-                    3 -> SkylinePanelStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
+                    3 -> ThemedClusterView(app, ClusterThemes.byId(ClusterThemes.SKYLINE)!!,
+                        ClusterConnection.ANDROID_AUTO, preview = true).apply {
+                        layout(0,0,w,h)
+                        if (withData) {
+                            setSnapshot(snapshot)
+                            setGuidance(instruction)
+                            setPreviewMusic(ui)
+                        }
+                        draw(canvas)
+                        unchanged(bitmap,reference,.36f,.17f,.73f,.91f)
+                    }
                 }
                 unchanged(bitmap,reference,.755f,.404f,.99f,.745f) // provider card
                 unchanged(bitmap,reference,.895f,.174f,.99f,.396f) // stock warnings
@@ -157,6 +167,17 @@ class WideWindowStudyTest {
                 reference.recycle()
                 return bitmap
             }
+            val skyline = ClusterThemes.byId(ClusterThemes.SKYLINE)!!
+            val noWidgets = route.copy(Bitmap.Config.ARGB_8888, true)
+            val normalSkyline = ThemedClusterView(app, skyline, ClusterConnection.ANDROID_AUTO, preview = true)
+            normalSkyline.layout(0,0,w,h)
+            normalSkyline.setSnapshot(snapshot)
+            normalSkyline.setGuidance(turn)
+            normalSkyline.setPreviewMusic(ClusterMusicState.Snapshot(media, cover))
+            normalSkyline.drawSkyline(Canvas(noWidgets), musicEnabled = false, guidanceEnabled = false)
+            unchanged(noWidgets,route,.04f,.577f,.324f,.763f)
+            assertEquals(Color.rgb(8,17,27), pixel(noWidgets,.34f,.09f)) // no turn separator or arrow
+            noWidgets.recycle()
             val siblings = List(4) { sibling(it, true) }
             val missing = List(4) { sibling(it, false) }
             save("concepts", *siblings.toTypedArray())

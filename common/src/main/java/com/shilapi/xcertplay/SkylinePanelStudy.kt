@@ -27,10 +27,9 @@ internal object SkylinePanelStudy {
     private val accent = Color.rgb(115, 216, 255)
     private val typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
-    @Suppress("UNUSED_PARAMETER")
     fun draw(
-        canvas: Canvas, w: Float, h: Float, speedKph: Float?, rangeKm: Float?, powerKw: Float?,
-        music: ClusterMusicState.Snapshot, next: ClusterTurnGuidance?,
+        canvas: Canvas, w: Float, h: Float, speedKph: Float?,
+        music: ClusterMusicState.Snapshot, next: ClusterTurnGuidance?, progress: Float?,
         drawTurnGlyph: ((Canvas, ClusterTurnGuidance, RectF, Int) -> Unit)? = null,
     ) {
         if (!w.isFinite() || !h.isFinite() || w <= 0f || h <= 0f) return
@@ -46,7 +45,9 @@ internal object SkylinePanelStudy {
             canvas.drawRoundRect(.055f*w, .049f*h, .060f*w, .144f*h, .004f*h, .004f*h, fill)
             val speed = speedKph?.takeIf { it.isFinite() && it >= 0f }?.roundToInt()?.toString() ?: "—"
             write(canvas, text, speed, .077f*w, .127f*h, .087f*h, primary, .135f*w)
-            write(canvas, text, "km/h", .219f*w, .126f*h, .034f*h, muted, .08f*w)
+            val speedLabelRight = .077f*w + text.measureText(speed).coerceAtMost(.135f*w)
+            write(canvas, text, "km/h", speedLabelRight + .022f*h, .126f*h, .034f*h, muted,
+                .30f*w - speedLabelRight - .022f*h)
 
             val route = next?.takeIf { it.icon != 0 }
             val distance = route?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel)
@@ -69,14 +70,14 @@ internal object SkylinePanelStudy {
                 write(canvas, text, eta, .814f*w, .119f*h, .046f*h, primary, .130f*w)
             }
             canvas.restoreToCount(topSave)
-            media(canvas, w, h, music, fill, text)
+            media(canvas, w, h, music, progress, fill, text)
         } finally {
             canvas.restoreToCount(saved)
         }
     }
 
     private fun media(canvas: Canvas, w: Float, h: Float, music: ClusterMusicState.Snapshot,
-                      fill: Paint, text: TextPaint) {
+                      progress: Float?, fill: Paint, text: TextPaint) {
         val title = music.info.title?.let(::line)?.takeIf(String::isNotEmpty)
         val artist = music.info.artist?.let(::line)?.takeIf(String::isNotEmpty)
         val lead = title ?: artist ?: return
@@ -108,10 +109,8 @@ internal object SkylinePanelStudy {
                 .050f*h, primary, right-left)
             if (hasArtist) write(canvas, text, artist.orEmpty(), left, box.top+.128f*h,
                 .034f*h, muted, right-left)
-            val duration = music.info.durationMillis?.takeIf { it > 0 }
-            val elapsed = music.info.elapsedMillis?.takeIf { it >= 0 }
-            if (duration != null && elapsed != null && right > left) {
-                val fraction = (elapsed.toDouble()/duration).coerceIn(0.0, 1.0).toFloat()
+            val fraction = progress?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+            if (fraction != null && right > left) {
                 fill.color = edge
                 val y = box.bottom-.023f*h
                 canvas.drawRoundRect(left, y, right, y+.005f*h, .003f*h, .003f*h, fill)
