@@ -2156,47 +2156,39 @@ internal class ThemedClusterView(
         canvas.drawRect(0f, 0f, w, h, fill)
         fill.shader = null
 
-        fun warmRim(path: Path, thickness: Float) {
-            line.shader = LinearGradient(0f, .03f * h, 0f, .96f * h,
-                intArrayOf(0xffad9780.toInt(), 0xff4a3d32.toInt(), 0xff978068.toInt(), 0xffc7ad8f.toInt()),
-                floatArrayOf(0f, .45f, .75f, 1f), Shader.TileMode.CLAMP)
+        fun drawRim(shape: Path, thickness: Float, colours: IntArray, stops: FloatArray) {
+            line.shader = LinearGradient(.24f * w, 0f, .42f * w, h, colours, stops, Shader.TileMode.CLAMP)
             line.strokeWidth = thickness * h
-            canvas.drawPath(path, line)
+            canvas.drawPath(shape, line)
             line.shader = null
         }
-        val edge = Path().apply { addRoundRect(surround, .086f * h, .086f * h, Path.Direction.CW) }
-        warmRim(edge, .0056f)
-        warmRim(outline, .0099f)
-        line.color = 0xff483b30.toInt()
-        line.strokeWidth = .002f * h
-        val inset = RectF(surround).apply { inset(.008f * h, .008f * h) }
-        canvas.drawRoundRect(inset, .075f * h, .075f * h, line)
 
-        // The long champagne edge carries a dark bevel and a fine reflected light,
-        // rather than an opaque bright stripe beside the map.
-        val rightReveal = Path().apply {
-            moveTo(.699f * w, .067f * h)
-            lineTo(.712f * w, .067f * h)
-            cubicTo(.708f * w, .247f * h, .686f * w, .767f * h, .664f * w, .946f * h)
-            lineTo(.652f * w, .948f * h)
-            cubicTo(.675f * w, .745f * h, .695f * w, .217f * h, .699f * w, .067f * h)
-            close()
-        }
-        fill.shader = LinearGradient(.657f * w, .90f * h, .711f * w, .11f * h,
-            intArrayOf(0xff47392e.toInt(), 0xff7e6955.toInt(), 0xffb39b7e.toInt(), 0xff6d5a48.toInt()),
-            floatArrayOf(0f, .32f, .77f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawPath(rightReveal, fill)
-        fill.shader = null
-        val reflection = Path().apply {
-            moveTo(.705f * w, .071f * h)
-            cubicTo(.700f * w, .251f * h, .680f * w, .760f * h, .658f * w, .938f * h)
-        }
-        line.shader = LinearGradient(0f, .071f * h, 0f, .938f * h,
-            intArrayOf(0xffc8af90.toInt(), 0xff6d5745.toInt(), 0xff9a8067.toInt()),
-            floatArrayOf(0f, .61f, 1f), Shader.TileMode.CLAMP)
-        line.strokeWidth = .0021f * h
-        canvas.drawPath(reflection, line)
-        line.shader = null
+        // Every bevel is cut from the same contour as the real map. The surrounding
+        // shell clips the strokes to their outer halves; no line moves over the route.
+        val outer = Path().apply { addRoundRect(surround, .086f * h, .086f * h, Path.Direction.CW) }
+        val inset = RectF(surround).apply { inset(.012f * h, .012f * h) }
+        val inner = Path().apply { addRoundRect(inset, .075f * h, .075f * h, Path.Direction.CW) }
+        drawRim(outer, .015f, intArrayOf(0xff6f7781.toInt(), 0xff282425.toInt(), 0xff121112.toInt()),
+            floatArrayOf(0f, .50f, 1f))
+        drawRim(outer, .003f, intArrayOf(0xffb3b4bd.toInt(), 0xff564b47.toInt(), 0xff2a211e.toInt()),
+            floatArrayOf(0f, .44f, 1f))
+        drawRim(inner, .0045f, intArrayOf(0xffa6917a.toInt(), 0xff594938.toInt(), 0xffbf9f7b.toInt()),
+            floatArrayOf(0f, .55f, 1f))
+        drawRim(outline, .024f, intArrayOf(0xff1b1715.toInt(), 0xff46392c.toInt(), 0xff64503d.toInt()),
+            floatArrayOf(0f, .52f, 1f))
+        drawRim(outline, .0095f, intArrayOf(0xff9d8468.toInt(), 0xff5f4d3b.toInt(), 0xffdbc2a0.toInt()),
+            floatArrayOf(0f, .50f, 1f))
+
+        // The long divider is a single curved highlight, not a detached stripe.
+        val shoulder = aperture.roadbookShoulderPath(width, height)
+        drawRim(shoulder, .074f, intArrayOf(0xff302821.toInt(), 0xff161311.toInt(), 0xff332820.toInt()),
+            floatArrayOf(0f, .55f, 1f))
+        drawRim(shoulder, .047f, intArrayOf(0xffa28a6f.toInt(), 0xff6d5743.toInt(), 0xff392d24.toInt()),
+            floatArrayOf(0f, .57f, 1f))
+        drawRim(shoulder, .022f, intArrayOf(0xffc8b197.toInt(), 0xff8b7259.toInt(), 0xff5c4734.toInt()),
+            floatArrayOf(0f, .58f, 1f))
+        drawRim(shoulder, .0075f, intArrayOf(0xffe1cba9.toInt(), 0xffae9271.toInt(), 0xff82654e.toInt()),
+            floatArrayOf(0f, .54f, 1f))
         canvas.restoreToCount(clip)
 
         // The speed lives in the shaped lower-left shelf, above the factory marker row.
