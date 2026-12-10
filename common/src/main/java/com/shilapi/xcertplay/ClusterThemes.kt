@@ -53,7 +53,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -63,7 +63,7 @@ internal data class ClusterTheme(
      */
     val mapWindow: Pair<Float, Float>? get() = when (layout) {
         Layout.SPLIT, Layout.HYBRID_SPORT, Layout.VAPORWAVE_STEREO, Layout.MUSIC_LOUNGE -> SPLIT_MAP
-        Layout.CENTRE, Layout.FORGED_TOURING, Layout.JUNCTION_LENS -> CENTRE_MAP
+        Layout.CENTRE, Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.OPAL_TOURER -> CENTRE_MAP
         Layout.MUSIC_PANORAMA -> .62f to 1f
         Layout.WOODLAND_RETREAT -> .54f to 1f
         else -> null
@@ -76,7 +76,7 @@ internal data class ClusterTheme(
     }
 
     val requiresAttachedMap: Boolean get() = when (layout) {
-        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS -> true
+        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER -> true
         else -> false
     }
 
@@ -106,6 +106,7 @@ internal object ClusterThemes {
     const val JUNCTION_LENS = "junction-lens"
     const val PANORAMA_GT = "panorama-gt"
     const val RALLY_WORKS = "rally-works"
+    const val OPAL_TOURER = "opal-tourer"
 
     /** The themes built into the app. */
     val builtIn: List<ClusterTheme> = listOf(
@@ -125,6 +126,10 @@ internal object ClusterThemes {
         ClusterTheme(RALLY_WORKS, "Rally Works", ThemeCategory.CONCEPT,
             layout = ClusterTheme.Layout.RALLY_WORKS, text = Color.rgb(250, 239, 217),
             secondary = Color.rgb(198, 190, 174), accent = Color.rgb(234, 164, 72)),
+        ClusterTheme(OPAL_TOURER, "Opal Tourer", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.OPAL_TOURER, face = ClusterTheme.Face.SERIF,
+            text = Color.rgb(252,242,222), secondary = Color.rgb(215,199,176),
+            accent = Color.rgb(236,203,149), charge = Color.rgb(149,225,165)),
         ClusterTheme("mono-line", "Mono Line", ThemeCategory.EVERYDAY, panel = ClusterTheme.Panel.NONE,
             layout = ClusterTheme.Layout.MONO_LINE, accent = Color.rgb(127, 224, 255)),
         ClusterTheme("widget", "Widget Glass", ThemeCategory.TECH, panel = ClusterTheme.Panel.WIDGET,

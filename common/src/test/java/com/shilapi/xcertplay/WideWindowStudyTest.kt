@@ -293,7 +293,7 @@ class WideWindowStudyTest {
             listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,withDock,
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
-                ClusterThemes.RALLY_WORKS to "rally-works")) {
+                ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer")) {
                 val theme = ClusterThemes.byId(id)!!
                 val aperture = theme.projectionWindow
                 assertTrue(aperture.valid && !aperture.full)
@@ -340,8 +340,11 @@ class WideWindowStudyTest {
                 // Compare against the same neutral chrome without readings.
                 unchanged(active,empty,.015f,.77f,.215f,.96f)
                 unchanged(active,empty,.448f,.885f,.577f,.96f)
-                val dockX = if (id == ClusterThemes.PANORAMA_GT) .241f else .734f
-                val dockY = if (id == ClusterThemes.PANORAMA_GT) .753f else .673f
+                val (dockX,dockY) = when (id) {
+                    ClusterThemes.PANORAMA_GT -> .241f to .753f
+                    ClusterThemes.RALLY_WORKS -> .734f to .673f
+                    else -> .792f to .822f
+                }
                 assertEquals(coverColour,pixel(active,dockX,dockY))
                 assertNotEquals(coverColour,pixel(empty,dockX,dockY))
                 listOf(backdrop,active,empty,unmatched).forEach(Bitmap::recycle)

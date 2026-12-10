@@ -166,6 +166,10 @@ internal class ThemedClusterView(
                     ClusterThemeStore.directionsCard(context))
                 return
             }
+            ClusterTheme.Layout.OPAL_TOURER -> {
+                drawOpalTourer(canvas,w,h,showMusic,preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
@@ -1868,10 +1872,10 @@ internal class ThemedClusterView(
         line.color = 0xff425868.toInt(); line.strokeWidth = .002f*h
         canvas.drawLine(0f,top - line.strokeWidth,w,top - line.strokeWidth,line)
         val deck = Path().apply {
-            moveTo(.30f*w,start+.004f*h); lineTo(.714f*w,start+.004f*h)
+            moveTo(.36f*w,start+.004f*h); lineTo(.714f*w,start+.004f*h)
             cubicTo(.655f*w,.704f*h,.63f*w,.904f*h,.595f*w,.922f*h)
             lineTo(.413f*w,.922f*h)
-            cubicTo(.381f*w,.912f*h,.353f*w,.732f*h,.30f*w,start+.004f*h); close()
+            cubicTo(.393f*w,.912f*h,.396f*w,.732f*h,.36f*w,start+.004f*h); close()
         }
         fill.shader = LinearGradient(0f,start,0f,.923f*h,0xff24282f.toInt(),0xff0d1017.toInt(),Shader.TileMode.CLAMP)
         canvas.drawPath(deck,fill)
@@ -1899,7 +1903,7 @@ internal class ThemedClusterView(
         }
         // The OEM EV / speed sign / lane marks are in the lower left, so keep pixels quiet there.
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
-            studioMusic(canvas,RectF(.233f*w,.716f*h,.384f*w,.858f*h),large=false,wave=false)
+            studioMusic(canvas,RectF(.233f*w,.716f*h,.347f*w,.858f*h),large=false,wave=false)
         }
     }
 
@@ -1954,6 +1958,87 @@ internal class ThemedClusterView(
         }
         tripStatus().takeIf { it.isNotEmpty() }?.let {
             studioText(canvas,it,.972f*w,.876f*h,.034f*h,theme.secondary,width=.29f*w,align=Paint.Align.RIGHT)
+        }
+    }
+
+    private fun drawOpalTourer(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val map = theme.projectionWindow
+        if (!preview && attachedMapWindow != map) return
+        val bounds = map.pixels(width,height)
+        fill.shader = LinearGradient(0f,0f,0f,h,
+            intArrayOf(0xff34312d.toInt(),0xff141617.toInt(),0xff0b1012.toInt()),
+            floatArrayOf(0f,.49f,1f),Shader.TileMode.CLAMP)
+        canvas.drawRect(0f,0f,bounds.left.toFloat(),h,fill)
+        canvas.drawRect(bounds.right.toFloat(),0f,w,h,fill)
+        fill.shader = null
+
+        val left = .124f*w
+        val right = .876f*w
+        val y = .475f*h
+        val radius = minOf(.112f*w,.307f*h)
+        fun metalRing(x: Float) {
+            fill.shader = LinearGradient(x-radius,y-radius,x+radius,y+radius,
+                intArrayOf(0xff998777.toInt(),0xff2b2623.toInt(),0xffbbb094.toInt(),0xff594b3e.toInt(),0xffb4a486.toInt()),
+                floatArrayOf(0f,.25f,.48f,.75f,1f),Shader.TileMode.CLAMP)
+            canvas.drawCircle(x,y,radius,fill)
+            fill.shader = LinearGradient(x,y-radius,x,y+radius,0xff232b32.toInt(),0xff0a0e11.toInt(),Shader.TileMode.CLAMP)
+            canvas.drawCircle(x,y,radius*.894f,fill)
+            fill.shader = null
+            line.shader = null; line.strokeWidth = .003f*h; line.color = 0xffd3c2a3.toInt()
+            canvas.drawCircle(x,y,radius*.903f,line)
+            line.color = 0xff565048.toInt()
+            canvas.drawCircle(x,y,radius*.952f,line)
+        }
+        metalRing(left)
+        metalRing(right)
+        val arcStart = 140f
+        val sweep = 260f
+        fun xx(degrees: Float, ratio: Float) = cos(Math.toRadians(degrees.toDouble())).toFloat()*radius*ratio
+        fun yy(degrees: Float, ratio: Float) = sin(Math.toRadians(degrees.toDouble())).toFloat()*radius*ratio
+        for (i in 0..36) {
+            val angle = arcStart + sweep * i / 36f
+            val main = i % 6 == 0
+            val inner = if (main) .71f else .782f
+            line.color = if (main) theme.secondary else 0xff7f7667.toInt()
+            line.strokeWidth = (if (main) .003f else .0015f)*h
+            canvas.drawLine(left+xx(angle,.83f),y+yy(angle,.83f),left+xx(angle,inner),y+yy(angle,inner),line)
+            if (main) {
+                studioText(canvas,(i*5).toString(),left+xx(angle,.61f),y+yy(angle,.61f)+.008f*h,
+                    .028f*h,theme.secondary,align=Paint.Align.CENTER,width=.038f*w)
+            }
+        }
+        snapshot?.speedKph?.takeIf { it.isFinite() && it >= 0f }?.let { speed ->
+            val angle = arcStart + sweep * (speed/180f).coerceAtMost(1f)
+            line.color = theme.accent; line.strokeWidth = .006f*h
+            canvas.drawLine(left+xx(angle,.50f),y+yy(angle,.50f),left+xx(angle,.89f),y+yy(angle,.89f),line)
+        }
+        studioText(canvas,currentRoadSpeed(),left,.516f*h,.155f*h,weight=700,width=.177f*w,align=Paint.Align.CENTER)
+        studioText(canvas,"km/h",left,.561f*h,.036f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+
+        snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { fuel ->
+            val r = radius*.739f
+            line.color = 0xff465048.toInt(); line.strokeWidth = .010f*h
+            canvas.drawArc(right-r,y-r,right+r,y+r,195f,150f,false,line)
+            if (fuel > 0f) {
+                line.color = theme.charge
+                canvas.drawArc(right-r,y-r,right+r,y+r,195f,150f*fuel/100f,false,line)
+            }
+            studioText(canvas,"${fuel.roundToInt()}% fuel",right,.458f*h,.046f*h,
+                theme.text,weight=700,width=.14f*w,align=Paint.Align.CENTER)
+        }
+        snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { range ->
+            studioText(canvas,"${range.roundToInt()} km",right,.55f*h,.039f*h,
+                theme.secondary,width=.15f*w,align=Paint.Align.CENTER)
+        }
+        guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }?.let { next ->
+            val x = .818f*w
+            val a = .042f*h
+            nineArrow(canvas,next,RectF(x,.595f*h,x+a,.595f*h+a),theme.accent)
+            studioText(canvas,distanceLabel(next.distanceMeters),x+a+.009f*w,.634f*h,.03f*h,
+                weight=700,width=.102f*w)
+        }
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            studioMusic(canvas,RectF(.777f*w,.786f*h,.972f*w,.913f*h),large=false,wave=false)
         }
     }
 

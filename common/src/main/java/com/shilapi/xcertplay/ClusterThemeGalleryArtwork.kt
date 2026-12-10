@@ -13,6 +13,7 @@ internal object ClusterThemeGalleryArtwork {
             ClusterThemes.JUNCTION_LENS -> R.drawable.gallery_concept_junction_lens
             ClusterThemes.PANORAMA_GT -> R.drawable.gallery_concept_panorama_gt
             ClusterThemes.RALLY_WORKS -> R.drawable.gallery_concept_rally_works
+            ClusterThemes.OPAL_TOURER -> R.drawable.gallery_concept_opal_tourer
             else -> null
         }
     }
