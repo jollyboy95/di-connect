@@ -16,6 +16,7 @@ import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.View
 import androidx.core.content.ContextCompat
+import com.andrerinas.openheadunit.DiConnectViews
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
 import java.text.NumberFormat
@@ -40,6 +41,14 @@ internal class ThemedClusterView(
     private val connection: ClusterConnection,
     private val preview: Boolean = false,
 ) : View(context) {
+    private var attachedMapWindow = DiConnectViews.MapWindow.FULL
+
+    fun setMapWindow(window: DiConnectViews.MapWindow) {
+        if (attachedMapWindow == window) return
+        attachedMapWindow = window
+        invalidate()
+    }
+
     private var snapshot: GwmVehicleData.Snapshot? = null
     private var guidance: ClusterTurnGuidance? = null
     private var music = ClusterMusicState.Snapshot()
@@ -137,6 +146,33 @@ internal class ThemedClusterView(
             }
             ClusterTheme.Layout.SKYLINE -> {
                 drawSkyline(canvas, showMusic, preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.FORGED_TOURING -> {
+                drawForgedTouring(canvas, w, h, showMusic, preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.JUNCTION_LENS -> {
+                drawJunctionLens(canvas,w,h,showMusic,preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.PANORAMA_GT -> {
+                drawPanoramaGt(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.RALLY_WORKS -> {
+                drawRallyWorks(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.OPAL_TOURER -> {
+                drawOpalTourer(canvas,w,h,showMusic,preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.MATERIAL_MOTION -> {
+                drawMaterialMotion(canvas,w,h,showMusic,preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
                 return
             }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
@@ -1818,6 +1854,433 @@ internal class ThemedClusterView(
         if (showMusic) studioMusic(canvas, RectF(.78f * w, .77f * h, .97f * w, .84f * h), false)
     }
 
+    private fun currentRoadSpeed(): String =
+        snapshot?.speedKph?.takeIf { it.isFinite() && it >= 0f }?.roundToInt()?.toString() ?: "—"
+
+    private fun tripStatus(): String = listOfNotNull(
+        snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { "${it.roundToInt()}% fuel" },
+        snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { "${it.roundToInt()} km" },
+    ).joinToString("  ·  ")
+
+    private fun drawPanoramaGt(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val map = theme.projectionWindow
+        if (!preview && attachedMapWindow != map) return
+        val bounds = map.pixels(width,height)
+        val start = bounds.bottom.toFloat()
+        val top = bounds.top.toFloat()
+        fill.shader = LinearGradient(0f,0f,0f,top,0xff1c2028.toInt(),0xff090f16.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawRect(0f,0f,w,top,fill)
+        fill.shader = LinearGradient(0f,start,0f,h,0xff2b2e34.toInt(),0xff0e1015.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawRect(0f,start,w,h,fill)
+        fill.shader = null
+        line.shader = null
+        line.color = 0xff425868.toInt(); line.strokeWidth = .002f*h
+        canvas.drawLine(0f,top - line.strokeWidth,w,top - line.strokeWidth,line)
+        val deck = Path().apply {
+            moveTo(.36f*w,start+.004f*h); lineTo(.714f*w,start+.004f*h)
+            cubicTo(.655f*w,.704f*h,.63f*w,.904f*h,.595f*w,.922f*h)
+            lineTo(.413f*w,.922f*h)
+            cubicTo(.393f*w,.912f*h,.396f*w,.732f*h,.36f*w,start+.004f*h); close()
+        }
+        fill.shader = LinearGradient(0f,start,0f,.923f*h,0xff24282f.toInt(),0xff0d1017.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawPath(deck,fill)
+        fill.shader = null
+        line.color = 0xff806d55.toInt()
+        canvas.drawPath(deck,line)
+        // Text remains above the lower central READY mark; neutral material can sit underneath it.
+        studioText(canvas,currentRoadSpeed(),.503f*w,.821f*h,.156f*h,weight=700,width=.17f*w,align=Paint.Align.CENTER)
+        studioText(canvas,"km/h",.503f*w,.866f*h,.033f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+        val next = guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
+        if (next != null) {
+            val left = .742f*w
+            val size = .055f*h
+            val y = .708f*h
+            nineArrow(canvas,next,RectF(left,y,left+size,y+size),theme.accent)
+            val cue = listOf(distanceLabel(next.distanceMeters),nineRoad(next))
+                .filter { it.isNotBlank() }.joinToString("  ·  ")
+            studioText(canvas,cue,left+size+.008f*w,.75f*h,.035f*h,weight=700,width=.177f*w)
+        }
+        val trip = tripStatus()
+        if (trip.isNotEmpty()) {
+            studioText(canvas,trip,.954f*w,.816f*h,.036f*h,width=.25f*w,align=Paint.Align.RIGHT)
+            line.color = 0xff806d55.toInt()
+            canvas.drawLine(.738f*w,.848f*h,.955f*w,.848f*h,line)
+        }
+        // The OEM EV / speed sign / lane marks are in the lower left, so keep pixels quiet there.
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            studioMusic(canvas,RectF(.233f*w,.716f*h,.347f*w,.858f*h),large=false,wave=false)
+        }
+    }
+
+    private fun drawRallyWorks(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val map = theme.projectionWindow
+        if (!preview && attachedMapWindow != map) return
+        val start = map.pixels(width,height).right.toFloat()
+        fill.shader = LinearGradient(start,0f,w,h,0xff222829.toInt(),0xff0b1115.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawRect(start,0f,w,h,fill)
+        val shoulder = Path().apply {
+            moveTo(.753f*w,.176f*h); lineTo(.988f*w,.176f*h)
+            lineTo(.988f*w,.791f*h); lineTo(.663f*w,.791f*h); close()
+        }
+        fill.shader = LinearGradient(.67f*w,.20f*h,.99f*w,.80f*h,0xff41413b.toInt(),0xff0e1519.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawPath(shoulder,fill)
+        fill.shader = null
+        line.shader = null; line.color=0xffa39172.toInt(); line.strokeWidth=.003f*h
+        canvas.drawPath(shoulder,line)
+        repeat(3) { i ->
+            val left=(.84f+i*.034f)*w
+            fill.color=when(i) { 0 -> 0xffbc543b.toInt(); 1 -> 0xff9b643c.toInt(); else -> 0xffbdae89.toInt() }
+            val marking = Path().apply {
+                moveTo(left,.09f*h);lineTo(left+.027f*w,.09f*h)
+                lineTo(left+.012f*w,.157f*h);lineTo(left-.015f*w,.157f*h);close()
+            }
+            canvas.drawPath(marking,fill)
+        }
+        studioText(canvas,currentRoadSpeed(),.822f*w,.476f*h,.216f*h,weight=800,width=.18f*w,align=Paint.Align.CENTER)
+        studioText(canvas,"km/h",.822f*w,.511f*h,.038f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+        kwNow()?.takeIf { it.isFinite() }?.let { power ->
+            val magnitude=(kotlin.math.abs(power)/GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW).coerceIn(0f,1f)
+            repeat(8) { i ->
+                fill.color=if ((i+.5f)/8f<=magnitude)
+                    (if(power<0f) 0xff86c9b3.toInt() else theme.accent) else 0xff4a4c45.toInt()
+                val y=(.50f-i*.031f)*h
+                canvas.drawRoundRect(.935f*w,y,.971f*w,y+.02f*h,.005f*h,.005f*h,fill)
+            }
+            studioText(canvas,GwmAndroidAutoClusterView.formatKw(power),.713f*w,.594f*h,
+                .045f*h,theme.secondary,width=.105f*w)
+        }
+        val next=guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
+        if (next != null) {
+            val left=.828f*w
+            val y=.552f*h
+            val size=.053f*h
+            nineArrow(canvas,next,RectF(left,y,left+size,y+size),theme.accent)
+            studioText(canvas,distanceLabel(next.distanceMeters),left+size+.009f*w,.591f*h,.036f*h,
+                width=.115f*w,weight=700)
+        }
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            studioMusic(canvas,RectF(.724f*w,.64f*h,.97f*w,.755f*h),large=false,wave=false)
+        }
+        tripStatus().takeIf { it.isNotEmpty() }?.let {
+            studioText(canvas,it,.972f*w,.876f*h,.034f*h,theme.secondary,width=.29f*w,align=Paint.Align.RIGHT)
+        }
+    }
+
+    private fun drawOpalTourer(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val map = theme.projectionWindow
+        if (!preview && attachedMapWindow != map) return
+        val bounds = map.pixels(width,height)
+        fill.shader = LinearGradient(0f,0f,0f,h,
+            intArrayOf(0xff34312d.toInt(),0xff141617.toInt(),0xff0b1012.toInt()),
+            floatArrayOf(0f,.49f,1f),Shader.TileMode.CLAMP)
+        canvas.drawRect(0f,0f,bounds.left.toFloat(),h,fill)
+        canvas.drawRect(bounds.right.toFloat(),0f,w,h,fill)
+        fill.shader = null
+
+        val left = .124f*w
+        val right = .876f*w
+        val y = .475f*h
+        val radius = minOf(.112f*w,.307f*h)
+        fun metalRing(x: Float) {
+            fill.shader = LinearGradient(x-radius,y-radius,x+radius,y+radius,
+                intArrayOf(0xff998777.toInt(),0xff2b2623.toInt(),0xffbbb094.toInt(),0xff594b3e.toInt(),0xffb4a486.toInt()),
+                floatArrayOf(0f,.25f,.48f,.75f,1f),Shader.TileMode.CLAMP)
+            canvas.drawCircle(x,y,radius,fill)
+            fill.shader = LinearGradient(x,y-radius,x,y+radius,0xff232b32.toInt(),0xff0a0e11.toInt(),Shader.TileMode.CLAMP)
+            canvas.drawCircle(x,y,radius*.894f,fill)
+            fill.shader = null
+            line.shader = null; line.strokeWidth = .003f*h; line.color = 0xffd3c2a3.toInt()
+            canvas.drawCircle(x,y,radius*.903f,line)
+            line.color = 0xff565048.toInt()
+            canvas.drawCircle(x,y,radius*.952f,line)
+        }
+        metalRing(left)
+        metalRing(right)
+        val arcStart = 140f
+        val sweep = 260f
+        fun xx(degrees: Float, ratio: Float) = cos(Math.toRadians(degrees.toDouble())).toFloat()*radius*ratio
+        fun yy(degrees: Float, ratio: Float) = sin(Math.toRadians(degrees.toDouble())).toFloat()*radius*ratio
+        for (i in 0..36) {
+            val angle = arcStart + sweep * i / 36f
+            val main = i % 6 == 0
+            val inner = if (main) .71f else .782f
+            line.color = if (main) theme.secondary else 0xff7f7667.toInt()
+            line.strokeWidth = (if (main) .003f else .0015f)*h
+            canvas.drawLine(left+xx(angle,.83f),y+yy(angle,.83f),left+xx(angle,inner),y+yy(angle,inner),line)
+            if (main) {
+                studioText(canvas,(i*5).toString(),left+xx(angle,.61f),y+yy(angle,.61f)+.008f*h,
+                    .028f*h,theme.secondary,align=Paint.Align.CENTER,width=.038f*w)
+            }
+        }
+        snapshot?.speedKph?.takeIf { it.isFinite() && it >= 0f }?.let { speed ->
+            val angle = arcStart + sweep * (speed/180f).coerceAtMost(1f)
+            line.color = theme.accent; line.strokeWidth = .006f*h
+            canvas.drawLine(left+xx(angle,.50f),y+yy(angle,.50f),left+xx(angle,.89f),y+yy(angle,.89f),line)
+        }
+        studioText(canvas,currentRoadSpeed(),left,.516f*h,.155f*h,weight=700,width=.177f*w,align=Paint.Align.CENTER)
+        studioText(canvas,"km/h",left,.561f*h,.036f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+
+        snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { fuel ->
+            val r = radius*.739f
+            line.color = 0xff465048.toInt(); line.strokeWidth = .010f*h
+            canvas.drawArc(right-r,y-r,right+r,y+r,195f,150f,false,line)
+            if (fuel > 0f) {
+                line.color = theme.charge
+                canvas.drawArc(right-r,y-r,right+r,y+r,195f,150f*fuel/100f,false,line)
+            }
+            studioText(canvas,"${fuel.roundToInt()}% fuel",right,.458f*h,.046f*h,
+                theme.text,weight=700,width=.14f*w,align=Paint.Align.CENTER)
+        }
+        snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { range ->
+            studioText(canvas,"${range.roundToInt()} km",right,.55f*h,.039f*h,
+                theme.secondary,width=.15f*w,align=Paint.Align.CENTER)
+        }
+        guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }?.let { next ->
+            val x = .818f*w
+            val a = .042f*h
+            nineArrow(canvas,next,RectF(x,.595f*h,x+a,.595f*h+a),theme.accent)
+            studioText(canvas,distanceLabel(next.distanceMeters),x+a+.009f*w,.634f*h,.03f*h,
+                weight=700,width=.102f*w)
+        }
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            studioMusic(canvas,RectF(.777f*w,.786f*h,.972f*w,.913f*h),large=false,wave=false)
+        }
+    }
+
+    private fun drawMaterialMotion(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val map = theme.projectionWindow
+        if (!preview && attachedMapWindow != map) return
+        val px = map.pixels(width,height)
+        val edge = px.right.toFloat()
+        val top = px.top.toFloat()
+        val bottom = px.bottom.toFloat()
+        fill.shader = LinearGradient(0f,0f,0f,h,0xff263831.toInt(),0xff0d1716.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawRect(0f,0f,w,top,fill)
+        canvas.drawRect(0f,bottom,w,h,fill)
+        canvas.drawRect(edge,top,w,bottom,fill)
+        fill.shader = null
+
+        val rightBay = Path().apply {
+            moveTo(.791f*w,.14f*h)
+            quadTo(.809f*w,.112f*h,.874f*w,.112f*h)
+            lineTo(.966f*w,.112f*h)
+            quadTo(.989f*w,.119f*h,.989f*w,.184f*h)
+            lineTo(.989f*w,.817f*h)
+            quadTo(.989f*w,.884f*h,.965f*w,.899f*h)
+            lineTo(.693f*w,.899f*h)
+            cubicTo(.735f*w,.818f*h,.697f*w,.415f*h,.791f*w,.14f*h)
+            close()
+        }
+        val clip = canvas.save()
+        canvas.clipRect(edge,0f,w,h)
+        fill.shader = LinearGradient(.75f*w,.16f*h,.97f*w,.9f*h,
+            intArrayOf(0xff365548.toInt(),0xff142a23.toInt(),0xff10211e.toInt()),
+            floatArrayOf(0f,.48f,1f),Shader.TileMode.CLAMP)
+        canvas.drawPath(rightBay,fill)
+        fill.shader = null
+        line.shader = null
+        line.color = 0xff587769.toInt()
+        line.strokeWidth = .0027f*h
+        canvas.drawPath(rightBay,line)
+        studioText(canvas,currentRoadSpeed(),.865f*w,.43f*h,.215f*h,
+            weight=800,width=.177f*w,align=Paint.Align.CENTER)
+        studioText(canvas,"km/h",.865f*w,.475f*h,.039f*h,
+            theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+
+        val next = guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
+        if (next != null) {
+            val card = RectF(.752f*w,.514f*h,.973f*w,.697f*h)
+            fill.shader = LinearGradient(card.left,card.top,card.right,card.bottom,
+                0xff426256.toInt(),0xff263c33.toInt(),Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(card,.051f*h,.051f*h,fill)
+            fill.shader = null
+            val sx=.765f*w
+            val sy=.548f*h
+            val arrow=.075f*h
+            nineArrow(canvas,next,RectF(sx,sy,sx+arrow,sy+arrow),theme.accent)
+            val tx=sx+arrow+.011f*w
+            val room=.963f*w-tx
+            studioText(canvas,distanceLabel(next.distanceMeters),tx,.607f*h,.062f*h,
+                weight=700,width=room)
+            val road=nineRoad(next)
+            if (road.isNotBlank()) studioText(canvas,road,tx,.659f*h,.032f*h,
+                theme.secondary,width=room)
+            journeyLine(next)?.let { summary ->
+                studioText(canvas,summary,.865f*w,.766f*h,.031f*h,theme.secondary,width=.202f*w,
+                    align=Paint.Align.CENTER)
+            }
+        }
+        canvas.restoreToCount(clip)
+
+        // Separate media surface below the map, clear of the stock low-left and centred READY.
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            val box = RectF(.227f*w,.794f*h,.436f*w,.938f*h)
+            fill.color = 0xff23342e.toInt()
+            canvas.drawRoundRect(box,.036f*h,.036f*h,fill)
+            studioMusic(canvas,RectF(.238f*w,.81f*h,.424f*w,.918f*h),large=false,wave=false)
+        }
+    }
+
+    private fun centreWindowAttached(): Boolean =
+        preview || attachedMapWindow == DiConnectViews.MapWindow(ClusterTheme.CENTRE_MAP.first, ClusterTheme.CENTRE_MAP.second)
+
+    /** Stable map and speed, with emphasis changing only inside the right-hand cue bay. */
+    private fun drawJunctionLens(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val fits = centreWindowAttached()
+        fun wing(outer: Float, inward: Float) {
+            // The lens housing is mirrored, but the instruments themselves never are.
+            fun x(fraction: Float) = outer + inward * fraction * w
+            val wing = Path().apply {
+                moveTo(x(.022f), .151f * h)
+                lineTo(x(.175f), .151f * h)
+                cubicTo(x(.213f), .183f * h, x(.224f), .291f * h, x(.248f), .423f * h)
+                quadTo(x(.249f), .455f * h, x(.241f), .493f * h)
+                cubicTo(x(.222f), .602f * h, x(.199f), .729f * h, x(.162f), .771f * h)
+                lineTo(x(.022f), .771f * h)
+                quadTo(x(.009f), .751f * h, x(.009f), .695f * h)
+                lineTo(x(.009f), .223f * h)
+                quadTo(x(.009f), .169f * h, x(.022f), .151f * h)
+                close()
+            }
+            fill.shader = LinearGradient(x(.04f), .162f * h, x(.223f), .755f * h,
+                intArrayOf(0xff3e576d.toInt(), 0xff121f30.toInt(), 0xff0b1521.toInt(), 0xff253c4c.toInt()),
+                floatArrayOf(0f, .34f, .73f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawPath(wing, fill)
+            fill.shader = null
+            val clipped = canvas.save()
+            canvas.clipPath(wing)
+            val facet = Path().apply {
+                moveTo(x(.136f), .15f * h)
+                lineTo(x(.202f), .15f * h)
+                lineTo(x(.252f), .441f * h)
+                lineTo(x(.186f), .768f * h)
+                lineTo(x(.156f), .768f * h)
+                quadTo(x(.228f), .566f * h, x(.225f), .439f * h)
+                quadTo(x(.21f), .276f * h, x(.136f), .15f * h)
+                close()
+            }
+            fill.shader = LinearGradient(0f, .151f * h, 0f, .771f * h,
+                intArrayOf(0xff7897ae.toInt(), 0xff203347.toInt(), 0xff101c29.toInt(), 0xff5a829a.toInt()),
+                floatArrayOf(0f, .23f, .52f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawPath(facet, fill)
+            fill.shader = null
+            line.shader = null
+            line.color = 0xff52738b.toInt()
+            line.strokeWidth = .003f * h
+            canvas.drawPath(wing, line)
+            line.color = 0x8285c8e4.toInt()
+            canvas.drawLine(x(.023f), .755f * h, x(.144f), .755f * h, line)
+            canvas.restoreToCount(clipped)
+        }
+        if (fits) {
+            fill.shader = null; fill.color = Color.rgb(10,18,27)
+            canvas.drawRect(0f,0f,.25f*w,h,fill)
+            canvas.drawRect(.75f*w,0f,w,h,fill)
+            wing(0f, 1f)
+            wing(w, -1f)
+        }
+        val speed = snapshot?.speedKph?.takeIf { it.isFinite() && it >= 0f }?.roundToInt()?.toString() ?: "—"
+        studioText(canvas,speed,.103f*w,.505f*h,.169f*h,weight = 700,width = .173f*w,align = Paint.Align.CENTER)
+        studioText(canvas,"km/h",.103f*w,.561f*h,.035f*h,theme.secondary,width = .12f*w,align = Paint.Align.CENTER)
+        val next = guidance?.takeIf { fits && showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
+        if (next != null) {
+            val near = next.distanceMeters <= 150
+            val left = .792f * w
+            val size = (if (near) .146f else .098f) * h
+            val y = (if (near) .316f else .352f) * h
+            nineArrow(canvas, next, RectF(left, y, left + size, y + size),
+                if (near) theme.accent else theme.text)
+            val tx = left + size + .013f * w
+            val room = .973f * w - tx
+            studioText(canvas, distanceLabel(next.distanceMeters), tx, .459f * h,
+                (if (near) .079f else .059f) * h, weight = 700, width = room)
+            val road = nineRoad(next)
+            if (road.isNotBlank()) studioText(canvas, road, left, .542f * h, .039f * h,
+                theme.secondary, width = .174f * w)
+            journeyLine(next)?.let {
+                studioText(canvas, it, left, .602f * h, .03f * h, theme.secondary, width = .174f * w)
+            }
+        }
+        if (fits && showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            studioMusic(canvas, RectF(.835f * w, .628f * h, .97f * w, .736f * h), large = false, wave = false)
+        }
+    }
+
+    /** Forged Touring: real map surface at centre, integrated vehicle and journey wings. */
+    private fun drawForgedTouring(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val map = theme.projectionWindow
+        val fits = preview || attachedMapWindow == map
+        val bounds = map.pixels(width,height)
+        if (fits) {
+            fill.shader = LinearGradient(0f,0f,0f,h,0xff323c3f.toInt(),0xff0b1116.toInt(),Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,bounds.left.toFloat(),h,fill)
+            canvas.drawRect(bounds.left.toFloat(),0f,w,bounds.top.toFloat(),fill)
+            canvas.drawRect(bounds.left.toFloat(),bounds.bottom.toFloat(),w,h,fill)
+            fill.shader = null
+            line.shader = null; line.strokeWidth = .002f*h; line.color = 0xff78858a.toInt()
+            canvas.drawLine(bounds.left.toFloat(),bounds.top-line.strokeWidth,w,bounds.top-line.strokeWidth,line)
+            canvas.drawLine(bounds.left.toFloat(),bounds.bottom+line.strokeWidth,w,bounds.bottom+line.strokeWidth,line)
+        }
+        val data = snapshot
+        val save = canvas.save()
+        // Compress the original machined housing into its left bay without painting into the map.
+        canvas.clipRect(0f,0f,bounds.left.toFloat(),h)
+        canvas.scale(.925f,1f)
+        ForgedTouringInstrument.draw(canvas,width,height,data?.speedKph,data?.rangeKm,kwNow(),
+            ClusterThemeStore.projectedTextColor(context, theme.text))
+        canvas.restoreToCount(save)
+        if (!fits) return
+        // Compact real-data row above the lower factory indicators. Unknown readings are absent.
+        val footer = listOfNotNull(
+            data?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { "${it.roundToInt()}% fuel" },
+            data?.odometerKm?.takeIf { it.isFinite() && it >= 0f }?.let {
+                "ODO ${NumberFormat.getIntegerInstance().format(it.roundToInt())} km"
+            },
+        )
+        if (footer.isNotEmpty()) {
+            val top = .684f * h
+            fill.shader = LinearGradient(0f, top, 0f, .743f * h,
+                0xff283134.toInt(), 0xff121a1d.toInt(), Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(.068f * w, top, .223f * w, .743f * h, .012f * h, .012f * h, fill)
+            fill.shader = null
+            line.shader = null; line.color = 0xff57646a.toInt(); line.strokeWidth = .002f * h
+            canvas.drawLine(.078f * w, top, .212f * w, top, line)
+            studioText(canvas, footer.joinToString("  ·  "), .146f * w, .723f * h, .026f * h,
+                theme.secondary, width = .146f * w, align = Paint.Align.CENTER)
+        }
+        val next = guidance?.takeIf { showGuidance && it.icon != 0 }
+        if (next != null) {
+            val bay = RectF(.613f*w,.801f*h,.785f*w,.956f*h)
+            val size = .058f*h
+            nineArrow(canvas,next,RectF(bay.left,bay.top,bay.left+size,bay.top+size),theme.accent)
+            val tx = bay.left+size+.012f*w
+            val room = bay.right-tx
+            if (next.distanceMeters >= 0) studioText(canvas,distanceLabel(next.distanceMeters),tx,.847f*h,
+                .037f*h,weight=700,width=room)
+            val road = nineRoad(next)
+            if (road.isNotBlank()) studioText(canvas,road,tx,.885f*h,.03f*h,width=room)
+            journeyLine(next)?.let { studioText(canvas,it,bay.left,.928f*h,.026f*h,
+                theme.secondary,width=bay.width()) }
+        }
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            val dock = Path().apply {
+                moveTo(.788f*w,.97f*h)
+                lineTo(.806f*w,.808f*h)
+                quadTo(.81f*w,.796f*h,.822f*w,.796f*h)
+                lineTo(.989f*w,.796f*h)
+                lineTo(.989f*w,.97f*h)
+                close()
+            }
+            fill.shader = LinearGradient(0f,.795f*h,0f,.97f*h,0xff313b3e.toInt(),0xff11191c.toInt(),Shader.TileMode.CLAMP)
+            canvas.drawPath(dock,fill)
+            fill.shader = null
+            line.shader = null; line.color = 0xff5b686c.toInt(); line.strokeWidth = .0025f*h
+            canvas.drawPath(dock,line)
+            val mediaBox = RectF(.815f*w,.821f*h,.978f*w,.947f*h)
+            studioMusic(canvas,mediaBox,large = false,wave = false)
+        }
+    }
+
     // Studio layouts deliberately share only data helpers, not their instrument geometry.
     // All use already-tested negotiated windows; no full-width video is cropped into a split.
     private fun studioPanel(canvas: Canvas, w: Float, h: Float, centre: Boolean = false) {
@@ -1896,7 +2359,7 @@ internal class ThemedClusterView(
         canvas.restore()
     }
 
-    private fun studioMusic(canvas: Canvas, box: RectF, large: Boolean) {
+    private fun studioMusic(canvas: Canvas, box: RectF, large: Boolean, wave: Boolean = true) {
         noteMusic(box)
         val h = height.toFloat()
         val side = minOf(box.height(), box.width() * (if (large) .48f else .25f))
@@ -1910,7 +2373,15 @@ internal class ThemedClusterView(
             studioText(canvas, it, x, box.top + side * .70f, minOf(.027f * h, side * .23f), theme.secondary, width = tw)
         }
         progress()?.let { done ->
-            wavyProgress(canvas, x, box.right, box.top + side * .88f + .0035f * h, done)
+            val y = box.top + side * .88f + .0035f * h
+            if (wave) wavyProgress(canvas, x, box.right, y, done)
+            else if (box.right > x) {
+                line.shader = null; line.strokeWidth = .005f * h
+                line.color = withAlpha(theme.text, 58)
+                canvas.drawLine(x, y, box.right, y, line)
+                line.color = theme.accent
+                if (done > 0f) canvas.drawLine(x, y, x + (box.right - x) * done, y, line)
+            }
         }
     }
 

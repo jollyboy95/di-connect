@@ -1029,6 +1029,7 @@
     <string name="di_connect_theme_category_night">Noche</string>
     <string name="di_connect_theme_category_signature">Firma</string>
     <string name="di_connect_theme_category_concept">Conceptos</string>
+    <string name="di_connect_theme_concept_art">Imagen conceptual</string>
     <string name="di_connect_theme_category_pets">Mascotas</string>
     <string name="di_connect_update_wrong_signer">Esta descarga no es una versión de Di-Connect firmada con tu clave, así que no se instaló.</string>
     <string name="settings_gwm_hotspot_5ghz">Comprobar la banda del punto de acceso del coche (experimental)</string>

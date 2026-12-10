@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
+import com.andrerinas.openheadunit.DiConnectViews
 import android.graphics.Path
 import android.os.SystemClock
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
@@ -79,7 +81,7 @@ class WideWindowStudyTest {
                 if (comparison) view.draw(canvas) else view.drawWideStage(canvas, widgets, widgets)
                 return bitmap
             }
-            val actual = ClusterThemes.byId(ClusterThemes.WIDE_STAGE)!!
+            val actual = retiredWideStage()
             val proposed = draw(theme = actual, comparison = true)
             val off = draw(widgets = false)
             val idle = draw(active = false)
@@ -145,8 +147,16 @@ class WideWindowStudyTest {
                         drawMediaWingStudy(canvas, withData, withData)
                     }
                     1 -> GenesisTourStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
-                    2 -> RetroSportStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
-                    3 -> ThemedClusterView(app, ClusterThemes.byId(ClusterThemes.SKYLINE)!!,
+                    2 -> {
+                        RetroSportStudy.draw(canvas,w.toFloat(),h.toFloat(),speed,range,kw,ui,instruction)
+                        unchanged(bitmap,reference,.34f,.10f,.75f,.91f)
+                        assertNotEquals(pixel(reference,.10f,.23f),pixel(bitmap,.10f,.23f))
+                        if (!withData) {
+                            unchanged(bitmap,reference,.045f,.405f,.328f,.513f) // no fake route
+                            unchanged(bitmap,reference,.045f,.659f,.328f,.775f) // no idle media
+                        }
+                    }
+                    3 -> ThemedClusterView(app, retiredSkyline(),
                         ClusterConnection.ANDROID_AUTO, preview = true).apply {
                         layout(0,0,w,h)
                         if (withData) {
@@ -156,6 +166,13 @@ class WideWindowStudyTest {
                         }
                         draw(canvas)
                         unchanged(bitmap,reference,.36f,.17f,.73f,.91f)
+                    }
+                    4 -> {
+                        ForgedTouringInstrument.draw(canvas, w, h, speed, range, kw)
+                        unchanged(bitmap,reference,0f,0f,1f,.195f) // upper OEM telltales and gear
+                        unchanged(bitmap,reference,0f,.763f,1f,1f) // lower OEM signs and READY
+                        unchanged(bitmap,reference,.26f,.19f,1f,.77f) // map and provider rail
+                        assertNotEquals(pixel(reference,.14f,.45f), pixel(bitmap,.14f,.45f))
                     }
                 }
                 unchanged(bitmap,reference,.755f,.404f,.99f,.745f) // provider card
@@ -167,7 +184,7 @@ class WideWindowStudyTest {
                 reference.recycle()
                 return bitmap
             }
-            val skyline = ClusterThemes.byId(ClusterThemes.SKYLINE)!!
+            val skyline = retiredSkyline()
             val noWidgets = route.copy(Bitmap.Config.ARGB_8888, true)
             val normalSkyline = ThemedClusterView(app, skyline, ClusterConnection.ANDROID_AUTO, preview = true)
             normalSkyline.layout(0,0,w,h)
@@ -182,6 +199,172 @@ class WideWindowStudyTest {
             val missing = List(4) { sibling(it, false) }
             save("concepts", *siblings.toTypedArray())
             save("concepts-unavailable", *missing.toTypedArray())
+            val forged = listOf(sibling(4, true), sibling(4, false))
+            save("forged-touring-proof", *forged.toTypedArray())
+            forged.forEach(Bitmap::recycle)
+            // Geometry rehearsal only. This simulates the map surface already
+            // being confined to the existing Centre Stage window; no negotiation.
+            val centreReference = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+            Canvas(centreReference).apply {
+                drawColor(Color.rgb(14,21,24))
+                drawBitmap(route,null,Rect(w/4,0,w*3/4,h),null)
+            }
+            val musicSnapshot = ClusterMusicState.Snapshot(media,cover)
+            val centreWindow = DiConnectViews.MapWindow(.25f,.75f)
+            val withDock = centreReference.copy(Bitmap.Config.ARGB_8888,true)
+            ForgedTouringInstrument.draw(Canvas(withDock),w,h,64f,480f,-23f)
+            ForgedTouringProof.drawMediaDock(Canvas(withDock),w,h,centreWindow,musicSnapshot,true)
+            unchanged(withDock,centreReference,.25f,0f,.75f,1f)
+            unchanged(withDock,centreReference,.75f,0f,1f,.49f)
+            unchanged(withDock,centreReference,.75f,.76f,1f,1f)
+            assertEquals(coverColour,pixel(withDock,.804f,.58f))
+            val fullWithDockRequested = route.copy(Bitmap.Config.ARGB_8888,true)
+            ForgedTouringProof.drawMediaDock(Canvas(fullWithDockRequested),w,h,DiConnectViews.MapWindow.FULL,musicSnapshot,true)
+            unchanged(fullWithDockRequested,route,0f,0f,1f,1f)
+            val centreButDisabled = centreReference.copy(Bitmap.Config.ARGB_8888,true)
+            ForgedTouringProof.drawMediaDock(Canvas(centreButDisabled),w,h,centreWindow,musicSnapshot,false)
+            unchanged(centreButDisabled,centreReference,0f,0f,1f,1f)
+            ForgedTouringProof.drawMediaDock(Canvas(centreButDisabled),w,h,centreWindow,ClusterMusicState.Snapshot(),true)
+            unchanged(centreButDisabled,centreReference,0f,0f,1f,1f)
+            ForgedTouringInstrument.draw(Canvas(fullWithDockRequested),w,h,64f,480f,-23f)
+            save("forged-window-geometry",fullWithDockRequested,withDock)
+            val forgedTheme = ClusterThemes.byId(ClusterThemes.FORGED_TOURING)!!
+            assertEquals(ClusterTheme.FORGED_WINDOW, forgedTheme.projectionWindow)
+            val forgeBounds = forgedTheme.projectionWindow.pixels(w,h)
+            val forgeReference = base.copy(Bitmap.Config.ARGB_8888,true)
+            Canvas(forgeReference).apply {
+                drawColor(Color.BLACK)
+                drawBitmap(route,null,android.graphics.Rect(forgeBounds.left,forgeBounds.top,
+                    forgeBounds.right,forgeBounds.bottom),null)
+            }
+            assertTrue(forgedTheme.availableFor(ClusterConnection.ANDROID_AUTO))
+            assertTrue(!forgedTheme.availableFor(ClusterConnection.CARPLAY))
+            fun candidate(source: Bitmap, withData: Boolean, window: DiConnectViews.MapWindow): Bitmap {
+                val bitmap = source.copy(Bitmap.Config.ARGB_8888, true)
+                ThemedClusterView(app, forgedTheme, ClusterConnection.ANDROID_AUTO).apply {
+                    layout(0,0,w,h)
+                    setMapWindow(window)
+                    if (withData) setSnapshot(snapshot)
+                    // The actual onDraw honours the user settings; explicit preview
+                    // states below also exercise nav/media without changing preferences.
+                    draw(Canvas(bitmap))
+                }
+                return bitmap
+            }
+            val centreComposite = (forgeReference.copy(Bitmap.Config.ARGB_8888,true)).also { bitmap ->
+                ThemedClusterView(app, forgedTheme, ClusterConnection.ANDROID_AUTO, preview = true).apply {
+                    layout(0,0,w,h)
+                    setSnapshot(snapshot)
+                    setGuidance(turn)
+                    setPreviewMusic(musicSnapshot)
+                    draw(Canvas(bitmap))
+                }
+            }
+            val emptyComposite = candidate(forgeReference,false,forgedTheme.projectionWindow)
+            val beforeReconnect = candidate(route,true,DiConnectViews.MapWindow.FULL)
+            for (composite in listOf(centreComposite,emptyComposite)) {
+                val pixelCount = forgeBounds.width*forgeBounds.height
+                val expected = IntArray(pixelCount)
+                val actual = IntArray(pixelCount)
+                forgeReference.getPixels(expected,0,forgeBounds.width,forgeBounds.left,forgeBounds.top,
+                    forgeBounds.width,forgeBounds.height)
+                composite.getPixels(actual,0,forgeBounds.width,forgeBounds.left,forgeBounds.top,
+                    forgeBounds.width,forgeBounds.height)
+                assertTrue("Forged must not paint into any attached map pixel",expected.contentEquals(actual))
+            }
+            unchanged(beforeReconnect,route,.25f,0f,1f,1f)
+            // The stock EV, speed sign and lane indicator occupy the lower left on H7.
+            // Decoration is allowed behind them; app telemetry must not enter that area.
+            unchanged(centreComposite,emptyComposite,.015f,.77f,.243f,.93f)
+            assertEquals(coverColour,pixel(centreComposite,.823f,.852f))
+            assertNotEquals(coverColour,pixel(emptyComposite,.823f,.852f))
+            save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
+            val lens = ClusterThemes.byId(ClusterThemes.JUNCTION_LENS)!!
+            fun junction(metres: Int, playing: Boolean = true): Bitmap {
+                val bitmap = centreReference.copy(Bitmap.Config.ARGB_8888,true)
+                ThemedClusterView(app,lens,ClusterConnection.ANDROID_AUTO,preview = true).apply {
+                    layout(0,0,w,h)
+                    setSnapshot(snapshot)
+                    if (metres >= 0) setGuidance(turn.copy(distanceMeters = metres,
+                        arrivalEpochSeconds = 1_800_000_000L))
+                    if (playing) setPreviewMusic(musicSnapshot)
+                    draw(Canvas(bitmap))
+                }
+                return bitmap
+            }
+            val cruise = junction(800)
+            val near = junction(80)
+            val idleLens = junction(-1, playing = false)
+            for (frame in listOf(cruise,near,idleLens)) unchanged(frame,centreReference,.25f,0f,.75f,1f)
+            unchanged(cruise,near,0f,0f,.25f,1f) // speed and the whole instrument remain fixed
+            assertTrue((.38f*h).toInt().until((.70f*h).toInt()).any { y ->
+                (.78f*w).toInt().until((.981f*w).toInt()).any { x -> cruise.getPixel(x,y) != near.getPixel(x,y) }
+            })
+            assertEquals(coverColour,pixel(cruise,.846f,.66f))
+            assertEquals(coverColour,pixel(near,.846f,.66f))
+            assertNotEquals(coverColour,pixel(idleLens,.846f,.66f))
+            save("junction-lens-candidate",cruise,near,idleLens)
+            listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,forgeReference,withDock,
+                fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
+            for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
+                ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer",
+                ClusterThemes.MATERIAL_MOTION to "material-motion")) {
+                val theme = ClusterThemes.byId(id)!!
+                val aperture = theme.projectionWindow
+                assertTrue(aperture.valid && !aperture.full)
+                assertTrue(theme.availableFor(ClusterConnection.ANDROID_AUTO))
+                assertTrue(!theme.availableFor(ClusterConnection.CARPLAY))
+                val bounds = aperture.pixels(w,h)
+                val backdrop = base.copy(Bitmap.Config.ARGB_8888,true).apply {
+                    Canvas(this).apply {
+                        drawColor(Color.BLACK)
+                        val clipped = save()
+                        clipRect(bounds.left,bounds.top,bounds.right,bounds.bottom)
+                        drawBitmap(route,null,android.graphics.Rect(bounds.left,bounds.top,
+                            bounds.right,bounds.bottom),null)
+                        restoreToCount(clipped)
+                    }
+                }
+                fun luxury(active: Boolean, preview: Boolean, source: Bitmap): Bitmap {
+                    val frame = source.copy(Bitmap.Config.ARGB_8888,true)
+                    ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=preview).apply {
+                        layout(0,0,w,h)
+                        if (active) {
+                            setSnapshot(snapshot)
+                            setGuidance(turn)
+                            setPreviewMusic(musicSnapshot)
+                        }
+                        draw(Canvas(frame))
+                    }
+                    return frame
+                }
+                val active = luxury(true,true,backdrop)
+                val empty = luxury(false,true,backdrop)
+                val unmatched = luxury(true,false,route)
+                // Save the diagnostics before asserting; a regression still gets its own render.
+                save("$name-candidate",active,empty,unmatched)
+                val expected = IntArray(bounds.width * bounds.height)
+                val observed = IntArray(expected.size)
+                backdrop.getPixels(expected,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
+                for (frame in listOf(active,empty)) {
+                    frame.getPixels(observed,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
+                    val differentAt = expected.indices.firstOrNull { expected[it] != observed[it] }
+                    assertTrue("$name painted into the actual map at index $differentAt", differentAt == null)
+                }
+                unchanged(unmatched,route,0f,0f,1f,1f)
+                // Compare against the same neutral chrome without readings.
+                unchanged(active,empty,.015f,.77f,.215f,.96f)
+                unchanged(active,empty,.448f,.885f,.577f,.96f)
+                val (dockX,dockY) = when (id) {
+                    ClusterThemes.PANORAMA_GT -> .241f to .753f
+                    ClusterThemes.RALLY_WORKS -> .734f to .673f
+                    ClusterThemes.MATERIAL_MOTION -> .249f to .845f
+                    else -> .792f to .822f
+                }
+                assertEquals(coverColour,pixel(active,dockX,dockY))
+                assertNotEquals(coverColour,pixel(empty,dockX,dockY))
+                listOf(backdrop,active,empty,unmatched).forEach(Bitmap::recycle)
+            }
             (siblings + missing).forEach(Bitmap::recycle)
             save("compare",horizon,panorama,proposed)
             save("states",placeholder,off,idle)
@@ -190,3 +373,10 @@ class WideWindowStudyTest {
         cover.recycle()
     }
 }
+
+
+internal fun retiredWideStage() = ClusterTheme(ClusterThemes.WIDE_STAGE, "Wide Stage", ThemeCategory.CONCEPT,
+    layout = ClusterTheme.Layout.WIDE_STAGE, accent = Color.rgb(117, 219, 240), surface = Color.rgb(12, 23, 38))
+
+internal fun retiredSkyline() = ClusterTheme(ClusterThemes.SKYLINE, "Skyline", ThemeCategory.CONCEPT,
+    layout = ClusterTheme.Layout.SKYLINE, accent = Color.rgb(115, 216, 255), surface = Color.rgb(8, 17, 27))

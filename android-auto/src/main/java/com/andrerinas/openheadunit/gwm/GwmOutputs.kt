@@ -143,12 +143,20 @@ internal object GwmOutputs {
         // A split theme's map fills only its window of the panel; the theme draws the rest.
         val window = GwmClusterProfile.declaredWindow
         val panel = sizeOf(display)
+        val sizedPanel = panel.x > 0 && panel.y > 0
         root.addView(mapView(app, displayContext, display, profile),
-            if (window.full || panel.x <= 0) FrameLayout.LayoutParams(-1, -1)
-            else FrameLayout.LayoutParams((panel.x * window.width).toInt(), -1).apply { leftMargin = (panel.x * window.left).toInt() })
+            if (window.full || !sizedPanel) FrameLayout.LayoutParams(-1, -1)
+            else {
+                val bounds = window.pixels(panel.x,panel.y)
+                FrameLayout.LayoutParams(bounds.width, if (window.top == 0f && window.bottom == 1f) -1 else bounds.height).apply {
+                    leftMargin = bounds.left
+                    topMargin = bounds.top
+                }
+            })
         if (gwm.styledLayer) {
             val dplay = com.andrerinas.openheadunit.DiConnectViews.cluster?.invoke(displayContext)
             if (dplay != null) {
+                dplay.setMapWindow(if (sizedPanel) window else com.andrerinas.openheadunit.DiConnectViews.MapWindow.FULL)
                 root.addView(dplay.view, FrameLayout.LayoutParams(-1, -1))
                 dplayLayer = dplay
                 dplayLayerNavCard = gwm.navCard

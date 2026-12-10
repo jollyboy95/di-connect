@@ -1041,6 +1041,7 @@
     <string name="di_connect_theme_category_night">Ніч</string>
     <string name="di_connect_theme_category_signature">Фірмові</string>
     <string name="di_connect_theme_category_concept">Концепти</string>
+    <string name="di_connect_theme_concept_art">Концепт-арт</string>
     <string name="di_connect_theme_category_pets">Улюбленці</string>
     <string name="di_connect_update_wrong_signer">Це завантаження не є збіркою Di-Connect, підписаною вашим ключем, тому його не встановлено.</string>
     <string name="settings_gwm_hotspot_5ghz">Перевіряти діапазон точки доступу авто (експериментально)</string>

@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 
 /**
  * Original instrument-first retro sport composition. Draws within an explicit safe envelope;
- * the right-hand provider card and the cluster's lower factory indicators are not obscured.
+ * the central route, right-hand provider card and lower factory indicators stay clear.
  */
 internal object RetroSportStudy {
     private val panel = Color.rgb(19, 24, 23)
@@ -42,7 +42,7 @@ internal object RetroSportStudy {
         if (!w.isFinite() || !h.isFinite() || w <= 0f || h <= 0f) return
         val saved = canvas.save()
         // Never occupy the Google card or any of the low factory telltales/gear/READY slots.
-        canvas.clipRect(.058f * w, .16f * h, .715f * w, .788f * h)
+        canvas.clipRect(.038f * w, .148f * h, .337f * w, .788f * h)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val label = TextPaint(Paint.ANTI_ALIAS_FLAG)
         fun box(l: Float, t: Float, r: Float, b: Float) = RectF(l * w, t * h, r * w, b * h)
@@ -65,25 +65,23 @@ internal object RetroSportStudy {
             canvas.drawText(visible, x, y, label)
         }
 
-        val speedBox = box(.065f, .18f, .318f, .765f)
+        val speedBox = box(.045f, .16f, .329f, .384f)
         card(speedBox)
-        val sx = speedBox.left + .037f * h
-        val sw = speedBox.right - .035f * h - sx
-        type("ROAD SPEED", sx, .285f * h, .033f, muted, sw, true)
+        val sx = speedBox.left + .028f * h
+        val sw = speedBox.right - .027f * h - sx
+        type("ROAD SPEED", sx, .209f * h, .025f, muted, sw, true)
         val speed = speedKph?.takeIf { it.isFinite() && it >= 0f }?.roundToInt()?.toString() ?: "—"
-        type(speed, sx, .505f * h, .205f, lime, sw, true)
-        type("km/h", sx, .571f * h, .040f, text, sw)
+        type(speed, sx, .332f * h, .125f, lime, sw * .60f, true)
+        type("km/h", sx + sw * .63f, .294f * h, .029f, text, sw * .37f)
         rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let {
-            fill.color = edge
-            canvas.drawRect(sx, .62f * h, speedBox.right - .035f * h, .623f * h, fill)
-            type("RANGE  ${it.roundToInt()} km", sx, .70f * h, .037f, text, sw, true)
+            type("${it.roundToInt()} km range", sx + sw * .63f, .342f * h, .021f, muted, sw * .37f, true)
         }
 
         next?.takeIf { it.icon != 0 && (it.distanceMeters >= 0 || it.road.isNotBlank()) }?.let { guidance ->
-            val nav = box(.338f, .18f, .709f, .344f)
+            val nav = box(.045f, .398f, .329f, .518f)
             card(nav)
             val pad = .027f * h
-            val glyphSize = .099f * h
+            val glyphSize = .073f * h
             val left = nav.left + pad
             if (drawTurnGlyph != null) {
                 val top = nav.centerY() - glyphSize * .5f
@@ -101,12 +99,12 @@ internal object RetroSportStudy {
                     "${scaled / 10}.${scaled % 10} km"
                 }
             }
-            type(distance ?: "NEXT TURN", tx, .251f * h, .046f, lime, tw, true)
-            if (guidance.road.isNotBlank()) type(guidance.road, tx, .305f * h, .032f, text, tw)
+            type(distance ?: "NEXT TURN", tx, .449f * h, .035f, lime, tw, true)
+            if (guidance.road.isNotBlank()) type(guidance.road, tx, .489f * h, .026f, text, tw)
         }
 
         val power = powerKw?.takeIf(Float::isFinite)
-        val powerBox = box(.338f, .36f, .709f, .568f)
+        val powerBox = box(.045f, .532f, .329f, .641f)
         card(powerBox)
         val px = powerBox.left + .027f * h
         val right = powerBox.right - .027f * h
@@ -114,33 +112,33 @@ internal object RetroSportStudy {
         val half = (right - px) / 2f
         val steps = 8
         val pitch = half / steps
-        type("CHARGE", px, .418f * h, .032f, regen, right - px, true)
+        type("CHARGE", px, .568f * h, .024f, regen, (right - px) * .32f, true)
         if (power != null) {
-            type(GwmAndroidAutoClusterView.formatKw(power), mid - .063f * h, .418f * h, .032f, text,
-                half * .65f, true)
+            type(GwmAndroidAutoClusterView.formatKw(power), px + (right - px) * .36f, .568f * h, .024f, text,
+                (right - px) * .31f, true)
         }
-        type("POWER", right - .116f * h, .418f * h, .032f, lime, .116f * h, true)
+        type("POWER", px + (right - px) * .72f, .568f * h, .024f, lime, (right - px) * .28f, true)
         val active = power?.let {
             ceil((abs(it) / GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW).coerceAtMost(1f) * steps).toInt()
         } ?: 0
         for (i in 0 until steps) {
-            val top = (.506f - i * .006f) * h
+            val top = (.611f - i * .0035f) * h
             val offset = (i + .14f) * pitch
             val segment = pitch * .72f
             fill.color = if (power != null && power < 0 && i < active) regen else dormant
-            canvas.drawRect(mid - offset - segment, top, mid - offset, .539f * h, fill)
+            canvas.drawRect(mid - offset - segment, top, mid - offset, .624f * h, fill)
             fill.color = if (power != null && power > 0 && i < active) lime else dormant
-            canvas.drawRect(mid + offset, top, mid + offset + segment, .539f * h, fill)
+            canvas.drawRect(mid + offset, top, mid + offset + segment, .624f * h, fill)
         }
 
         val title = music.info.title?.takeIf { it.isNotBlank() }
         val artist = music.info.artist?.takeIf { it.isNotBlank() }
         if (title != null || artist != null) {
-            val media = box(.338f, .589f, .709f, .765f)
+            val media = box(.045f, .655f, .329f, .778f)
             card(media)
             val artX = media.left + .024f * h
-            val artTop = media.top + .022f * h
-            val artSize = .131f * h
+            val artTop = media.top + .016f * h
+            val artSize = .090f * h
             val artwork = music.artwork?.takeUnless(Bitmap::isRecycled)
             val artBox = RectF(artX, artTop, artX + artSize, artTop + artSize)
             if (artwork != null) {
@@ -151,12 +149,12 @@ internal object RetroSportStudy {
             } else {
                 fill.color = dormant
                 canvas.drawRect(artBox, fill)
-                type("♪", artX + .047f * h, artTop + .091f * h, .064f, lime, artSize)
+                type("♪", artX + .029f * h, artTop + .067f * h, .046f, lime, artSize)
             }
             val tx = artBox.right + .026f * h
             val tw = media.right - .024f * h - tx
-            type(title ?: artist.orEmpty(), tx, .663f * h, .045f, text, tw, true)
-            if (title != null && artist != null) type(artist, tx, .719f * h, .031f, muted, tw)
+            type(title ?: artist.orEmpty(), tx, .705f * h, .035f, text, tw, true)
+            if (title != null && artist != null) type(artist, tx, .748f * h, .025f, muted, tw)
         }
         canvas.restoreToCount(saved)
     }

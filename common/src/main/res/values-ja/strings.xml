@@ -1145,6 +1145,7 @@
     <string name="di_connect_theme_category_night">ナイト</string>
     <string name="di_connect_theme_category_signature">シグネチャー</string>
     <string name="di_connect_theme_category_concept">コンセプト</string>
+    <string name="di_connect_theme_concept_art">コンセプト画像</string>
     <string name="di_connect_theme_category_pets">ペット</string>
     <string name="di_connect_update_wrong_signer">このダウンロードはあなたの鍵で署名された Di-Connect ではないため、インストールしませんでした。</string>
     <string name="settings_gwm_hotspot_5ghz">車のホットスポットの帯域を確認（実験的機能）</string>

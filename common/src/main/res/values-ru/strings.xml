@@ -1029,6 +1029,7 @@
     <string name="di_connect_theme_category_night">Ночь</string>
     <string name="di_connect_theme_category_signature">Фирменные</string>
     <string name="di_connect_theme_category_concept">Концепты</string>
+    <string name="di_connect_theme_concept_art">Концепт-арт</string>
     <string name="di_connect_theme_category_pets">Питомцы</string>
     <string name="di_connect_update_wrong_signer">Эта загрузка не является сборкой Di-Connect, подписанной вашим ключом, поэтому она не установлена.</string>
     <string name="settings_gwm_hotspot_5ghz">Проверять диапазон точки доступа автомобиля (экспериментально)</string>

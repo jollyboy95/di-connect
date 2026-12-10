@@ -31,8 +31,7 @@ internal object DiConnectPlayViews {
         DiConnectViews.cluster = { displayContext -> ClusterLayer(displayContext, app) }
         DiConnectViews.clusterDirectionsWanted = { NavDemo.active || ClusterThemeStore.directionsCard(app) }
         DiConnectViews.clusterMapWindow = { context ->
-            ClusterThemeStore.selected(context, ClusterConnection.ANDROID_AUTO).mapWindow
-                ?.let { DiConnectViews.MapWindow(it.first, it.second) } ?: DiConnectViews.MapWindow.FULL
+            ClusterThemeStore.selected(context, ClusterConnection.ANDROID_AUTO).projectionWindow
         }
         DiConnectViews.hud = { displayContext, anchor -> HudLayer(displayContext, anchor) }
         DiConnectViews.hudTestLabel = { it.getString(com.shilapi.xcertplay.host.R.string.settings_gwm_hud_test) }
@@ -78,6 +77,8 @@ internal object DiConnectPlayViews {
         override val view: View get() = hud
 
         init { GwmVehicleData.addListener(app, vehicle) }
+
+        override fun setMapWindow(window: DiConnectViews.MapWindow) { hud.setMapWindow(window) }
 
         override fun setGuidance(guidance: DiConnectViews.Guidance?) {
             // The parked preview replaces real guidance while it runs.

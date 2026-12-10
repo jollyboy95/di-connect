@@ -31,7 +31,7 @@ class ClusterThemesRenderTest {
         val output = File("build/reports/gwm-cluster/themes").apply { mkdirs() }
         val catalogue = sequenceOf(File("../_integration/themes.json"), File("_integration/themes.json"))
             .first { it.isFile }.readText().let(ThemePacks::parse)
-        val renderThemes = (ClusterThemes.builtIn + catalogue).distinctBy { it.id }
+        val renderThemes = (ClusterThemes.builtIn + catalogue + retiredWideStage() + retiredSkyline()).distinctBy { it.id }
         for (connection in ClusterConnection.entries) for (theme in renderThemes.filter { it.availableFor(connection) }) {
             if (theme.native != null) continue
             val view = ThemedClusterView(context, theme, connection, preview = true)
@@ -50,7 +50,10 @@ class ClusterThemesRenderTest {
             }
             var drawn = 0
             for (y in 0 until height step 4) for (x in 0 until width / 3 step 4) if (bitmap.getPixel(x, y) != background) drawn++
-            assertTrue("${theme.id} on $connection draws its instruments", drawn > 500)
+            if (theme.layout in setOf(ClusterTheme.Layout.RALLY_WORKS, ClusterTheme.Layout.MATERIAL_MOTION)) {
+                assertNotEquals("${theme.id} draws its instrument wing at right", background,
+                    bitmap.getPixel((width * .85f).toInt(), (height * .52f).toInt()))
+            } else assertTrue("${theme.id} on $connection draws its instruments", drawn > 500)
             // Google's card is hidden with the turn-card flag, so every Android Auto theme draws
             // Di-Connect's own directions somewhere; nothing needs keeping clear for Google.
             if (connection == ClusterConnection.ANDROID_AUTO && theme.layout == ClusterTheme.Layout.WIDE_STAGE) {
@@ -63,7 +66,7 @@ class ClusterThemesRenderTest {
                     bitmap.getPixel((width * .50f).toInt(), (height * .08f).toInt()))
                 assertEquals("Skyline keeps the right provider area clear", background,
                     bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
-            } else if (connection == ClusterConnection.ANDROID_AUTO && theme.dim == 0 && theme.mapWindow == null &&
+            } else if (connection == ClusterConnection.ANDROID_AUTO && theme.dim == 0 && theme.projectionWindow.full &&
                 theme.layout != ClusterTheme.Layout.BAVARIAN && theme.layout != ClusterTheme.Layout.MUSIC_LOUNGE &&
                 theme.layout !in conceptLayouts) {
                 assertNotEquals("${theme.id} draws directions on the right", background,

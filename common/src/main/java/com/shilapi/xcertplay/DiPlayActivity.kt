@@ -7248,10 +7248,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun chooseTheme(theme: ClusterTheme, connection: ClusterConnection) {
-        val before = ClusterThemeStore.selected(this, ClusterConnection.ANDROID_AUTO).mapWindow
+        val before = ClusterThemeStore.selected(this, ClusterConnection.ANDROID_AUTO).projectionWindow
         ClusterThemeStore.select(this, connection, theme.id)
         // Android Auto's map is sized when it connects: a split theme needs a reconnect.
-        if (ClusterThemeStore.selected(this, ClusterConnection.ANDROID_AUTO).mapWindow != before)
+        if (ClusterThemeStore.selected(this, ClusterConnection.ANDROID_AUTO).projectionWindow != before)
             android.widget.Toast.makeText(this, getString(R.string.di_connect_theme_split_reconnect), android.widget.Toast.LENGTH_LONG).show()
         render()
     }
@@ -7269,6 +7269,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             contentDescription = theme.name
             setOnClickListener { chooseTheme(theme, connection) }
         }
+        val conceptArt = ClusterThemeGalleryArtwork.drawableFor(theme.id, connection)
         card.addView(ImageView(this).apply {
             adjustViewBounds = true
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -7278,11 +7279,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
             }
             clipToOutline = true
-            val ready = ClusterThemePreview.cached(theme, connection)
-            if (ready != null) setImageBitmap(ready) else {
-                // An 8:3 frame holds the place; each picture is drawn in its own turn after the page shows.
-                setImageDrawable(GradientDrawable().apply { setColor(BUTTON); setSize(720, 270) })
-                this@DiPlayActivity.handler.post { setImageBitmap(ClusterThemePreview.bitmap(this@DiPlayActivity, theme, connection)) }
+            if (conceptArt != null) {
+                setImageResource(conceptArt)
+            } else {
+                val ready = ClusterThemePreview.cached(theme, connection)
+                if (ready != null) setImageBitmap(ready) else {
+                    // An 8:3 frame holds the place while an unillustrated theme renders its preview.
+                    setImageDrawable(GradientDrawable().apply { setColor(BUTTON); setSize(720, 270) })
+                    this@DiPlayActivity.handler.post { setImageBitmap(ClusterThemePreview.bitmap(this@DiPlayActivity, theme, connection)) }
+                }
             }
         }, LinearLayout.LayoutParams(-1, -2))
         val pinned = theme.id in favourites
@@ -7327,6 +7332,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             gravity = Gravity.CENTER_VERTICAL
             addView(column().apply {
                 addView(label(theme.name, 17, TEXT, true))
+                if (conceptArt != null) addView(label(getString(R.string.di_connect_theme_concept_art), 13, MUTED, false))
                 if (selected) addView(label(getString(R.string.di_connect_theme_in_use), 14, ACCENT, true))
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(favourite, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(6) })

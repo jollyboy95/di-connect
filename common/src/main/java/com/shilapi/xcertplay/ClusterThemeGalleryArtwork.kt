@@ -1,0 +1,21 @@
+package com.shilapi.xcertplay
+
+import androidx.annotation.DrawableRes
+import com.shilapi.xcertplay.host.R
+
+/** Approved design art for the gallery only. Never used for the live renderer. */
+internal object ClusterThemeGalleryArtwork {
+    @DrawableRes
+    fun drawableFor(themeId: String, connection: ClusterConnection): Int? {
+        if (connection != ClusterConnection.ANDROID_AUTO) return null
+        return when (themeId) {
+            ClusterThemes.FORGED_TOURING -> R.drawable.gallery_concept_forged_touring
+            ClusterThemes.JUNCTION_LENS -> R.drawable.gallery_concept_junction_lens
+            ClusterThemes.PANORAMA_GT -> R.drawable.gallery_concept_panorama_gt
+            ClusterThemes.RALLY_WORKS -> R.drawable.gallery_concept_rally_works
+            ClusterThemes.OPAL_TOURER -> R.drawable.gallery_concept_opal_tourer
+            ClusterThemes.MATERIAL_MOTION -> R.drawable.gallery_concept_material_motion
+            else -> null
+        }
+    }
+}

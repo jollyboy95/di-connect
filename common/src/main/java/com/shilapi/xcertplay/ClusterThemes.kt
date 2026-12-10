@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import java.io.File
+import com.andrerinas.openheadunit.DiConnectViews
 
 /** Which projection a cluster theme is drawn for. Each keeps its own choice. */
 internal enum class ClusterConnection { ANDROID_AUTO, CARPLAY }
@@ -52,7 +53,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -62,13 +63,26 @@ internal data class ClusterTheme(
      */
     val mapWindow: Pair<Float, Float>? get() = when (layout) {
         Layout.SPLIT, Layout.HYBRID_SPORT, Layout.VAPORWAVE_STEREO, Layout.MUSIC_LOUNGE -> SPLIT_MAP
-        Layout.CENTRE -> CENTRE_MAP
+        Layout.CENTRE, Layout.JUNCTION_LENS, Layout.OPAL_TOURER -> CENTRE_MAP
         Layout.MUSIC_PANORAMA -> .62f to 1f
         Layout.WOODLAND_RETREAT -> .54f to 1f
         else -> null
     }
 
-    val androidAutoExclusive: Boolean get() = layout == Layout.WIDE_STAGE || layout == Layout.SKYLINE
+    val projectionWindow: DiConnectViews.MapWindow get() = when (layout) {
+        Layout.FORGED_TOURING -> FORGED_WINDOW
+        Layout.MATERIAL_MOTION -> MATERIAL_MOTION_WINDOW
+        Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
+        Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW
+        else -> mapWindow?.let { DiConnectViews.MapWindow(it.first, it.second) } ?: DiConnectViews.MapWindow.FULL
+    }
+
+    val requiresAttachedMap: Boolean get() = when (layout) {
+        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION -> true
+        else -> false
+    }
+
+    val androidAutoExclusive: Boolean get() = layout == Layout.WIDE_STAGE || layout == Layout.SKYLINE || requiresAttachedMap
 
     fun availableFor(connection: ClusterConnection) =
         (native == null || native == connection) &&
@@ -79,6 +93,10 @@ internal data class ClusterTheme(
         val SPLIT_MAP = .5f to 1f
         /** Centre stage: dials either side, the map through the middle half, like the car's own cluster. */
         val CENTRE_MAP = .25f to .75f
+        val FORGED_WINDOW = DiConnectViews.MapWindow(.233f, 1f, .13f, .77f)
+        val MATERIAL_MOTION_WINDOW = DiConnectViews.MapWindow(0f, .69f, .13f, .77f)
+        val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
+        val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)
     }
 }
 
@@ -88,15 +106,39 @@ internal object ClusterThemes {
     const val CO_PILOT = "co-pilot"
     const val WIDE_STAGE = "wide-stage"
     const val SKYLINE = "skyline"
+    const val FORGED_TOURING = "forged-touring"
+    const val JUNCTION_LENS = "junction-lens"
+    const val PANORAMA_GT = "panorama-gt"
+    const val RALLY_WORKS = "rally-works"
+    const val OPAL_TOURER = "opal-tourer"
+    const val MATERIAL_MOTION = "material-motion"
 
     /** The themes built into the app. */
     val builtIn: List<ClusterTheme> = listOf(
         ClusterTheme(MODERN, "Modern", ThemeCategory.EVERYDAY, native = ClusterConnection.ANDROID_AUTO),
         ClusterTheme(GLASS, "Glass", ThemeCategory.EVERYDAY, native = ClusterConnection.CARPLAY),
-        ClusterTheme(WIDE_STAGE, "Wide Stage", ThemeCategory.CONCEPT, layout = ClusterTheme.Layout.WIDE_STAGE,
-            accent = Color.rgb(117, 219, 240), surface = Color.rgb(12, 23, 38)),
-        ClusterTheme(SKYLINE, "Skyline", ThemeCategory.CONCEPT, layout = ClusterTheme.Layout.SKYLINE,
-            accent = Color.rgb(115, 216, 255), surface = Color.rgb(8, 17, 27)),
+        ClusterTheme(FORGED_TOURING, "Forged Touring", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.FORGED_TOURING, text = Color.rgb(247, 248, 238),
+            secondary = Color.rgb(186, 200, 202), accent = Color.rgb(162, 238, 121),
+            charge = Color.rgb(128, 221, 192), surface = Color.rgb(17, 25, 29)),
+        ClusterTheme(JUNCTION_LENS, "Junction Lens", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.JUNCTION_LENS, text = Color.rgb(235, 246, 253),
+            secondary = Color.rgb(179, 200, 217), accent = Color.rgb(103, 214, 245),
+            surface = Color.rgb(14, 25, 37)),
+        ClusterTheme(PANORAMA_GT, "Panorama GT", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.PANORAMA_GT, text = Color.rgb(255, 245, 224),
+            secondary = Color.rgb(197, 188, 173), accent = Color.rgb(228, 192, 139)),
+        ClusterTheme(RALLY_WORKS, "Rally Works", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.RALLY_WORKS, text = Color.rgb(250, 239, 217),
+            secondary = Color.rgb(198, 190, 174), accent = Color.rgb(234, 164, 72)),
+        ClusterTheme(OPAL_TOURER, "Opal Tourer", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.OPAL_TOURER, face = ClusterTheme.Face.SERIF,
+            text = Color.rgb(252,242,222), secondary = Color.rgb(215,199,176),
+            accent = Color.rgb(236,203,149), charge = Color.rgb(149,225,165)),
+        ClusterTheme(MATERIAL_MOTION, "Material Motion", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.MATERIAL_MOTION, text = Color.rgb(235,246,240),
+            secondary = Color.rgb(180,205,191), accent = Color.rgb(135,212,167),
+            surface = Color.rgb(16,32,27)),
         ClusterTheme("mono-line", "Mono Line", ThemeCategory.EVERYDAY, panel = ClusterTheme.Panel.NONE,
             layout = ClusterTheme.Layout.MONO_LINE, accent = Color.rgb(127, 224, 255)),
         ClusterTheme("widget", "Widget Glass", ThemeCategory.TECH, panel = ClusterTheme.Panel.WIDGET,
@@ -255,14 +297,25 @@ internal object ClusterThemeStore {
     // Gallery-only preference: pin the exact variant, without touching either active theme.
     private const val KEY_FAVOURITES = "cluster_theme_favourites"
 
-    fun favourites(context: Context): Set<String> =
+    private fun replacement(id: String?): String? = when (id) {
+        ClusterThemes.WIDE_STAGE, ClusterThemes.SKYLINE -> ClusterThemes.FORGED_TOURING
+        else -> id
+    }
+
+    private fun storedFavourites(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_FAVOURITES, emptySet()).orEmpty().toSet()
 
+    fun favourites(context: Context): Set<String> =
+        storedFavourites(context).mapNotNull(::replacement).toSet()
+
     fun setFavourites(context: Context, pins: Map<String, Boolean>) {
-        val current = favourites(context)
-        val updated = current.toMutableSet()
-        pins.forEach { (id, pinned) -> if (pinned) updated.add(id) else updated.remove(id) }
-        if (updated != current) prefs(context).edit().putStringSet(KEY_FAVOURITES, updated).apply()
+        val stored = storedFavourites(context)
+        val updated = stored.mapNotNull(::replacement).toMutableSet()
+        pins.forEach { (id, pinned) ->
+            val canonical = replacement(id) ?: return@forEach
+            if (pinned) updated.add(canonical) else updated.remove(canonical)
+        }
+        if (updated != stored) prefs(context).edit().putStringSet(KEY_FAVOURITES, updated).apply()
     }
 
     private fun key(connection: ClusterConnection) =
@@ -272,7 +325,7 @@ internal object ClusterThemeStore {
     fun selected(context: Context, connection: ClusterConnection): ClusterTheme {
         ThemePacks.themes(context)
         val prefs = prefs(context)
-        val androidAuto = ClusterThemes.byId(prefs.getString(KEY_ANDROID_AUTO, null))
+        val androidAuto = ClusterThemes.byId(replacement(prefs.getString(KEY_ANDROID_AUTO, null)))
         val linked = prefs.getBoolean(KEY_SAME, false)
         val theme = if (connection == ClusterConnection.ANDROID_AUTO || (linked && androidAuto?.androidAutoExclusive != true))
             androidAuto else ClusterThemes.byId(prefs.getString(KEY_CARPLAY, null))
@@ -283,14 +336,15 @@ internal object ClusterThemeStore {
     fun select(context: Context, connection: ClusterConnection, id: String) {
         val prefs = prefs(context)
         val edit = prefs.edit()
-        val exclusive = ClusterThemes.byId(id)?.androidAutoExclusive == true
+        val resolved = replacement(id) ?: id
+        val exclusive = ClusterThemes.byId(resolved)?.androidAutoExclusive == true
         if (exclusive && connection != ClusterConnection.ANDROID_AUTO) return
         // An Android Auto-only design must not overwrite a working linked CarPlay choice.
         val retainAndroidAuto = connection == ClusterConnection.CARPLAY &&
-            ClusterThemes.byId(prefs.getString(KEY_ANDROID_AUTO, null))?.androidAutoExclusive == true
+            ClusterThemes.byId(replacement(prefs.getString(KEY_ANDROID_AUTO, null)))?.androidAutoExclusive == true
         if (sameForBoth(context) && !exclusive && !retainAndroidAuto)
-            edit.putString(KEY_ANDROID_AUTO, id).putString(KEY_CARPLAY, id)
-        else edit.putString(key(connection), id)
+            edit.putString(KEY_ANDROID_AUTO, resolved).putString(KEY_CARPLAY, resolved)
+        else edit.putString(key(connection), resolved)
         edit.apply()
     }
 
@@ -299,7 +353,7 @@ internal object ClusterThemeStore {
     fun setSameForBoth(context: Context, same: Boolean) {
         val prefs = prefs(context)
         val edit = prefs.edit().putBoolean(KEY_SAME, same)
-        val androidAuto = prefs.getString(KEY_ANDROID_AUTO, ClusterThemes.MODERN)
+        val androidAuto = replacement(prefs.getString(KEY_ANDROID_AUTO, ClusterThemes.MODERN))
         if (same && ClusterThemes.byId(androidAuto)?.androidAutoExclusive != true) edit.putString(KEY_CARPLAY, androidAuto)
         edit.apply()
     }
@@ -441,5 +495,16 @@ internal object ClusterThemeFamilies {
     )
     private val byId: Map<String, String> = families.flatMap { (family, ids) -> ids.map { it to family } }.toMap()
 
-    fun key(theme: ClusterTheme): Any = byId[theme.id] ?: listOf(theme.layout, theme.speed, theme.mapWindow, theme.native)
+    // Downloaded variants are stored with a pack- prefix. Only join the known
+    // same-geometry pack members here; other similar map designs stay separate.
+    private val packPaletteVariants = setOf(
+        "forest", "candy-deck", "glacier", "midnight-dials", "racing-green", "lava", "sunset-orbit"
+    )
+
+    fun key(theme: ClusterTheme): Any {
+        val rawPackId = theme.id.takeIf { it.startsWith(ThemePacks.ID_PREFIX) }
+            ?.removePrefix(ThemePacks.ID_PREFIX)
+            ?.takeIf { it in packPaletteVariants }
+        return byId[theme.id] ?: rawPackId?.let { byId[it] } ?: listOf(theme.layout, theme.speed, theme.mapWindow, theme.native)
+    }
 }
