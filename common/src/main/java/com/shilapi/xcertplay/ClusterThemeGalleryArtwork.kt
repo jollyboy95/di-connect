@@ -15,6 +15,7 @@ internal object ClusterThemeGalleryArtwork {
             ClusterThemes.RALLY_WORKS -> R.drawable.gallery_concept_rally_works
             ClusterThemes.OPAL_TOURER -> R.drawable.gallery_concept_opal_tourer
             ClusterThemes.MATERIAL_MOTION -> R.drawable.gallery_concept_material_motion
+            ClusterThemes.ROADBOOK -> R.drawable.gallery_concept_roadbook
             else -> null
         }
     }
