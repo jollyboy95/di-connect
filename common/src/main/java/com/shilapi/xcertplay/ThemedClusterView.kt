@@ -990,6 +990,89 @@ internal class ThemedClusterView(
         type(.019f * height, theme.secondary, 700, Paint.Align.LEFT, .18f); ProjectedTextFinish.draw(context, false, canvas, label.uppercase(), x, y, text)
     }
 
+    /**
+     * Native design study, invoked only by render tests. It draws over the existing map;
+     * no theme catalogue, production call site, projection negotiation or input handling.
+     */
+    internal fun drawWideWindowStudy(canvas: Canvas, musicEnabled: Boolean, guidanceEnabled: Boolean) {
+        check(preview && connection == ClusterConnection.ANDROID_AUTO)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0 || h <= 0) return
+        val saved = canvas.save()
+        val open = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addRect(0f, 0f, w, h, Path.Direction.CW)
+            addRect(.05f*w, .80f*h, .20f*w, h, Path.Direction.CW) // lane, EV, speed signs
+            addRect(.44f*w, .92f*h, .585f*w, h, Path.Direction.CW) // READY and stock gear
+            addRect(.75f*w, .40f*h, .995f*w, .75f*h, Path.Direction.CW) // Google
+            addRect(.745f*w, .92f*h, .84f*w, h, Path.Direction.CW) // drive mode
+            addRect(.89f*w, .17f*h, .995f*w, .40f*h, Path.Direction.CW) // warnings
+        }
+        canvas.clipPath(open)
+        val white = Color.rgb(242, 248, 254)
+        val muted = Color.rgb(196, 211, 228)
+        val cyan = Color.rgb(117, 219, 240)
+        val dark = Color.rgb(12, 23, 38)
+        val frame = RectF(.018f*w, .046f*h, .982f*w, .82f*h)
+        line.shader = null
+        line.strokeWidth = .004f*h
+        line.color = Color.rgb(104, 138, 174)
+        canvas.drawRoundRect(frame, .065f*h, .065f*h, line)
+
+        fill.shader = null
+        fill.color = dark
+        canvas.drawRoundRect(RectF(.427f*w, .83f*h, .584f*w, .916f*h), .022f*h, .022f*h, fill)
+        val speed = snapshot?.speedKph?.takeIf(Float::isFinite)?.roundToInt()?.toString() ?: "—"
+        studioText(canvas, speed, .523f*w, .900f*h, .075f*h, white, 700, .088f*w, Paint.Align.RIGHT)
+        studioText(canvas, "km/h", .530f*w, .900f*h, .027f*h, muted, width = .052f*w)
+
+        val turn = guidance?.takeIf { guidanceEnabled && it.icon != 0 }
+        if (turn != null) {
+            fill.color = dark
+            val box = RectF(.08f*w, .14f*h, .31f*w, .29f*h)
+            canvas.drawRoundRect(box, .022f*h, .022f*h, fill)
+            nineArrow(canvas, turn, RectF(box.left+.018f*h,box.top+.025f*h,box.left+.12f*h,box.bottom-.025f*h), cyan)
+            val tx = box.left + .15f*h
+            val tw = box.right - tx - .02f*h
+            studioText(canvas, distanceLabel(turn.distanceMeters), tx, box.top+.063f*h, .043f*h, white, 700, tw)
+            studioText(canvas, nineRoad(turn), tx, box.top+.114f*h, .028f*h, muted, width = tw)
+        }
+
+        val info = music.info
+        val title = info.title?.takeIf { it.isNotBlank() }
+        val artist = info.artist?.takeIf { it.isNotBlank() }
+        if (musicEnabled && (title != null || artist != null)) {
+            val box = RectF(.038f*w, .49f*h, .331f*w, .765f*h)
+            fill.color = Color.rgb(24, 39, 58)
+            canvas.drawRoundRect(box, .025f*h, .025f*h, fill)
+            line.color = Color.rgb(121, 151, 179)
+            line.strokeWidth = .002f*h
+            canvas.drawRoundRect(box, .025f*h, .025f*h, line)
+            val pad = .024f*h
+            val side = .165f*h
+            studioAlbum(canvas, RectF(box.left+pad, box.top+pad, box.left+pad+side, box.top+pad+side), .016f*h)
+            val tx = box.left + pad*2 + side
+            val available = box.right - tx - pad
+            studioText(canvas, "NOW PLAYING", tx, box.top+.058f*h, .022f*h, muted, 700, available)
+            studioText(canvas, title ?: artist.orEmpty(), tx, box.top+.117f*h, .042f*h, white, 700, available)
+            if (title != null && artist != null)
+                studioText(canvas, artist, tx, box.top+.163f*h, .030f*h, muted, width = available)
+            val fraction = progress()
+            if (fraction != null) {
+                val y = box.bottom - .033f*h
+                line.strokeWidth = .005f*h
+                line.color = Color.rgb(79, 106, 132)
+                canvas.drawLine(box.left+pad, y, box.right-pad, y, line)
+                if (fraction > 0) {
+                    line.color = cyan
+                    canvas.drawLine(box.left+pad, y, box.left+pad+(box.width()-2*pad)*fraction, y, line)
+                }
+            }
+        }
+        canvas.restoreToCount(saved)
+    }
+
     // ---- bottom deck -----------------------------------------------------------------------
 
     /** A console along the bottom edge with a raised centre for the speed; the top stays map. */

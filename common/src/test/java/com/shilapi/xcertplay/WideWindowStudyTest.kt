@@ -1,0 +1,127 @@
+package com.shilapi.xcertplay
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.os.SystemClock
+import com.shilapi.xcertplay.hud.ClusterTurnGuidance
+import com.shilapi.xcertplay.media.CarPlayNowPlaying
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], manifest = Config.NONE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WideWindowStudyTest {
+    @Test fun wideWindowUsesRealMediaAndPreservesMapAndFactoryRegions() {
+        val app = RuntimeEnvironment.getApplication()
+        val deck = ClusterThemes.builtIn.single { it.id == "horizon" }
+        val pano = sequenceOf(File("../_integration/themes.json"), File("_integration/themes.json"))
+            .first { it.isFile }.readText().let(ThemePacks::parse)
+            .single { it.id == ThemePacks.ID_PREFIX + "map-panoramic" }
+        val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
+        val now = SystemClock.elapsedRealtime()
+        val snapshot = GwmVehicleData.Snapshot(64f, "D", 72f, 480f, 22f, now, 35500f, -6f, 2500f)
+        val turn = ClusterTurnGuidance(3, 0, 350, "Harbour Road")
+        val cover = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        val coverColour = Color.rgb(134, 74, 141)
+        Canvas(cover).apply {
+            drawColor(coverColour)
+            drawCircle(70f, 23f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(246, 212, 148) })
+            drawRect(0f, 64f, 96f, 96f, Paint().apply { color = Color.rgb(57, 128, 139) })
+        }
+        val media = CarPlayNowPlaying(title = "Night Drive", artist = "Coastline",
+            durationMillis = 200_000L, elapsedMillis = 104_000L)
+        for ((w,h) in listOf(1920 to 720, 960 to 360)) for (dark in listOf(true, false)) {
+            val base = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+            Canvas(base).apply {
+                drawColor(if (dark) Color.rgb(22,43,65) else Color.rgb(220,233,235))
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (dark) Color.rgb(58,86,110) else Color.rgb(153,179,192)
+                    strokeWidth = .005f*h
+                }
+                for (i in -3..14) {
+                    val x = .08f * i
+                    drawLine(x*w, 0f, (x-.20f)*w, h.toFloat(), paint)
+                    drawLine(0f, x*h, w.toFloat(), (x+.22f)*h, paint)
+                }
+            }
+            val route = base.copy(Bitmap.Config.ARGB_8888, true)
+            Canvas(route).drawPath(Path().apply {
+                moveTo(.53f*w,.08f*h); lineTo(.53f*w,.28f*h)
+                quadTo(.53f*w,.34f*h,.49f*w,.42f*h)
+                quadTo(.46f*w,.45f*h,.48f*w,.56f*h); lineTo(.51f*w,.78f*h)
+            }, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(28,183,233); style = Paint.Style.STROKE; strokeWidth = .012f*h
+                strokeCap = Paint.Cap.ROUND
+            })
+            fun draw(theme: ClusterTheme = deck, comparison: Boolean = false, active: Boolean = true,
+                     widgets: Boolean = true, info: CarPlayNowPlaying = media, artwork: Bitmap? = cover): Bitmap {
+                val bitmap = (if (active) route else base).copy(Bitmap.Config.ARGB_8888, true)
+                val view = ThemedClusterView(app, theme, ClusterConnection.ANDROID_AUTO, preview = true)
+                view.layout(0,0,w,h)
+                if (active) {
+                    view.setSnapshot(snapshot)
+                    view.setGuidance(turn)
+                    view.setPreviewMusic(ClusterMusicState.Snapshot(info, artwork))
+                }
+                val canvas = Canvas(bitmap)
+                if (comparison) view.draw(canvas) else view.drawWideWindowStudy(canvas, widgets, widgets)
+                return bitmap
+            }
+            val proposed = draw()
+            val off = draw(widgets = false)
+            val idle = draw(active = false)
+            val placeholder = draw(info = media.copy(durationMillis = null, elapsedMillis = null), artwork = null)
+            val horizon = draw(comparison = true)
+            val panorama = draw(theme = pano, comparison = true)
+            fun pixel(b: Bitmap,x: Float,y: Float) = b.getPixel((x*w).toInt(), (y*h).toInt())
+            fun unchanged(front: Bitmap, back: Bitmap, x0: Float,y0: Float,x1: Float,y1: Float) {
+                for (y in (y0*h).toInt() until (y1*h).toInt() step 2)
+                    for (x in (x0*w).toInt() until (x1*w).toInt() step 2)
+                        assertEquals("Overlay entered reserved area at $x,$y", back.getPixel(x,y), front.getPixel(x,y))
+            }
+            for ((front,back) in listOf(proposed to route, off to route, idle to base, placeholder to route)) {
+                unchanged(front,back,.35f,.07f,.72f,.805f)
+                unchanged(front,back,.05f,.802f,.198f,.99f)
+                unchanged(front,back,.445f,.923f,.58f,.99f)
+                unchanged(front,back,.755f,.404f,.99f,.745f)
+                unchanged(front,back,.75f,.923f,.835f,.99f)
+                unchanged(front,back,.895f,.174f,.99f,.396f)
+            }
+            for ((front,back) in listOf(off to route,idle to base)) {
+                unchanged(front,back,.04f,.49f,.33f,.765f)
+                unchanged(front,back,.08f,.14f,.31f,.29f)
+            }
+            assertEquals(coverColour,pixel(proposed,.075f,.546f))
+            assertNotEquals(coverColour,pixel(placeholder,.075f,.546f))
+            assertEquals(Color.rgb(117,219,240),pixel(proposed,.12f,.732f))
+            assertEquals(Color.rgb(24,39,58),pixel(placeholder,.12f,.732f))
+            fun save(name: String, vararg frames: Bitmap) {
+                val sheet = Bitmap.createBitmap(w,h*frames.size,Bitmap.Config.ARGB_8888)
+                Canvas(sheet).apply {
+                    frames.forEachIndexed { i,frame -> drawBitmap(frame,0f,i*h.toFloat(),null) }
+                }
+                val mode = if (dark) "dark" else "light"
+                File(output,"wide-map-$name-$w-$mode.png").outputStream().use {
+                    assertTrue(sheet.compress(Bitmap.CompressFormat.PNG,100,it))
+                }
+                sheet.recycle()
+            }
+            save("compare",horizon,panorama,proposed)
+            save("states",placeholder,off,idle)
+            listOf(base,route,proposed,off,idle,placeholder,horizon,panorama).forEach(Bitmap::recycle)
+        }
+        cover.recycle()
+    }
+}

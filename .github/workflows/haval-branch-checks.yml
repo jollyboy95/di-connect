@@ -141,3 +141,10 @@ jobs:
           name: haval-start-screen-simulated-screenshots
           path: common/build/reports/di-connect-home/*.png
           if-no-files-found: error
+      - name: Save native wide-map study screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: haval-wide-map-study-screenshots
+          path: common/build/reports/gwm-cluster/wide-map-study/*.png
+          if-no-files-found: error
