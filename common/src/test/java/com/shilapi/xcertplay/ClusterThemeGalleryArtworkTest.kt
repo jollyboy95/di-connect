@@ -23,6 +23,9 @@ class ClusterThemeGalleryArtworkTest {
             ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.ROADBOOK, ClusterConnection.ANDROID_AUTO))
         assertEquals(R.drawable.gallery_concept_silverglass,
             ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.SILVERGLASS, ClusterConnection.ANDROID_AUTO))
+        assertEquals(R.drawable.gallery_concept_one_drive,
+            ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.ONE_DRIVE, ClusterConnection.ANDROID_AUTO))
+        assertNull(ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.ONE_DRIVE, ClusterConnection.CARPLAY))
         assertNull(ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.SILVERGLASS, ClusterConnection.CARPLAY))
         assertNull(ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.ROADBOOK, ClusterConnection.CARPLAY))
         assertNull(ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.MATERIAL_MOTION, ClusterConnection.CARPLAY))

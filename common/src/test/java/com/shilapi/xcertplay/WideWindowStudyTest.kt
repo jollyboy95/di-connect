@@ -309,7 +309,7 @@ class WideWindowStudyTest {
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
                 ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer",
                 ClusterThemes.MATERIAL_MOTION to "material-motion", ClusterThemes.ROADBOOK to "roadbook",
-                ClusterThemes.SILVERGLASS to "silverglass")) {
+                ClusterThemes.SILVERGLASS to "silverglass", ClusterThemes.ONE_DRIVE to "one-drive")) {
                 val theme = ClusterThemes.byId(id)!!
                 val aperture = theme.projectionWindow
                 assertTrue(aperture.valid && !aperture.full)
@@ -332,7 +332,7 @@ class WideWindowStudyTest {
                         layout(0,0,w,h)
                         if (active) {
                             setSnapshot(snapshot)
-                            setGuidance(if (id in setOf(ClusterThemes.ROADBOOK, ClusterThemes.SILVERGLASS) && trip) turn.copy(
+                            setGuidance(if (id in setOf(ClusterThemes.ROADBOOK, ClusterThemes.SILVERGLASS, ClusterThemes.ONE_DRIVE) && trip) turn.copy(
                                 remainingSeconds = 2520L, remainingMeters = 38000L,
                                 arrivalEpochSeconds = 1_800_012_000L) else turn)
                             setPreviewMusic(musicSnapshot)
@@ -364,6 +364,7 @@ class WideWindowStudyTest {
                     ClusterThemes.MATERIAL_MOTION -> .249f to .845f
                     ClusterThemes.ROADBOOK -> .774f to .653f
                     ClusterThemes.SILVERGLASS -> .097f to .405f
+                    ClusterThemes.ONE_DRIVE -> .752f to .676f
                     else -> .792f to .822f
                 }
                 assertEquals(coverColour,pixel(active,dockX,dockY))

@@ -50,7 +50,7 @@ class ClusterThemesRenderTest {
             }
             var drawn = 0
             for (y in 0 until height step 4) for (x in 0 until width / 3 step 4) if (bitmap.getPixel(x, y) != background) drawn++
-            if (theme.layout in setOf(ClusterTheme.Layout.RALLY_WORKS, ClusterTheme.Layout.MATERIAL_MOTION)) {
+            if (theme.layout in setOf(ClusterTheme.Layout.RALLY_WORKS, ClusterTheme.Layout.MATERIAL_MOTION, ClusterTheme.Layout.ONE_DRIVE)) {
                 assertNotEquals("${theme.id} draws its instrument wing at right", background,
                     bitmap.getPixel((width * .85f).toInt(), (height * .52f).toInt()))
             } else assertTrue("${theme.id} on $connection draws its instruments", drawn > 500)

@@ -17,6 +17,7 @@ internal object ClusterThemeGalleryArtwork {
             ClusterThemes.MATERIAL_MOTION -> R.drawable.gallery_concept_material_motion
             ClusterThemes.ROADBOOK -> R.drawable.gallery_concept_roadbook
             ClusterThemes.SILVERGLASS -> R.drawable.gallery_concept_silverglass
+            ClusterThemes.ONE_DRIVE -> R.drawable.gallery_concept_one_drive
             else -> null
         }
     }
