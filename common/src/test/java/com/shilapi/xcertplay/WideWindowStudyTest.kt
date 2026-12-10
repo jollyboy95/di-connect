@@ -81,7 +81,7 @@ class WideWindowStudyTest {
                 if (comparison) view.draw(canvas) else view.drawWideStage(canvas, widgets, widgets)
                 return bitmap
             }
-            val actual = ClusterThemes.byId(ClusterThemes.WIDE_STAGE)!!
+            val actual = retiredWideStage()
             val proposed = draw(theme = actual, comparison = true)
             val off = draw(widgets = false)
             val idle = draw(active = false)
@@ -156,7 +156,7 @@ class WideWindowStudyTest {
                             unchanged(bitmap,reference,.045f,.659f,.328f,.775f) // no idle media
                         }
                     }
-                    3 -> ThemedClusterView(app, ClusterThemes.byId(ClusterThemes.SKYLINE)!!,
+                    3 -> ThemedClusterView(app, retiredSkyline(),
                         ClusterConnection.ANDROID_AUTO, preview = true).apply {
                         layout(0,0,w,h)
                         if (withData) {
@@ -184,7 +184,7 @@ class WideWindowStudyTest {
                 reference.recycle()
                 return bitmap
             }
-            val skyline = ClusterThemes.byId(ClusterThemes.SKYLINE)!!
+            val skyline = retiredSkyline()
             val noWidgets = route.copy(Bitmap.Config.ARGB_8888, true)
             val normalSkyline = ThemedClusterView(app, skyline, ClusterConnection.ANDROID_AUTO, preview = true)
             normalSkyline.layout(0,0,w,h)
@@ -263,24 +263,29 @@ class WideWindowStudyTest {
             assertNotEquals(coverColour,pixel(emptyComposite,.790f,.64f))
             save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
             val lens = ClusterThemes.byId(ClusterThemes.JUNCTION_LENS)!!
-            fun junction(metres: Int): Bitmap {
+            fun junction(metres: Int, playing: Boolean = true): Bitmap {
                 val bitmap = centreReference.copy(Bitmap.Config.ARGB_8888,true)
                 ThemedClusterView(app,lens,ClusterConnection.ANDROID_AUTO,preview = true).apply {
                     layout(0,0,w,h)
                     setSnapshot(snapshot)
-                    if (metres >= 0) setGuidance(turn.copy(distanceMeters = metres))
+                    if (metres >= 0) setGuidance(turn.copy(distanceMeters = metres,
+                        arrivalEpochSeconds = 1_800_000_000L))
+                    if (playing) setPreviewMusic(musicSnapshot)
                     draw(Canvas(bitmap))
                 }
                 return bitmap
             }
             val cruise = junction(800)
             val near = junction(80)
-            val idleLens = junction(-1)
+            val idleLens = junction(-1, playing = false)
             for (frame in listOf(cruise,near,idleLens)) unchanged(frame,centreReference,.25f,0f,.75f,1f)
             unchanged(cruise,near,0f,0f,.25f,1f) // speed and the whole instrument remain fixed
             assertTrue((.38f*h).toInt().until((.70f*h).toInt()).any { y ->
                 (.78f*w).toInt().until((.981f*w).toInt()).any { x -> cruise.getPixel(x,y) != near.getPixel(x,y) }
             })
+            assertEquals(coverColour,pixel(cruise,.818f,.67f))
+            assertEquals(coverColour,pixel(near,.818f,.67f))
+            assertNotEquals(coverColour,pixel(idleLens,.818f,.67f))
             save("junction-lens-candidate",cruise,near,idleLens)
             listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,withDock,
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
@@ -292,3 +297,10 @@ class WideWindowStudyTest {
         cover.recycle()
     }
 }
+
+
+internal fun retiredWideStage() = ClusterTheme(ClusterThemes.WIDE_STAGE, "Wide Stage", ThemeCategory.CONCEPT,
+    layout = ClusterTheme.Layout.WIDE_STAGE, accent = Color.rgb(117, 219, 240), surface = Color.rgb(12, 23, 38))
+
+internal fun retiredSkyline() = ClusterTheme(ClusterThemes.SKYLINE, "Skyline", ThemeCategory.CONCEPT,
+    layout = ClusterTheme.Layout.SKYLINE, accent = Color.rgb(115, 216, 255), surface = Color.rgb(8, 17, 27))

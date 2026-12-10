@@ -97,10 +97,6 @@ internal object ClusterThemes {
     val builtIn: List<ClusterTheme> = listOf(
         ClusterTheme(MODERN, "Modern", ThemeCategory.EVERYDAY, native = ClusterConnection.ANDROID_AUTO),
         ClusterTheme(GLASS, "Glass", ThemeCategory.EVERYDAY, native = ClusterConnection.CARPLAY),
-        ClusterTheme(WIDE_STAGE, "Wide Stage", ThemeCategory.CONCEPT, layout = ClusterTheme.Layout.WIDE_STAGE,
-            accent = Color.rgb(117, 219, 240), surface = Color.rgb(12, 23, 38)),
-        ClusterTheme(SKYLINE, "Skyline", ThemeCategory.CONCEPT, layout = ClusterTheme.Layout.SKYLINE,
-            accent = Color.rgb(115, 216, 255), surface = Color.rgb(8, 17, 27)),
         ClusterTheme(FORGED_TOURING, "Forged Touring", ThemeCategory.CONCEPT,
             layout = ClusterTheme.Layout.FORGED_TOURING, text = Color.rgb(247, 248, 238),
             secondary = Color.rgb(186, 200, 202), accent = Color.rgb(162, 238, 121),
@@ -267,14 +263,25 @@ internal object ClusterThemeStore {
     // Gallery-only preference: pin the exact variant, without touching either active theme.
     private const val KEY_FAVOURITES = "cluster_theme_favourites"
 
-    fun favourites(context: Context): Set<String> =
+    private fun replacement(id: String?): String? = when (id) {
+        ClusterThemes.WIDE_STAGE, ClusterThemes.SKYLINE -> ClusterThemes.FORGED_TOURING
+        else -> id
+    }
+
+    private fun storedFavourites(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_FAVOURITES, emptySet()).orEmpty().toSet()
 
+    fun favourites(context: Context): Set<String> =
+        storedFavourites(context).mapNotNull(::replacement).toSet()
+
     fun setFavourites(context: Context, pins: Map<String, Boolean>) {
-        val current = favourites(context)
-        val updated = current.toMutableSet()
-        pins.forEach { (id, pinned) -> if (pinned) updated.add(id) else updated.remove(id) }
-        if (updated != current) prefs(context).edit().putStringSet(KEY_FAVOURITES, updated).apply()
+        val stored = storedFavourites(context)
+        val updated = stored.mapNotNull(::replacement).toMutableSet()
+        pins.forEach { (id, pinned) ->
+            val canonical = replacement(id) ?: return@forEach
+            if (pinned) updated.add(canonical) else updated.remove(canonical)
+        }
+        if (updated != stored) prefs(context).edit().putStringSet(KEY_FAVOURITES, updated).apply()
     }
 
     private fun key(connection: ClusterConnection) =
@@ -284,7 +291,7 @@ internal object ClusterThemeStore {
     fun selected(context: Context, connection: ClusterConnection): ClusterTheme {
         ThemePacks.themes(context)
         val prefs = prefs(context)
-        val androidAuto = ClusterThemes.byId(prefs.getString(KEY_ANDROID_AUTO, null))
+        val androidAuto = ClusterThemes.byId(replacement(prefs.getString(KEY_ANDROID_AUTO, null)))
         val linked = prefs.getBoolean(KEY_SAME, false)
         val theme = if (connection == ClusterConnection.ANDROID_AUTO || (linked && androidAuto?.androidAutoExclusive != true))
             androidAuto else ClusterThemes.byId(prefs.getString(KEY_CARPLAY, null))
@@ -295,14 +302,15 @@ internal object ClusterThemeStore {
     fun select(context: Context, connection: ClusterConnection, id: String) {
         val prefs = prefs(context)
         val edit = prefs.edit()
-        val exclusive = ClusterThemes.byId(id)?.androidAutoExclusive == true
+        val resolved = replacement(id) ?: id
+        val exclusive = ClusterThemes.byId(resolved)?.androidAutoExclusive == true
         if (exclusive && connection != ClusterConnection.ANDROID_AUTO) return
         // An Android Auto-only design must not overwrite a working linked CarPlay choice.
         val retainAndroidAuto = connection == ClusterConnection.CARPLAY &&
-            ClusterThemes.byId(prefs.getString(KEY_ANDROID_AUTO, null))?.androidAutoExclusive == true
+            ClusterThemes.byId(replacement(prefs.getString(KEY_ANDROID_AUTO, null)))?.androidAutoExclusive == true
         if (sameForBoth(context) && !exclusive && !retainAndroidAuto)
-            edit.putString(KEY_ANDROID_AUTO, id).putString(KEY_CARPLAY, id)
-        else edit.putString(key(connection), id)
+            edit.putString(KEY_ANDROID_AUTO, resolved).putString(KEY_CARPLAY, resolved)
+        else edit.putString(key(connection), resolved)
         edit.apply()
     }
 
@@ -311,7 +319,7 @@ internal object ClusterThemeStore {
     fun setSameForBoth(context: Context, same: Boolean) {
         val prefs = prefs(context)
         val edit = prefs.edit().putBoolean(KEY_SAME, same)
-        val androidAuto = prefs.getString(KEY_ANDROID_AUTO, ClusterThemes.MODERN)
+        val androidAuto = replacement(prefs.getString(KEY_ANDROID_AUTO, ClusterThemes.MODERN))
         if (same && ClusterThemes.byId(androidAuto)?.androidAutoExclusive != true) edit.putString(KEY_CARPLAY, androidAuto)
         edit.apply()
     }

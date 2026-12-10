@@ -31,7 +31,7 @@ class ClusterThemesRenderTest {
         val output = File("build/reports/gwm-cluster/themes").apply { mkdirs() }
         val catalogue = sequenceOf(File("../_integration/themes.json"), File("_integration/themes.json"))
             .first { it.isFile }.readText().let(ThemePacks::parse)
-        val renderThemes = (ClusterThemes.builtIn + catalogue).distinctBy { it.id }
+        val renderThemes = (ClusterThemes.builtIn + catalogue + retiredWideStage() + retiredSkyline()).distinctBy { it.id }
         for (connection in ClusterConnection.entries) for (theme in renderThemes.filter { it.availableFor(connection) }) {
             if (theme.native != null) continue
             val view = ThemedClusterView(context, theme, connection, preview = true)
