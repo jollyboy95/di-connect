@@ -68,7 +68,7 @@ object DiConnectViews {
     /** Where the cluster map goes, as fractions of its panel (0–1 is the whole panel). */
     data class MapWindow(val left: Float, val right: Float, val top: Float = 0f, val bottom: Float = 1f,
                          val contour: Contour = Contour.RECTANGULAR) {
-        enum class Contour { RECTANGULAR, ROADBOOK }
+        enum class Contour { RECTANGULAR, ROADBOOK, JUNCTION }
         val width: Float get() = right - left
         val height: Float get() = bottom - top
         val full: Boolean get() = this == FULL
@@ -91,6 +91,18 @@ object DiConnectViews {
             return Path().apply {
                 if (contour == Contour.RECTANGULAR) {
                     addRect(x(0f), y(0f), x(1f), y(1f), Path.Direction.CW)
+                } else if (contour == Contour.JUNCTION) {
+                    // Optical side wings cut only a shallow band of the provider image.
+                    // Keep the lower right edge square for the provider's attribution.
+                    moveTo(x(.012f), y(0f))
+                    lineTo(x(.996f), y(0f))
+                    cubicTo(x(.991f), y(.11f), x(.958f), y(.25f), x(.964f), y(.40f))
+                    cubicTo(x(.967f), y(.58f), x(1f), y(.67f), x(1f), y(.75f))
+                    lineTo(x(1f), y(1f))
+                    lineTo(x(.016f), y(1f))
+                    cubicTo(x(.030f), y(.85f), x(.056f), y(.67f), x(.052f), y(.49f))
+                    cubicTo(x(.050f), y(.29f), x(.015f), y(.17f), x(.012f), y(0f))
+                    close()
                 } else {
                     // A small bottom-left relief for the low speed inset and a rounded,
                     // tapered right edge. Leave the entire lower-right interior visible.

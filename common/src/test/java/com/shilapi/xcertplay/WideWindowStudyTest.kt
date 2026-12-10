@@ -333,11 +333,16 @@ class WideWindowStudyTest {
             assertNotEquals(coverColour,pixel(emptyComposite,.823f,.852f))
             save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
             val lens = ClusterThemes.byId(ClusterThemes.JUNCTION_LENS)!!
-            val lensBounds = lens.projectionWindow.pixels(w, h)
+            val lensWindow = lens.projectionWindow
+            val lensBounds = lensWindow.pixels(w, h)
+            val lensPath = lensWindow.visualPath(w, h)
             val lensBackground = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             Canvas(lensBackground).apply {
                 drawColor(Color.BLACK)
+                val held = save()
+                clipPath(lensPath)
                 drawBitmap(route, null, Rect(lensBounds.left, lensBounds.top, lensBounds.right, lensBounds.bottom), null)
+                restoreToCount(held)
             }
             fun junction(metres: Int, playing: Boolean = false, matching: Boolean = true): Bitmap {
                 val bitmap = (if (matching) lensBackground else route).copy(Bitmap.Config.ARGB_8888, true)
@@ -357,15 +362,34 @@ class WideWindowStudyTest {
             val lensPlaying = junction(800, playing = true)
             val lensUnmatched = junction(800, matching = false)
             save("junction-lens-candidate", cruise, near, idleLens, lensPlaying, lensUnmatched)
-            val exactLensMap = IntArray(lensBounds.width * lensBounds.height)
-            val lensPixels = IntArray(exactLensMap.size)
-            lensBackground.getPixels(exactLensMap, 0, lensBounds.width, lensBounds.left, lensBounds.top,
-                lensBounds.width, lensBounds.height)
-            for (frame in listOf(cruise, near, idleLens, lensPlaying)) {
-                frame.getPixels(lensPixels, 0, lensBounds.width, lensBounds.left, lensBounds.top,
-                    lensBounds.width, lensBounds.height)
-                assertTrue("The new lens must never paint into the attached map", exactLensMap.contentEquals(lensPixels))
+            val lensMask = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            Canvas(lensMask).apply {
+                clipPath(lensPath)
+                drawColor(Color.WHITE)
             }
+            val rect = lensBounds
+            val exactLensMap = IntArray(rect.width * rect.height)
+            val lensPixels = IntArray(exactLensMap.size)
+            val maskPixels = IntArray(exactLensMap.size)
+            lensBackground.getPixels(exactLensMap, 0, rect.width, rect.left, rect.top, rect.width, rect.height)
+            lensMask.getPixels(maskPixels, 0, rect.width, rect.left, rect.top, rect.width, rect.height)
+            for (frame in listOf(cruise, near, idleLens, lensPlaying)) {
+                frame.getPixels(lensPixels, 0, rect.width, rect.left, rect.top, rect.width, rect.height)
+                val differentAt = exactLensMap.indices.firstOrNull { i ->
+                    if (exactLensMap[i] == lensPixels[i]) return@firstOrNull false
+                    val x = i % rect.width
+                    val y = i / rect.width
+                    x in 1 until rect.width - 1 && y in 1 until rect.height - 1 &&
+                        (-1..1).all { dy -> (-1..1).all { dx ->
+                            maskPixels[(y + dy) * rect.width + x + dx] == Color.WHITE
+                        } }
+                }
+                assertTrue("The lens painted into the attached map at $differentAt", differentAt == null)
+                unchanged(frame, lensBackground, .25f, .085f, .713f, .92f) // route
+                unchanged(frame, lensBackground, .684f, .767f, .741f, .925f) // lower-right attribution
+            }
+            lensMask.recycle()
+            assertNotEquals(pixel(cruise, .218f, .48f), pixel(lensBackground, .218f, .48f))
             unchanged(lensUnmatched, route, 0f, 0f, 1f, 1f)
             unchanged(cruise, near, 0f, 0f, .24f, 1f)
             unchanged(cruise, lensPlaying, .015f, .77f, .215f, .96f)

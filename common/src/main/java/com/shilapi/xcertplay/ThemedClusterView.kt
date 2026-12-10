@@ -2179,16 +2179,23 @@ internal class ThemedClusterView(
         drawRim(outline, .0095f, intArrayOf(0xff9d8468.toInt(), 0xff5f4d3b.toInt(), 0xffdbc2a0.toInt()),
             floatArrayOf(0f, .50f, 1f))
 
-        // The long divider is a single curved highlight, not a detached stripe.
+        // Fade the locally thicker relief into the uniform rim at both joins.
+        // The full, thin outline is already beneath it; the shoulder has no visible caps.
         val shoulder = aperture.roadbookShoulderPath(width, height)
-        drawRim(shoulder, .074f, intArrayOf(0xff302821.toInt(), 0xff161311.toInt(), 0xff332820.toInt()),
-            floatArrayOf(0f, .55f, 1f))
-        drawRim(shoulder, .047f, intArrayOf(0xffa28a6f.toInt(), 0xff6d5743.toInt(), 0xff392d24.toInt()),
-            floatArrayOf(0f, .57f, 1f))
-        drawRim(shoulder, .022f, intArrayOf(0xffc8b197.toInt(), 0xff8b7259.toInt(), 0xff5c4734.toInt()),
-            floatArrayOf(0f, .58f, 1f))
-        drawRim(shoulder, .0075f, intArrayOf(0xffe1cba9.toInt(), 0xffae9271.toInt(), 0xff82654e.toInt()),
-            floatArrayOf(0f, .54f, 1f))
+        val relief = canvas.save()
+        canvas.clipPath(inner)
+        fun shoulderStroke(thickness: Float, warm: Int, shade: Int) {
+            line.shader = LinearGradient(0f, 0f, 0f, h,
+                intArrayOf(warm and 0x00ffffff, warm, shade, shade and 0x00ffffff),
+                floatArrayOf(.060f, .135f, .865f, .940f), Shader.TileMode.CLAMP)
+            line.strokeWidth = thickness * h
+            canvas.drawPath(shoulder, line)
+            line.shader = null
+        }
+        shoulderStroke(.044f, 0xff49392f.toInt(), 0xff2d221b.toInt())
+        shoulderStroke(.029f, 0xff927b62.toInt(), 0xff68523e.toInt())
+        shoulderStroke(.014f, 0xffc7b093.toInt(), 0xff9a7f60.toInt())
+        canvas.restoreToCount(relief)
         canvas.restoreToCount(clip)
 
         // The speed lives in the shaped lower-left shelf, above the factory marker row.
@@ -2479,26 +2486,25 @@ internal class ThemedClusterView(
     private fun drawJunctionLens(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         val aperture = theme.projectionWindow
         if (!preview && attachedMapWindow != aperture) return
-        val px = aperture.pixels(width, height)
-        val l = px.left.toFloat()
-        val r = px.right.toFloat()
-        val t = px.top.toFloat()
-        val b = px.bottom.toFloat()
+        val outline = aperture.visualPath(width, height)
         val next = guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
         val near = next != null && next.distanceMeters <= 150
 
-        fill.shader = LinearGradient(0f, 0f, 0f, h, 0xff121b29.toInt(), 0xff060d15.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, w, t, fill)
-        canvas.drawRect(0f, b, w, h, fill)
-        canvas.drawRect(0f, t, l, b, fill)
-        canvas.drawRect(r, t, w, b, fill)
-        fill.shader = null
         val clip = canvas.save()
         canvas.clipPath(Path().apply {
             fillType = Path.FillType.EVEN_ODD
             addRect(0f, 0f, w, h, Path.Direction.CW)
-            addRect(l, t, r, b, Path.Direction.CW)
+            addPath(outline)
         })
+        fill.shader = LinearGradient(0f, 0f, 0f, h, 0xff121b29.toInt(), 0xff060d15.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, fill)
+        fill.shader = null
+        line.shader = LinearGradient(0f, .067f * h, 0f, .935f * h,
+            intArrayOf(0xff425971.toInt(), 0xff1a2b3e.toInt(), 0xff4b6d86.toInt()),
+            floatArrayOf(0f, .47f, 1f), Shader.TileMode.CLAMP)
+        line.strokeWidth = .007f * h
+        canvas.drawPath(outline, line)
+        line.shader = null
 
         val surround = RectF(.012f * w, .027f * h, .988f * w, .968f * h)
         line.shader = LinearGradient(0f, surround.top, 0f, surround.bottom,
@@ -2514,8 +2520,8 @@ internal class ThemedClusterView(
         val speedLens = Path().apply {
             moveTo(.029f * w, .108f * h)
             lineTo(.151f * w, .108f * h)
-            cubicTo(.174f * w, .139f * h, .207f * w, .348f * h, l, .49f * h)
-            cubicTo(.211f * w, .625f * h, .181f * w, .804f * h, .148f * w, .886f * h)
+            cubicTo(.187f * w, .12f * h, .228f * w, .33f * h, .244f * w, .49f * h)
+            cubicTo(.241f * w, .63f * h, .208f * w, .818f * h, .170f * w, .886f * h)
             lineTo(.031f * w, .886f * h)
             quadTo(.019f * w, .867f * h, .019f * w, .804f * h)
             lineTo(.019f * w, .19f * h)
@@ -2523,14 +2529,14 @@ internal class ThemedClusterView(
             close()
         }
         val cueLens = Path().apply {
-            moveTo(.833f * w, .106f * h)
+            moveTo(.808f * w, .106f * h)
             lineTo(.965f * w, .106f * h)
             quadTo(.981f * w, .114f * h, .981f * w, .19f * h)
             lineTo(.981f * w, .796f * h)
             quadTo(.980f * w, .875f * h, .963f * w, .893f * h)
             lineTo(.767f * w, .893f * h)
             quadTo(.749f * w, .888f * h, .753f * w, .832f * h)
-            cubicTo(.763f * w, .655f * h, .797f * w, .242f * h, .833f * w, .106f * h)
+            cubicTo(.747f * w, .62f * h, .767f * w, .242f * h, .808f * w, .106f * h)
             close()
         }
         fun lens(shape: Path, x: Float, y: Float, glow: Boolean, right: Boolean) {
@@ -2580,7 +2586,7 @@ internal class ThemedClusterView(
         if (next != null) {
             val x = if (near) .852f * w else .808f * w
             val y = if (near) .334f * h else .366f * h
-            val size = (if (near) .151f else .108f) * h
+            val size = (if (near) .193f else .108f) * h
             nineArrow(canvas, next, RectF(x, y, x + size, y + size), if (near) theme.accent else theme.text)
             val tx = if (near) .884f * w else x + size + .010f * w
             studioText(canvas, distanceLabel(next.distanceMeters), tx, (if (near) .601f else .449f) * h,
