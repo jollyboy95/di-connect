@@ -142,6 +142,50 @@ class DiConnectThemesScreenTest {
         }
     }
 
+    @Test fun wideStageIsAnOptionalAndroidAutoThemeAndPreservesLinkedCarPlay() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        val aa = ClusterConnection.ANDROID_AUTO
+        val cp = ClusterConnection.CARPLAY
+        try {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, aa, ClusterThemes.MODERN)
+            ClusterThemeStore.setSameForBoth(activity, true)
+            ClusterThemeStore.select(activity, aa, "grand-tourer")
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.setField(activity, "themesTab", 0)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            val conceptTitle = activity.getString(R.string.di_connect_theme_category_concept)
+            assertTrue(views(activity).filterIsInstance<TextView>().first {
+                it.isClickable && it.text.toString() == conceptTitle
+            }.performClick())
+            fun card() = views(activity).filterIsInstance<LinearLayout>().firstOrNull {
+                it.isClickable && it.contentDescription?.toString() == "Wide Stage"
+            }
+            assertFalse(card()!!.isSelected)
+            assertEquals("grand-tourer", ClusterThemeStore.selected(activity, aa).id)
+            assertTrue(card()!!.performClick())
+            assertTrue(card()!!.isSelected)
+            assertEquals(ClusterThemes.WIDE_STAGE, ClusterThemeStore.selected(activity, aa).id)
+            assertEquals("grand-tourer", ClusterThemeStore.selected(activity, cp).id)
+            assertEquals(null, ClusterThemeStore.selected(activity, aa).mapWindow)
+
+            ReflectionHelpers.setField(activity, "themesTab", 1)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            assertEquals(null, card())
+            ClusterThemeStore.select(activity, cp, "chronograph")
+            assertEquals("chronograph", ClusterThemeStore.selected(activity, cp).id)
+            assertEquals(ClusterThemes.WIDE_STAGE, ClusterThemeStore.selected(activity, aa).id)
+            ClusterThemeStore.select(activity, cp, ClusterThemes.WIDE_STAGE)
+            assertEquals("chronograph", ClusterThemeStore.selected(activity, cp).id)
+        } finally {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, aa, ClusterThemes.MODERN)
+            ClusterThemeStore.select(activity, cp, ClusterThemes.GLASS)
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun favouritesPinAnExactColourWithoutApplyingItAndFilterForTheConnection() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
