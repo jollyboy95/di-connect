@@ -11,6 +11,7 @@ import android.graphics.Shader
 import android.os.SystemClock
 import android.view.View
 import android.widget.FrameLayout
+import com.andrerinas.openheadunit.DiConnectViews
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
 import com.shilapi.xcertplay.media.CarPlayNowPlaying
 
@@ -23,11 +24,18 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
     private var guidance: ClusterTurnGuidance? = null
     private var turnImageBytes: ByteArray? = null
     private var turnImage: android.graphics.Bitmap? = null
+    private var shownTheme: ClusterTheme? = null
+    private var attachedMapWindow = DiConnectViews.MapWindow.FULL
     private var current: View? = null
     private var currentId: String? = null
     private var stopObserving: (() -> Unit)? = null
 
     init { show(ClusterThemeStore.selected(context, connection)) }
+
+    fun setMapWindow(window: DiConnectViews.MapWindow) {
+        attachedMapWindow = window
+        (current as? ThemedClusterView)?.setMapWindow(window)
+    }
 
     fun setSnapshot(next: GwmVehicleData.Snapshot?) {
         snapshot = next
@@ -55,7 +63,15 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
         stopObserving = ClusterThemeStore.observe(context) {
             post {
                 val theme = ClusterThemeStore.selected(context, connection)
-                if (theme.id != currentId) show(theme) else current?.invalidate()
+                if (theme.id == currentId) current?.invalidate()
+                else {
+                    val requestedWindow = theme.mapWindow?.let { DiConnectViews.MapWindow(it.first, it.second) }
+                        ?: DiConnectViews.MapWindow.FULL
+                    // Keep the current instrument with its actual map until the next natural
+                    // connection, in either direction when changing this window-aware theme.
+                    val needsWindow = theme.requiresAttachedMap || shownTheme?.requiresAttachedMap == true
+                    if (!needsWindow || requestedWindow == attachedMapWindow) show(theme)
+                }
             }
         }
     }
@@ -70,7 +86,9 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
         current?.let(::removeView)
         val view = create(context, theme, connection)
         current = view
+        shownTheme = theme
         currentId = theme.id
+        (view as? ThemedClusterView)?.setMapWindow(attachedMapWindow)
         addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         push()
     }

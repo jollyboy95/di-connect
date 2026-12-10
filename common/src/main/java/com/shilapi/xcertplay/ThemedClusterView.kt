@@ -16,6 +16,7 @@ import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.View
 import androidx.core.content.ContextCompat
+import com.andrerinas.openheadunit.DiConnectViews
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
 import java.text.NumberFormat
@@ -40,6 +41,14 @@ internal class ThemedClusterView(
     private val connection: ClusterConnection,
     private val preview: Boolean = false,
 ) : View(context) {
+    private var attachedMapWindow = DiConnectViews.MapWindow.FULL
+
+    fun setMapWindow(window: DiConnectViews.MapWindow) {
+        if (attachedMapWindow == window) return
+        attachedMapWindow = window
+        invalidate()
+    }
+
     private var snapshot: GwmVehicleData.Snapshot? = null
     private var guidance: ClusterTurnGuidance? = null
     private var music = ClusterMusicState.Snapshot()
@@ -137,6 +146,14 @@ internal class ThemedClusterView(
             }
             ClusterTheme.Layout.SKYLINE -> {
                 drawSkyline(canvas, showMusic, preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.FORGED_TOURING -> {
+                drawForgedTouring(canvas, w, h, showMusic, preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.JUNCTION_LENS -> {
+                drawJunctionLens(canvas,w,h,preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
                 return
             }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
@@ -1818,6 +1835,113 @@ internal class ThemedClusterView(
         if (showMusic) studioMusic(canvas, RectF(.78f * w, .77f * h, .97f * w, .84f * h), false)
     }
 
+    private fun centreWindowAttached(): Boolean =
+        preview || attachedMapWindow == DiConnectViews.MapWindow(ClusterTheme.CENTRE_MAP.first, ClusterTheme.CENTRE_MAP.second)
+
+    /** Stable map and speed, with emphasis changing only inside the right-hand cue bay. */
+    private fun drawJunctionLens(canvas: Canvas, w: Float, h: Float, showGuidance: Boolean) {
+        val fits = centreWindowAttached()
+        fun wing(left: Float, right: Float, mirrored: Boolean) {
+            val inner = if (mirrored) left else right
+            val outer = if (mirrored) right else left
+            val taper = if (mirrored) 1f else -1f
+            val panel = Path().apply {
+                moveTo(outer, .155f*h)
+                lineTo(inner + taper*.032f*w,.155f*h)
+                lineTo(inner,.43f*h)
+                lineTo(inner + taper*.025f*w,.76f*h)
+                lineTo(outer,.76f*h); close()
+            }
+            fill.shader = LinearGradient(0f,.155f*h,0f,.76f*h,
+                Color.rgb(47,69,90),Color.rgb(9,17,27),Shader.TileMode.CLAMP)
+            canvas.drawPath(panel,fill); fill.shader = null
+            line.shader = null; line.color = Color.rgb(75,117,142); line.strokeWidth = .002f*h
+            canvas.drawLine(outer,.735f*h,inner + taper*.033f*w,.735f*h,line)
+        }
+        if (fits) {
+            fill.shader = null; fill.color = Color.rgb(10,18,27)
+            canvas.drawRect(0f,0f,.25f*w,h,fill)
+            canvas.drawRect(.75f*w,0f,w,h,fill)
+            wing(.012f*w,.246f*w,false)
+            wing(.754f*w,.988f*w,true)
+        }
+        val speed = snapshot?.speedKph?.takeIf { it.isFinite() && it >= 0f }?.roundToInt()?.toString() ?: "—"
+        studioText(canvas,speed,.103f*w,.505f*h,.169f*h,weight = 700,width = .173f*w,align = Paint.Align.CENTER)
+        studioText(canvas,"km/h",.103f*w,.561f*h,.035f*h,theme.secondary,width = .12f*w,align = Paint.Align.CENTER)
+        val next = guidance?.takeIf { fits && showGuidance && it.icon != 0 && it.distanceMeters >= 0 } ?: return
+        val near = next.distanceMeters <= 150
+        val left = .785f*w
+        val s = (if (near) .146f else .086f)*h
+        val y = (if (near) .377f else .417f)*h
+        nineArrow(canvas,next,RectF(left,y,left+s,y+s),if (near) theme.accent else theme.text)
+        val tx = left + s + .013f*w
+        val room = .981f*w-tx
+        studioText(canvas,distanceLabel(next.distanceMeters),tx,.515f*h,
+            (if (near) .071f else .047f)*h,weight = 700,width = room)
+        val road = nineRoad(next)
+        if (road.isNotBlank()) studioText(canvas,road,left,.594f*h,.031f*h,
+            theme.secondary,width = .19f*w)
+        if (!near) journeyLine(next)?.let {
+            studioText(canvas,it,left,.681f*h,.026f*h,theme.secondary,width = .19f*w)
+        }
+    }
+
+    /** Forged Touring: real map surface at centre, integrated vehicle and journey wings. */
+    private fun drawForgedTouring(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val map = ClusterTheme.CENTRE_MAP
+        val fits = centreWindowAttached()
+        if (fits) {
+            // Neutral backing can sit beneath the top-most factory telltales. It never
+            // paints across the Google Maps surface, even while choosing another theme.
+            fill.shader = LinearGradient(0f, 0f, 0f, h,
+                Color.rgb(43,52,55), Color.rgb(10,16,19), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, map.first * w, h, fill)
+            canvas.drawRect(map.second * w, 0f, w, h, fill)
+            fill.shader = null
+            line.shader = null; line.strokeWidth = .0015f * w
+            line.color = Color.rgb(79,93,96)
+            canvas.drawLine(map.first * w - line.strokeWidth, .15f * h,
+                map.first * w - line.strokeWidth, .76f * h, line)
+            canvas.drawLine(map.second * w + line.strokeWidth, .15f * h,
+                map.second * w + line.strokeWidth, .76f * h, line)
+        }
+        val data = snapshot
+        ForgedTouringInstrument.draw(canvas,width,height,data?.speedKph,data?.rangeKm,kwNow(),
+            ClusterThemeStore.projectedTextColor(context, theme.text))
+        if (!fits) return
+        // Compact real-data row above the lower factory indicators. Unknown readings are absent.
+        val footer = listOfNotNull(
+            data?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { "${it.roundToInt()}% fuel" },
+            data?.odometerKm?.takeIf { it.isFinite() && it >= 0f }?.let {
+                "ODO ${NumberFormat.getIntegerInstance().format(it.roundToInt())} km"
+            },
+        )
+        footer.forEachIndexed { index, label ->
+            studioText(canvas,label,.128f * w,(.732f + .035f * index) * h,.027f * h,
+                theme.secondary, width = .115f * w)
+        }
+        val next = guidance?.takeIf { showGuidance && it.icon != 0 }
+        if (next != null) {
+            val bay = RectF(.766f * w,.401f * h,.981f * w,.568f * h)
+            val size = .079f * h
+            nineArrow(canvas,next,RectF(bay.left,bay.top,bay.left+size,bay.top+size),theme.accent)
+            val tx = bay.left + size + .023f * h
+            val room = bay.right - tx
+            if (next.distanceMeters >= 0) studioText(canvas,distanceLabel(next.distanceMeters),tx,.444f * h,
+                .042f * h, weight = 700, width = room)
+            val road = nineRoad(next)
+            if (road.isNotBlank()) studioText(canvas,road,tx,.481f * h,.029f * h,width = room)
+            journeyLine(next)?.let { studioText(canvas,it,bay.left,.548f * h,.024f * h,
+                theme.secondary,width = bay.width()) }
+        }
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            val mediaBox = RectF(.766f * w,.611f * h,.981f * w,.753f * h)
+            line.shader = null; line.color = withAlpha(theme.text, 44); line.strokeWidth = 1f
+            canvas.drawLine(mediaBox.left,.588f * h,mediaBox.right,.588f * h,line)
+            studioMusic(canvas,mediaBox,large = false,wave = false)
+        }
+    }
+
     // Studio layouts deliberately share only data helpers, not their instrument geometry.
     // All use already-tested negotiated windows; no full-width video is cropped into a split.
     private fun studioPanel(canvas: Canvas, w: Float, h: Float, centre: Boolean = false) {
@@ -1896,7 +2020,7 @@ internal class ThemedClusterView(
         canvas.restore()
     }
 
-    private fun studioMusic(canvas: Canvas, box: RectF, large: Boolean) {
+    private fun studioMusic(canvas: Canvas, box: RectF, large: Boolean, wave: Boolean = true) {
         noteMusic(box)
         val h = height.toFloat()
         val side = minOf(box.height(), box.width() * (if (large) .48f else .25f))
@@ -1910,7 +2034,15 @@ internal class ThemedClusterView(
             studioText(canvas, it, x, box.top + side * .70f, minOf(.027f * h, side * .23f), theme.secondary, width = tw)
         }
         progress()?.let { done ->
-            wavyProgress(canvas, x, box.right, box.top + side * .88f + .0035f * h, done)
+            val y = box.top + side * .88f + .0035f * h
+            if (wave) wavyProgress(canvas, x, box.right, y, done)
+            else if (box.right > x) {
+                line.shader = null; line.strokeWidth = .005f * h
+                line.color = withAlpha(theme.text, 58)
+                canvas.drawLine(x, y, box.right, y, line)
+                line.color = theme.accent
+                if (done > 0f) canvas.drawLine(x, y, x + (box.right - x) * done, y, line)
+            }
         }
     }
 

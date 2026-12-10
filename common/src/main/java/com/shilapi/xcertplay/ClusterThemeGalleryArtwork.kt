@@ -9,7 +9,8 @@ internal object ClusterThemeGalleryArtwork {
     fun drawableFor(themeId: String, connection: ClusterConnection): Int? {
         if (connection != ClusterConnection.ANDROID_AUTO) return null
         return when (themeId) {
-            "forged-touring" -> R.drawable.gallery_concept_forged_touring
+            ClusterThemes.FORGED_TOURING -> R.drawable.gallery_concept_forged_touring
+            ClusterThemes.JUNCTION_LENS -> R.drawable.gallery_concept_junction_lens
             else -> null
         }
     }

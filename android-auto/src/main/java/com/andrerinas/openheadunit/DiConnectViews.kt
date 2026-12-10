@@ -56,6 +56,8 @@ object DiConnectViews {
     interface Layer {
         val view: View
         fun setGuidance(guidance: Guidance?)
+        /** Actual attached map surface, not the theme being requested for a future session. */
+        fun setMapWindow(window: MapWindow) = Unit
         fun release()
     }
 

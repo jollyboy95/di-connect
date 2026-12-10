@@ -1119,6 +1119,7 @@
     <string name="di_connect_theme_category_night">Notte</string>
     <string name="di_connect_theme_category_signature">Firma</string>
     <string name="di_connect_theme_category_concept">Concept</string>
+    <string name="di_connect_theme_concept_art">Immagine concettuale</string>
     <string name="di_connect_theme_category_pets">Animali</string>
     <string name="di_connect_update_wrong_signer">Questo download non è una build di Di-Connect firmata con la tua chiave, quindi non è stato installato.</string>
     <string name="settings_gwm_hotspot_5ghz">Verifica la banda dell’hotspot dell’auto (sperimentale)</string>

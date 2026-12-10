@@ -168,7 +168,7 @@ class WideWindowStudyTest {
                         unchanged(bitmap,reference,.36f,.17f,.73f,.91f)
                     }
                     4 -> {
-                        ForgedTouringProof.draw(canvas, w, h, speed, range, kw)
+                        ForgedTouringInstrument.draw(canvas, w, h, speed, range, kw)
                         unchanged(bitmap,reference,0f,0f,1f,.195f) // upper OEM telltales and gear
                         unchanged(bitmap,reference,0f,.763f,1f,1f) // lower OEM signs and READY
                         unchanged(bitmap,reference,.26f,.19f,1f,.77f) // map and provider rail
@@ -212,7 +212,7 @@ class WideWindowStudyTest {
             val musicSnapshot = ClusterMusicState.Snapshot(media,cover)
             val centreWindow = DiConnectViews.MapWindow(.25f,.75f)
             val withDock = centreReference.copy(Bitmap.Config.ARGB_8888,true)
-            ForgedTouringProof.draw(Canvas(withDock),w,h,64f,480f,-23f)
+            ForgedTouringInstrument.draw(Canvas(withDock),w,h,64f,480f,-23f)
             ForgedTouringProof.drawMediaDock(Canvas(withDock),w,h,centreWindow,musicSnapshot,true)
             unchanged(withDock,centreReference,.25f,0f,.75f,1f)
             unchanged(withDock,centreReference,.75f,0f,1f,.49f)
@@ -226,9 +226,64 @@ class WideWindowStudyTest {
             unchanged(centreButDisabled,centreReference,0f,0f,1f,1f)
             ForgedTouringProof.drawMediaDock(Canvas(centreButDisabled),w,h,centreWindow,ClusterMusicState.Snapshot(),true)
             unchanged(centreButDisabled,centreReference,0f,0f,1f,1f)
-            ForgedTouringProof.draw(Canvas(fullWithDockRequested),w,h,64f,480f,-23f)
+            ForgedTouringInstrument.draw(Canvas(fullWithDockRequested),w,h,64f,480f,-23f)
             save("forged-window-geometry",fullWithDockRequested,withDock)
-            listOf(centreReference,withDock,fullWithDockRequested,centreButDisabled).forEach(Bitmap::recycle)
+            val forgedTheme = ClusterThemes.byId(ClusterThemes.FORGED_TOURING)!!
+            assertEquals(ClusterTheme.CENTRE_MAP, forgedTheme.mapWindow)
+            assertTrue(forgedTheme.availableFor(ClusterConnection.ANDROID_AUTO))
+            assertTrue(!forgedTheme.availableFor(ClusterConnection.CARPLAY))
+            fun candidate(source: Bitmap, withData: Boolean, window: DiConnectViews.MapWindow): Bitmap {
+                val bitmap = source.copy(Bitmap.Config.ARGB_8888, true)
+                ThemedClusterView(app, forgedTheme, ClusterConnection.ANDROID_AUTO).apply {
+                    layout(0,0,w,h)
+                    setMapWindow(window)
+                    if (withData) setSnapshot(snapshot)
+                    // The actual onDraw honours the user settings; explicit preview
+                    // states below also exercise nav/media without changing preferences.
+                    draw(Canvas(bitmap))
+                }
+                return bitmap
+            }
+            val centreComposite = (centreReference.copy(Bitmap.Config.ARGB_8888,true)).also { bitmap ->
+                ThemedClusterView(app, forgedTheme, ClusterConnection.ANDROID_AUTO, preview = true).apply {
+                    layout(0,0,w,h)
+                    setSnapshot(snapshot)
+                    setGuidance(turn)
+                    setPreviewMusic(musicSnapshot)
+                    draw(Canvas(bitmap))
+                }
+            }
+            val emptyComposite = candidate(centreReference,false,centreWindow)
+            val beforeReconnect = candidate(route,true,DiConnectViews.MapWindow.FULL)
+            for (composite in listOf(centreComposite,emptyComposite)) {
+                unchanged(composite,centreReference,.25f,0f,.75f,1f)
+            }
+            unchanged(beforeReconnect,route,.25f,0f,1f,1f)
+            assertEquals(coverColour,pixel(centreComposite,.790f,.64f))
+            assertNotEquals(coverColour,pixel(emptyComposite,.790f,.64f))
+            save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
+            val lens = ClusterThemes.byId(ClusterThemes.JUNCTION_LENS)!!
+            fun junction(metres: Int): Bitmap {
+                val bitmap = centreReference.copy(Bitmap.Config.ARGB_8888,true)
+                ThemedClusterView(app,lens,ClusterConnection.ANDROID_AUTO,preview = true).apply {
+                    layout(0,0,w,h)
+                    setSnapshot(snapshot)
+                    if (metres >= 0) setGuidance(turn.copy(distanceMeters = metres))
+                    draw(Canvas(bitmap))
+                }
+                return bitmap
+            }
+            val cruise = junction(800)
+            val near = junction(80)
+            val idleLens = junction(-1)
+            for (frame in listOf(cruise,near,idleLens)) unchanged(frame,centreReference,.25f,0f,.75f,1f)
+            unchanged(cruise,near,0f,0f,.25f,1f) // speed and the whole instrument remain fixed
+            assertTrue((.38f*h).toInt().until((.70f*h).toInt()).any { y ->
+                (.78f*w).toInt().until((.981f*w).toInt()).any { x -> cruise.getPixel(x,y) != near.getPixel(x,y) }
+            })
+            save("junction-lens-candidate",cruise,near,idleLens)
+            listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,withDock,
+                fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
             (siblings + missing).forEach(Bitmap::recycle)
             save("compare",horizon,panorama,proposed)
             save("states",placeholder,off,idle)

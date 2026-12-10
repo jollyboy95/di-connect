@@ -1089,6 +1089,7 @@
     <string name="di_connect_theme_category_night">夜间</string>
     <string name="di_connect_theme_category_signature">精选</string>
     <string name="di_connect_theme_category_concept">概念</string>
+    <string name="di_connect_theme_concept_art">概念图</string>
     <string name="di_connect_theme_category_pets">宠物</string>
     <string name="di_connect_update_wrong_signer">此下载不是用你的密钥签名的 Di-Connect 版本，因此未安装。</string>
     <string name="settings_gwm_hotspot_5ghz">检查车辆热点频段（实验性）</string>

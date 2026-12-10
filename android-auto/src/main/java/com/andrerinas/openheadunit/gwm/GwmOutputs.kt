@@ -149,6 +149,7 @@ internal object GwmOutputs {
         if (gwm.styledLayer) {
             val dplay = com.andrerinas.openheadunit.DiConnectViews.cluster?.invoke(displayContext)
             if (dplay != null) {
+                dplay.setMapWindow(if (panel.x > 0) window else com.andrerinas.openheadunit.DiConnectViews.MapWindow.FULL)
                 root.addView(dplay.view, FrameLayout.LayoutParams(-1, -1))
                 dplayLayer = dplay
                 dplayLayerNavCard = gwm.navCard

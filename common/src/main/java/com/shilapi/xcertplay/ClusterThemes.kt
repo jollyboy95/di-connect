@@ -52,7 +52,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -62,13 +62,15 @@ internal data class ClusterTheme(
      */
     val mapWindow: Pair<Float, Float>? get() = when (layout) {
         Layout.SPLIT, Layout.HYBRID_SPORT, Layout.VAPORWAVE_STEREO, Layout.MUSIC_LOUNGE -> SPLIT_MAP
-        Layout.CENTRE -> CENTRE_MAP
+        Layout.CENTRE, Layout.FORGED_TOURING, Layout.JUNCTION_LENS -> CENTRE_MAP
         Layout.MUSIC_PANORAMA -> .62f to 1f
         Layout.WOODLAND_RETREAT -> .54f to 1f
         else -> null
     }
 
-    val androidAutoExclusive: Boolean get() = layout == Layout.WIDE_STAGE || layout == Layout.SKYLINE
+    val requiresAttachedMap: Boolean get() = layout == Layout.FORGED_TOURING || layout == Layout.JUNCTION_LENS
+
+    val androidAutoExclusive: Boolean get() = layout == Layout.WIDE_STAGE || layout == Layout.SKYLINE || requiresAttachedMap
 
     fun availableFor(connection: ClusterConnection) =
         (native == null || native == connection) &&
@@ -88,6 +90,8 @@ internal object ClusterThemes {
     const val CO_PILOT = "co-pilot"
     const val WIDE_STAGE = "wide-stage"
     const val SKYLINE = "skyline"
+    const val FORGED_TOURING = "forged-touring"
+    const val JUNCTION_LENS = "junction-lens"
 
     /** The themes built into the app. */
     val builtIn: List<ClusterTheme> = listOf(
@@ -97,6 +101,14 @@ internal object ClusterThemes {
             accent = Color.rgb(117, 219, 240), surface = Color.rgb(12, 23, 38)),
         ClusterTheme(SKYLINE, "Skyline", ThemeCategory.CONCEPT, layout = ClusterTheme.Layout.SKYLINE,
             accent = Color.rgb(115, 216, 255), surface = Color.rgb(8, 17, 27)),
+        ClusterTheme(FORGED_TOURING, "Forged Touring", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.FORGED_TOURING, text = Color.rgb(247, 248, 238),
+            secondary = Color.rgb(186, 200, 202), accent = Color.rgb(162, 238, 121),
+            charge = Color.rgb(128, 221, 192), surface = Color.rgb(17, 25, 29)),
+        ClusterTheme(JUNCTION_LENS, "Junction Lens", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.JUNCTION_LENS, text = Color.rgb(235, 246, 253),
+            secondary = Color.rgb(179, 200, 217), accent = Color.rgb(103, 214, 245),
+            surface = Color.rgb(14, 25, 37)),
         ClusterTheme("mono-line", "Mono Line", ThemeCategory.EVERYDAY, panel = ClusterTheme.Panel.NONE,
             layout = ClusterTheme.Layout.MONO_LINE, accent = Color.rgb(127, 224, 255)),
         ClusterTheme("widget", "Widget Glass", ThemeCategory.TECH, panel = ClusterTheme.Panel.WIDGET,
