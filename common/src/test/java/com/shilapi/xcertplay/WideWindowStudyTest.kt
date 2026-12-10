@@ -280,10 +280,16 @@ class WideWindowStudyTest {
             assertNotEquals(coverColour,pixel(emptyComposite,.823f,.852f))
             save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
             val lens = ClusterThemes.byId(ClusterThemes.JUNCTION_LENS)!!
-            fun junction(metres: Int, playing: Boolean = true): Bitmap {
-                val bitmap = centreReference.copy(Bitmap.Config.ARGB_8888,true)
-                ThemedClusterView(app,lens,ClusterConnection.ANDROID_AUTO,preview = true).apply {
-                    layout(0,0,w,h)
+            val lensBounds = lens.projectionWindow.pixels(w, h)
+            val lensBackground = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            Canvas(lensBackground).apply {
+                drawColor(Color.BLACK)
+                drawBitmap(route, null, Rect(lensBounds.left, lensBounds.top, lensBounds.right, lensBounds.bottom), null)
+            }
+            fun junction(metres: Int, playing: Boolean = false, matching: Boolean = true): Bitmap {
+                val bitmap = (if (matching) lensBackground else route).copy(Bitmap.Config.ARGB_8888, true)
+                ThemedClusterView(app, lens, ClusterConnection.ANDROID_AUTO, preview = matching).apply {
+                    layout(0, 0, w, h)
                     setSnapshot(snapshot)
                     if (metres >= 0) setGuidance(turn.copy(distanceMeters = metres,
                         arrivalEpochSeconds = 1_800_000_000L))
@@ -294,18 +300,31 @@ class WideWindowStudyTest {
             }
             val cruise = junction(800)
             val near = junction(80)
-            val idleLens = junction(-1, playing = false)
-            for (frame in listOf(cruise,near,idleLens)) unchanged(frame,centreReference,.25f,0f,.75f,1f)
-            unchanged(cruise,near,0f,0f,.25f,1f) // speed and the whole instrument remain fixed
+            val idleLens = junction(-1)
+            val lensPlaying = junction(800, playing = true)
+            val lensUnmatched = junction(800, matching = false)
+            save("junction-lens-candidate", cruise, near, idleLens, lensPlaying, lensUnmatched)
+            val exactLensMap = IntArray(lensBounds.width * lensBounds.height)
+            val lensPixels = IntArray(exactLensMap.size)
+            lensBackground.getPixels(exactLensMap, 0, lensBounds.width, lensBounds.left, lensBounds.top,
+                lensBounds.width, lensBounds.height)
+            for (frame in listOf(cruise, near, idleLens, lensPlaying)) {
+                frame.getPixels(lensPixels, 0, lensBounds.width, lensBounds.left, lensBounds.top,
+                    lensBounds.width, lensBounds.height)
+                assertTrue("The new lens must never paint into the attached map", exactLensMap.contentEquals(lensPixels))
+            }
+            unchanged(lensUnmatched, route, 0f, 0f, 1f, 1f)
+            unchanged(cruise, near, 0f, 0f, .24f, 1f)
+            unchanged(cruise, lensPlaying, .015f, .77f, .215f, .96f)
+            unchanged(cruise, lensPlaying, .448f, .885f, .577f, .96f)
             assertTrue((.38f*h).toInt().until((.70f*h).toInt()).any { y ->
                 (.78f*w).toInt().until((.981f*w).toInt()).any { x -> cruise.getPixel(x,y) != near.getPixel(x,y) }
             })
-            assertEquals(coverColour,pixel(cruise,.846f,.66f))
-            assertEquals(coverColour,pixel(near,.846f,.66f))
-            assertNotEquals(coverColour,pixel(idleLens,.846f,.66f))
-            save("junction-lens-candidate",cruise,near,idleLens)
+            assertEquals(coverColour, pixel(lensPlaying, .814f, .779f))
+            assertNotEquals(coverColour, pixel(cruise, .814f, .779f))
             listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,forgeReference,withDock,
-                fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
+                fullWithDockRequested,centreButDisabled,cruise,near,idleLens,lensPlaying,lensUnmatched,
+                lensBackground).forEach(Bitmap::recycle)
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
                 ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer",
                 ClusterThemes.MATERIAL_MOTION to "material-motion", ClusterThemes.ROADBOOK to "roadbook",
@@ -320,7 +339,7 @@ class WideWindowStudyTest {
                     Canvas(this).apply {
                         drawColor(Color.BLACK)
                         val clipped = save()
-                        clipRect(bounds.left,bounds.top,bounds.right,bounds.bottom)
+                        clipPath(aperture.visualPath(w,h))
                         drawBitmap(route,null,android.graphics.Rect(bounds.left,bounds.top,
                             bounds.right,bounds.bottom),null)
                         restoreToCount(clipped)
@@ -349,14 +368,29 @@ class WideWindowStudyTest {
                 val expected = IntArray(bounds.width * bounds.height)
                 val observed = IntArray(expected.size)
                 backdrop.getPixels(expected,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
+                val shape = if (aperture.contour != DiConnectViews.MapWindow.Contour.RECTANGULAR) {
+                    val mask = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                    Canvas(mask).apply {
+                        val layer = save()
+                        clipPath(aperture.visualPath(w,h))
+                        drawColor(Color.WHITE)
+                        restoreToCount(layer)
+                    }
+                    IntArray(expected.size).also {
+                        mask.getPixels(it,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
+                        mask.recycle()
+                    }
+                } else null
                 for (frame in listOf(active,empty)) {
                     frame.getPixels(observed,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
-                    val differentAt = expected.indices.firstOrNull { expected[it] != observed[it] }
+                    val differentAt = expected.indices.firstOrNull {
+                        (shape == null || shape[it] == Color.WHITE) && expected[it] != observed[it]
+                    }
                     assertTrue("$name painted into the actual map at index $differentAt", differentAt == null)
                 }
                 unchanged(unmatched,route,0f,0f,1f,1f)
                 // Compare against the same neutral chrome without readings.
-                unchanged(active,empty,.015f,.77f,.215f,.96f)
+                unchanged(active,empty,.015f,if (id == ClusterThemes.ROADBOOK) .835f else .77f,.215f,.96f)
                 unchanged(active,empty,.448f,.885f,.577f,.96f)
                 val (dockX,dockY) = when (id) {
                     ClusterThemes.PANORAMA_GT -> .241f to .753f
@@ -377,7 +411,9 @@ class WideWindowStudyTest {
                     val turnOnly = luxury(true, true, backdrop, trip = false)
                     save("roadbook-turn-only", turnOnly)
                     unchanged(turnOnly, empty, .755f, .205f, .972f, .435f)
-                    unchanged(active, turnOnly, .755f, .445f, .972f, .795f)
+                    unchanged(active, turnOnly, .755f, .480f, .972f, .795f)
+                    unchanged(active, backdrop, .23f, .12f, .624f, .906f) // route and lower-right attribution stay intact
+                    assertNotEquals(pixel(backdrop,.065f,.827f), pixel(active,.065f,.827f)) // approved contour cuts the speed shelf
                     assertTrue((.225f*h).toInt().until((.415f*h).toInt()).any { y ->
                         (.755f*w).toInt().until((.972f*w).toInt()).any { x ->
                             active.getPixel(x,y) != turnOnly.getPixel(x,y)

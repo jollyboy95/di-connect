@@ -2,6 +2,7 @@ package com.andrerinas.openheadunit
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Path
 import android.view.View
 import com.andrerinas.openheadunit.gwm.GwmMusicState
 import com.andrerinas.openheadunit.hud.BydGuidance
@@ -65,7 +66,9 @@ object DiConnectViews {
     }
 
     /** Where the cluster map goes, as fractions of its panel (0–1 is the whole panel). */
-    data class MapWindow(val left: Float, val right: Float, val top: Float = 0f, val bottom: Float = 1f) {
+    data class MapWindow(val left: Float, val right: Float, val top: Float = 0f, val bottom: Float = 1f,
+                         val contour: Contour = Contour.RECTANGULAR) {
+        enum class Contour { RECTANGULAR, ROADBOOK }
         val width: Float get() = right - left
         val height: Float get() = bottom - top
         val full: Boolean get() = this == FULL
@@ -79,6 +82,32 @@ object DiConnectViews {
 
         fun pixels(w: Int, h: Int): Pixels =
             Pixels((w * left).toInt(), (h * top).toInt(), (w * width).toInt(), (h * height).toInt())
+
+        /** Visual outline only; the provider still negotiates its normal rectangular picture. */
+        fun visualPath(w: Int, h: Int): Path {
+            val box = pixels(w, h)
+            fun x(f: Float) = box.left + f * box.width
+            fun y(f: Float) = box.top + f * box.height
+            return Path().apply {
+                if (contour == Contour.RECTANGULAR) {
+                    addRect(x(0f), y(0f), x(1f), y(1f), Path.Direction.CW)
+                } else {
+                    // A small bottom-left relief for the low speed inset and a rounded,
+                    // tapered right edge. Leave the entire lower-right interior visible.
+                    moveTo(x(.04f), y(0f))
+                    lineTo(x(.96f), y(0f))
+                    quadTo(x(1f), y(.008f), x(.985f), y(.073f))
+                    lineTo(x(.944f), y(.924f))
+                    quadTo(x(.941f), y(.995f), x(.902f), y(1f))
+                    lineTo(x(.283f), y(1f))
+                    cubicTo(x(.239f), y(.966f), x(.252f), y(.753f), x(.17f), y(.752f))
+                    lineTo(x(0f), y(.752f))
+                    lineTo(x(0f), y(.062f))
+                    quadTo(x(0f), y(0f), x(.04f), y(0f))
+                    close()
+                }
+            }
+        }
 
         fun contentSize(w: Int, h: Int) = pixels(w,h).let { it.width to it.height }
         companion object { val FULL = MapWindow(0f, 1f) }

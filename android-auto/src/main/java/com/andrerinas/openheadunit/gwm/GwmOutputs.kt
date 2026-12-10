@@ -1,6 +1,7 @@
 package com.andrerinas.openheadunit.gwm
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.PixelFormat
@@ -140,12 +141,36 @@ internal object GwmOutputs {
             return
         }
         val profile = GwmClusterProfile.forDisplay(app, display)
-        val root = FrameLayout(displayContext).apply { setBackgroundColor(Color.BLACK) }
+        val root = object : FrameLayout(displayContext) {
+            var mapChild: View? = null
+            var mapOutline: DiConnectViews.MapWindow = DiConnectViews.MapWindow.FULL
+            private var pathKey: Triple<Int, Int, DiConnectViews.MapWindow>? = null
+            private var path: android.graphics.Path? = null
+            override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+                if (child !== mapChild || mapOutline.contour == DiConnectViews.MapWindow.Contour.RECTANGULAR) {
+                    return super.drawChild(canvas, child, drawingTime)
+                }
+                val key = Triple(width, height, mapOutline)
+                if (pathKey != key) {
+                    pathKey = key
+                    path = mapOutline.visualPath(width, height)
+                }
+                val save = canvas.save()
+                return try {
+                    path?.let { canvas.clipPath(it) }
+                    super.drawChild(canvas, child, drawingTime)
+                } finally {
+                    canvas.restoreToCount(save)
+                }
+            }
+        }.apply { setBackgroundColor(Color.BLACK) }
         // A split theme's map fills only its window of the panel; the theme draws the rest.
         val window = GwmClusterProfile.declaredWindow
         val panel = sizeOf(display)
         val sizedPanel = panel.x > 0 && panel.y > 0
         val texture = mapView(app, displayContext, display, profile)
+        root.mapChild = texture
+        root.mapOutline = if (sizedPanel) window else DiConnectViews.MapWindow.FULL
         root.addView(texture,
             if (window.full || !sizedPanel) FrameLayout.LayoutParams(-1, -1)
             else {
@@ -202,6 +227,8 @@ internal object GwmOutputs {
                         topMargin = fit.top
                     }
                     localWindow = requested
+                    root.mapOutline = requested
+                    root.invalidate()
                     true
                 }
             }

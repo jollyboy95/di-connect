@@ -63,7 +63,7 @@ internal data class ClusterTheme(
      */
     val mapWindow: Pair<Float, Float>? get() = when (layout) {
         Layout.SPLIT, Layout.HYBRID_SPORT, Layout.VAPORWAVE_STEREO, Layout.MUSIC_LOUNGE -> SPLIT_MAP
-        Layout.CENTRE, Layout.JUNCTION_LENS, Layout.OPAL_TOURER -> CENTRE_MAP
+        Layout.CENTRE, Layout.OPAL_TOURER -> CENTRE_MAP
         Layout.MUSIC_PANORAMA -> .62f to 1f
         Layout.WOODLAND_RETREAT -> .54f to 1f
         else -> null
@@ -71,6 +71,7 @@ internal data class ClusterTheme(
 
     val projectionWindow: DiConnectViews.MapWindow get() = when (layout) {
         Layout.FORGED_TOURING -> FORGED_WINDOW
+        Layout.JUNCTION_LENS -> JUNCTION_WINDOW
         Layout.MATERIAL_MOTION -> MATERIAL_MOTION_WINDOW
         Layout.ROADBOOK -> ROADBOOK_WINDOW
         Layout.SILVERGLASS -> SILVERGLASS_WINDOW
@@ -96,11 +97,13 @@ internal data class ClusterTheme(
         val SPLIT_MAP = .5f to 1f
         /** Centre stage: dials either side, the map through the middle half, like the car's own cluster. */
         val CENTRE_MAP = .25f to .75f
+        val JUNCTION_WINDOW = DiConnectViews.MapWindow(.214f, .744f, .067f, .935f)
         val FORGED_WINDOW = DiConnectViews.MapWindow(.233f, 1f, .13f, .77f)
         val MATERIAL_MOTION_WINDOW = DiConnectViews.MapWindow(0f, .69f, .13f, .77f)
         val ONE_DRIVE_WINDOW = DiConnectViews.MapWindow(0f, .475f, .12f, .855f)
         val SILVERGLASS_WINDOW = DiConnectViews.MapWindow(.395f, 1f, .19f, .78f)
-        val ROADBOOK_WINDOW = DiConnectViews.MapWindow(0f, .665f, .116f, .799f)
+        val ROADBOOK_WINDOW = DiConnectViews.MapWindow(.020f, .703f, .060f, .948f,
+            DiConnectViews.MapWindow.Contour.ROADBOOK)
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
         val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)
     }

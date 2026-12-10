@@ -189,7 +189,7 @@ internal object ClusterThemePreview {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         canvas.drawColor(Color.rgb(12, 19, 26))
         canvas.save()
-        canvas.clipRect(left, top, right, bottom)
+        canvas.clipPath(window.visualPath(width.toInt(), height.toInt()))
         canvas.translate(left, top)
         paint.shader = LinearGradient(0f, 0f, w, h, Color.rgb(24, 35, 43), Color.rgb(32, 43, 50), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, paint)
