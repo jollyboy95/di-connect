@@ -2172,19 +2172,31 @@ internal class ThemedClusterView(
         val inset = RectF(surround).apply { inset(.008f * h, .008f * h) }
         canvas.drawRoundRect(inset, .075f * h, .075f * h, line)
 
+        // The long champagne edge carries a dark bevel and a fine reflected light,
+        // rather than an opaque bright stripe beside the map.
         val rightReveal = Path().apply {
-            moveTo(.704f * w, .07f * h)
-            lineTo(.724f * w, .07f * h)
-            cubicTo(.721f * w, .21f * h, .697f * w, .737f * h, .675f * w, .948f * h)
-            lineTo(.658f * w, .949f * h)
-            cubicTo(.685f * w, .65f * h, .694f * w, .258f * h, .704f * w, .07f * h)
+            moveTo(.699f * w, .067f * h)
+            lineTo(.712f * w, .067f * h)
+            cubicTo(.708f * w, .247f * h, .686f * w, .767f * h, .664f * w, .946f * h)
+            lineTo(.652f * w, .948f * h)
+            cubicTo(.675f * w, .745f * h, .695f * w, .217f * h, .699f * w, .067f * h)
             close()
         }
-        fill.shader = LinearGradient(.655f * w, 0f, .727f * w, 0f,
-            intArrayOf(0xffa68b71.toInt(), 0xff694f3c.toInt(), 0xffdebf9e.toInt(), 0xff3d3126.toInt()),
-            floatArrayOf(0f, .43f, .73f, 1f), Shader.TileMode.CLAMP)
+        fill.shader = LinearGradient(.657f * w, .90f * h, .711f * w, .11f * h,
+            intArrayOf(0xff47392e.toInt(), 0xff7e6955.toInt(), 0xffb39b7e.toInt(), 0xff6d5a48.toInt()),
+            floatArrayOf(0f, .32f, .77f, 1f), Shader.TileMode.CLAMP)
         canvas.drawPath(rightReveal, fill)
         fill.shader = null
+        val reflection = Path().apply {
+            moveTo(.705f * w, .071f * h)
+            cubicTo(.700f * w, .251f * h, .680f * w, .760f * h, .658f * w, .938f * h)
+        }
+        line.shader = LinearGradient(0f, .071f * h, 0f, .938f * h,
+            intArrayOf(0xffc8af90.toInt(), 0xff6d5745.toInt(), 0xff9a8067.toInt()),
+            floatArrayOf(0f, .61f, 1f), Shader.TileMode.CLAMP)
+        line.strokeWidth = .0021f * h
+        canvas.drawPath(reflection, line)
+        line.shader = null
         canvas.restoreToCount(clip)
 
         // The speed lives in the shaped lower-left shelf, above the factory marker row.
@@ -2204,10 +2216,10 @@ internal class ThemedClusterView(
                 if (clock != null) studioText(canvas, context.getString(R.string.settings_gwm_hud_arrival),
                     x, .173f * h, .037f * h, theme.secondary, width = right - x)
                 // Reduce font slightly in longer formats instead of truncating the clock suffix.
-                type(.128f * h, theme.text, 630)
+                type(.128f * h, theme.text, 520)
                 val measure = text.measureText(headline).coerceAtLeast(1f)
                 val size = .128f * h * ((right - x) / measure).coerceIn(.74f, 1f)
-                studioText(canvas, headline, x, .346f * h, size, weight = 630, width = right - x)
+                studioText(canvas, headline, x, .346f * h, size, weight = 520, width = right - x)
                 if (remaining.isNotEmpty()) studioText(canvas, remaining, x, .445f * h, .051f * h,
                     theme.secondary, width = right - x)
             }

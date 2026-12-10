@@ -25,6 +25,59 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [33], manifest = Config.NONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WideWindowStudyTest {
+    @Test fun roadbookLayersRemainIndependentAtNativePanelSize() {
+        val app = RuntimeEnvironment.getApplication()
+        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
+        val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
+        for ((w, h) in listOf(1920 to 720, 960 to 360)) {
+            val outline = theme.projectionWindow.visualPath(w, h)
+            val mapLayer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val chromeLayer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val fitted = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            try {
+                // A uniform test layer, not an imitation of the real provider map.
+                val providerPixel = Color.rgb(25, 76, 105)
+                Canvas(mapLayer).apply {
+                    val clipped = save()
+                    clipPath(outline)
+                    drawColor(providerPixel)
+                    restoreToCount(clipped)
+                }
+                ThemedClusterView(app, theme, ClusterConnection.ANDROID_AUTO).apply {
+                    layout(0, 0, w, h)
+                    setMapWindow(theme.projectionWindow)
+                    draw(Canvas(chromeLayer))
+                }
+                Canvas(fitted).apply {
+                    drawBitmap(mapLayer, 0f, 0f, null)
+                    drawBitmap(chromeLayer, 0f, 0f, null)
+                }
+                fun at(bitmap: Bitmap, x: Float, y: Float) =
+                    bitmap.getPixel((x * w).toInt(), (y * h).toInt())
+                for ((x, y) in listOf(.42f to .48f, .62f to .85f, .33f to .10f)) {
+                    assertEquals(providerPixel, at(mapLayer, x, y))
+                    assertEquals(Color.TRANSPARENT, at(chromeLayer, x, y))
+                    assertEquals(providerPixel, at(fitted, x, y))
+                }
+                val shelfX = .058f
+                val shelfY = .843f
+                assertEquals(Color.TRANSPARENT, at(mapLayer, shelfX, shelfY))
+                assertEquals(255, Color.alpha(at(chromeLayer, shelfX, shelfY)))
+                assertEquals(at(chromeLayer, shelfX, shelfY), at(fitted, shelfX, shelfY))
+                for ((name, bitmap) in listOf("provider-mask" to mapLayer,
+                    "chrome-transparent" to chromeLayer, "combined" to fitted)) {
+                    File(output, "roadbook-layer-$name-$w.png").outputStream().use {
+                        assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                }
+            } finally {
+                mapLayer.recycle()
+                chromeLayer.recycle()
+                fitted.recycle()
+            }
+        }
+    }
+
     @Test fun wideWindowUsesRealMediaAndPreservesMapAndFactoryRegions() {
         val app = RuntimeEnvironment.getApplication()
         val deck = ClusterThemes.builtIn.single { it.id == "horizon" }
@@ -383,10 +436,26 @@ class WideWindowStudyTest {
                 } else null
                 for (frame in listOf(active,empty)) {
                     frame.getPixels(observed,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
-                    val differentAt = expected.indices.firstOrNull {
-                        (shape == null || shape[it] == Color.WHITE) && expected[it] != observed[it]
+                    val differentAt = expected.indices.firstOrNull { i ->
+                        if (expected[i] == observed[i]) return@firstOrNull false
+                        if (shape == null) return@firstOrNull true
+                        // Skia rounds the contoured clip and the inverse chrome separately.
+                        // Only their one-pixel shared edge may blend; all interior pixels are exact.
+                        val x = i % bounds.width
+                        val y = i / bounds.width
+                        x in 1 until bounds.width - 1 && y in 1 until bounds.height - 1 &&
+                            (-1..1).all { dy -> (-1..1).all { dx ->
+                                shape[(y + dy) * bounds.width + x + dx] == Color.WHITE
+                            } }
                     }
-                    assertTrue("$name painted into the actual map at index $differentAt", differentAt == null)
+                    assertTrue("$name ${w}x$h changed an interior map pixel at " +
+                        differentAt?.let { "${bounds.left + it % bounds.width},${bounds.top + it / bounds.width}" },
+                        differentAt == null)
+                    if (shape != null) {
+                        // Deliberately keep the safety-sensitive route and attribution region exact,
+                        // independently of the edge-mask assertion.
+                        unchanged(frame, backdrop, .23f, .12f, .624f, .906f)
+                    }
                 }
                 unchanged(unmatched,route,0f,0f,1f,1f)
                 // Compare against the same neutral chrome without readings.

@@ -215,7 +215,7 @@ class DiConnectThemesScreenTest {
             assertTrue(card()!!.isSelected)
             assertEquals(ClusterThemes.JUNCTION_LENS, ClusterThemeStore.selected(activity, aa).id)
             assertEquals("grand-tourer", ClusterThemeStore.selected(activity, cp).id)
-            assertEquals(ClusterTheme.CENTRE_MAP, ClusterThemeStore.selected(activity, aa).mapWindow)
+            assertEquals(ClusterTheme.JUNCTION_WINDOW, ClusterThemeStore.selected(activity, aa).projectionWindow)
 
             ReflectionHelpers.setField(activity, "themesTab", 1)
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
