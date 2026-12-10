@@ -180,6 +180,11 @@ internal class ThemedClusterView(
                     ClusterThemeStore.directionsCard(context))
                 return
             }
+            ClusterTheme.Layout.SILVERGLASS -> {
+                drawSilverglass(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
@@ -2206,6 +2211,93 @@ internal class ThemedClusterView(
             line.strokeWidth = .003f * h
             canvas.drawLine(x, .572f * h, right, .572f * h, line)
             studioMusic(canvas, RectF(x, .614f * h, right, .789f * h), large = true, wave = false)
+        }
+    }
+
+    /** Sculpted glass on the left; the rectangular map surface is never treated as a mask. */
+    private fun drawSilverglass(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val aperture = theme.projectionWindow
+        if (!preview && attachedMapWindow != aperture) return
+        val px = aperture.pixels(width, height)
+        val edge = px.left.toFloat()
+        val top = px.top.toFloat()
+        val bottom = px.bottom.toFloat()
+        fill.shader = LinearGradient(0f, 0f, .42f * w, h, 0xff141f2b.toInt(), 0xff060d17.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, top, fill)
+        canvas.drawRect(0f, bottom, w, h, fill)
+        canvas.drawRect(0f, top, edge, bottom, fill)
+        fill.shader = null
+
+        val saved = canvas.save()
+        canvas.clipRect(0f, 0f, edge, h)
+        val lens = Path().apply {
+            moveTo(.338f * w, .17f * h)
+            cubicTo(.393f * w, .138f * h, edge, .23f * h, .364f * w, .302f * h)
+            cubicTo(.343f * w, .405f * h, .344f * w, .674f * h, edge, .79f * h)
+            cubicTo(.372f * w, .866f * h, .277f * w, .88f * h, .22f * w, .77f * h)
+            cubicTo(.123f * w, .536f * h, .242f * w, .214f * h, .338f * w, .17f * h)
+            close()
+        }
+        fill.shader = RadialGradient(.278f * w, .50f * h, .41f * h,
+            intArrayOf(0xff0c1727.toInt(), 0xff142941.toInt(), 0xff214266.toInt(), 0xff78a6d1.toInt()),
+            floatArrayOf(0f, .51f, .85f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawPath(lens, fill)
+        fill.shader = null
+        line.shader = LinearGradient(0f, .15f * h, 0f, .86f * h,
+            intArrayOf(0xffa7dbfe.toInt(), 0xff416789.toInt(), 0xff85d7fc.toInt()),
+            floatArrayOf(0f, .58f, 1f), Shader.TileMode.CLAMP)
+        line.strokeWidth = .0035f * h
+        canvas.drawPath(lens, line)
+        line.shader = null
+        canvas.restoreToCount(saved)
+        val speedX = .276f * w
+        studioText(canvas, currentRoadSpeed(), speedX, .57f * h, .205f * h,
+            weight = 730, width = .141f * w, align = Paint.Align.CENTER)
+        studioText(canvas, "km/h", speedX, .646f * h, .047f * h, theme.secondary,
+            width = .095f * w, align = Paint.Align.CENTER)
+
+        // The isolated media column starts to the right of the stock mid-left warning position.
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            val centre = .114f * w
+            val side = minOf(.175f * h, .088f * w)
+            val album = RectF(centre - side / 2, .345f * h, centre + side / 2, .345f * h + side)
+            if (music.artwork != null) studioAlbum(canvas, album, .022f * h)
+            val baseline = if (music.artwork != null) .589f * h else .488f * h
+            music.info.title?.takeIf { it.isNotBlank() }?.let {
+                studioText(canvas, it, centre, baseline, .041f * h, weight = 680,
+                    width = .10f * w, align = Paint.Align.CENTER)
+            }
+            music.info.artist?.takeIf { it.isNotBlank() }?.let {
+                studioText(canvas, it, centre, baseline + .053f * h, .032f * h,
+                    theme.secondary, width = .10f * w, align = Paint.Align.CENTER)
+            }
+            progress()?.let {
+                val x0 = .07f * w
+                val x1 = .158f * w
+                val y = baseline + .095f * h
+                line.strokeWidth = .0035f * h
+                line.color = withAlpha(theme.text, 65)
+                canvas.drawLine(x0, y, x1, y, line)
+                line.color = theme.accent
+                canvas.drawLine(x0, y, x0 + (x1 - x0) * it, y, line)
+            }
+        }
+        val next = guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 } ?: return
+        val card = RectF(.619f * w, .053f * h, .958f * w, .174f * h)
+        fill.shader = LinearGradient(0f, card.top, 0f, card.bottom,
+            0xff304f72.toInt(), 0xff17283c.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(card, .044f * h, .044f * h, fill)
+        fill.shader = null
+        val icon = .070f * h
+        val start = card.left + .013f * w
+        nineArrow(canvas, next, RectF(start, .075f * h, start + icon, .075f * h + icon), theme.accent)
+        val x = start + icon + .011f * w
+        val room = card.right - x - .014f * w
+        studioText(canvas, distanceLabel(next.distanceMeters), x, .113f * h, .046f * h, weight = 730, width = room)
+        studioText(canvas, nineRoad(next), x, .151f * h, .031f * h, theme.secondary, width = room)
+        journeyLine(next)?.let {
+            studioText(canvas, it, .808f * w, .867f * h, .038f * h, theme.secondary,
+                width = .30f * w, align = Paint.Align.CENTER)
         }
     }
 

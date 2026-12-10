@@ -53,7 +53,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, SILVERGLASS }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -73,13 +73,14 @@ internal data class ClusterTheme(
         Layout.FORGED_TOURING -> FORGED_WINDOW
         Layout.MATERIAL_MOTION -> MATERIAL_MOTION_WINDOW
         Layout.ROADBOOK -> ROADBOOK_WINDOW
+        Layout.SILVERGLASS -> SILVERGLASS_WINDOW
         Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
         Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW
         else -> mapWindow?.let { DiConnectViews.MapWindow(it.first, it.second) } ?: DiConnectViews.MapWindow.FULL
     }
 
     val requiresAttachedMap: Boolean get() = when (layout) {
-        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK -> true
+        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS -> true
         else -> false
     }
 
@@ -96,6 +97,7 @@ internal data class ClusterTheme(
         val CENTRE_MAP = .25f to .75f
         val FORGED_WINDOW = DiConnectViews.MapWindow(.233f, 1f, .13f, .77f)
         val MATERIAL_MOTION_WINDOW = DiConnectViews.MapWindow(0f, .69f, .13f, .77f)
+        val SILVERGLASS_WINDOW = DiConnectViews.MapWindow(.395f, 1f, .19f, .78f)
         val ROADBOOK_WINDOW = DiConnectViews.MapWindow(0f, .665f, .125f, .735f)
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
         val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)
@@ -115,6 +117,7 @@ internal object ClusterThemes {
     const val OPAL_TOURER = "opal-tourer"
     const val MATERIAL_MOTION = "material-motion"
     const val ROADBOOK = "roadbook"
+    const val SILVERGLASS = "silverglass"
 
     /** The themes built into the app. */
     val builtIn: List<ClusterTheme> = listOf(
@@ -146,6 +149,10 @@ internal object ClusterThemes {
             layout = ClusterTheme.Layout.ROADBOOK, text = Color.rgb(252, 245, 231),
             secondary = Color.rgb(205, 193, 174), accent = Color.rgb(231, 198, 151),
             surface = Color.rgb(23, 22, 20)),
+        ClusterTheme(SILVERGLASS, "Silverglass", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.SILVERGLASS, text = Color.rgb(236, 245, 255),
+            secondary = Color.rgb(184, 210, 237), accent = Color.rgb(112, 202, 250),
+            surface = Color.rgb(12, 25, 44)),
         ClusterTheme("mono-line", "Mono Line", ThemeCategory.EVERYDAY, panel = ClusterTheme.Panel.NONE,
             layout = ClusterTheme.Layout.MONO_LINE, accent = Color.rgb(127, 224, 255)),
         ClusterTheme("widget", "Widget Glass", ThemeCategory.TECH, panel = ClusterTheme.Panel.WIDGET,

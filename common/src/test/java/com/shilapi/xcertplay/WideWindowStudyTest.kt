@@ -308,7 +308,8 @@ class WideWindowStudyTest {
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
                 ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer",
-                ClusterThemes.MATERIAL_MOTION to "material-motion", ClusterThemes.ROADBOOK to "roadbook")) {
+                ClusterThemes.MATERIAL_MOTION to "material-motion", ClusterThemes.ROADBOOK to "roadbook",
+                ClusterThemes.SILVERGLASS to "silverglass")) {
                 val theme = ClusterThemes.byId(id)!!
                 val aperture = theme.projectionWindow
                 assertTrue(aperture.valid && !aperture.full)
@@ -331,7 +332,7 @@ class WideWindowStudyTest {
                         layout(0,0,w,h)
                         if (active) {
                             setSnapshot(snapshot)
-                            setGuidance(if (id == ClusterThemes.ROADBOOK && trip) turn.copy(
+                            setGuidance(if (id in setOf(ClusterThemes.ROADBOOK, ClusterThemes.SILVERGLASS) && trip) turn.copy(
                                 remainingSeconds = 2520L, remainingMeters = 38000L,
                                 arrivalEpochSeconds = 1_800_012_000L) else turn)
                             setPreviewMusic(musicSnapshot)
@@ -362,10 +363,15 @@ class WideWindowStudyTest {
                     ClusterThemes.RALLY_WORKS -> .734f to .673f
                     ClusterThemes.MATERIAL_MOTION -> .249f to .845f
                     ClusterThemes.ROADBOOK -> .774f to .653f
+                    ClusterThemes.SILVERGLASS -> .097f to .405f
                     else -> .792f to .822f
                 }
                 assertEquals(coverColour,pixel(active,dockX,dockY))
                 assertNotEquals(coverColour,pixel(empty,dockX,dockY))
+                if (id == ClusterThemes.SILVERGLASS) {
+                    unchanged(active, empty, .015f, .405f, .061f, .63f) // amber factory zone
+                    unchanged(active, empty, .448f, .04f, .577f, .16f) // gear
+                }
                 if (id == ClusterThemes.ROADBOOK) {
                     val turnOnly = luxury(true, true, backdrop, trip = false)
                     save("roadbook-turn-only", turnOnly)
