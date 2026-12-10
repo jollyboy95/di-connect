@@ -2140,35 +2140,54 @@ internal class ThemedClusterView(
         canvas.drawRect(edge, top, w, bottom, fill)
         fill.shader = null
 
-        // Angle only the metal beside the exact rectangular map surface, never the map itself.
-        val join = Path().apply {
-            moveTo(edge, .884f * h)
-            lineTo(edge, .103f * h)
-            lineTo(.743f * w, .103f * h)
-            close()
+        // Keep every finish layer outside the attached surface, including rounded endpoints.
+        val borderClip = canvas.save()
+        val outside = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addRect(0f, 0f, w, h, Path.Direction.CW)
+            addRect(0f, top, edge, bottom, Path.Direction.CW)
         }
-        fill.shader = LinearGradient(edge, 0f, .743f * w, 0f,
-            intArrayOf(0xff312b24.toInt(), 0xff7f6b55.toInt(), 0xff342d25.toInt()),
-            floatArrayOf(0f, .62f, 1f), Shader.TileMode.CLAMP)
-        val trim = canvas.save()
-        canvas.clipRect(edge, 0f, w, h)
-        canvas.drawPath(join, fill)
-        canvas.restoreToCount(trim)
+        canvas.clipPath(outside)
+        line.shader = null
+        line.strokeWidth = .0027f * h
+        line.color = 0xff5d5043.toInt()
+        canvas.drawRoundRect(RectF(.012f * w, .033f * h, .988f * w, .967f * h),
+            .061f * h, .061f * h, line)
+        val join = Path().apply {
+            moveTo(.735f * w, .101f * h)
+            cubicTo(.718f * w, .185f * h, .703f * w, .525f * h, edge, .85f * h)
+        }
+        line.shader = LinearGradient(0f, .101f * h, 0f, .85f * h,
+            intArrayOf(0xff948573.toInt(), 0xff6e5741.toInt(), 0xffad9679.toInt()),
+            floatArrayOf(0f, .54f, 1f), Shader.TileMode.CLAMP)
+        line.strokeWidth = .007f * h
+        canvas.drawPath(join, line)
+        line.shader = null
+        val pod = RectF(.223f * w, .767f * h, .432f * w, .926f * h)
+        fill.shader = LinearGradient(0f, pod.top, 0f, pod.bottom,
+            0xff352e26.toInt(), 0xff23201c.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(pod, .045f * h, .045f * h, fill)
         fill.shader = null
-
-        studioText(canvas, currentRoadSpeed(), .245f * w, .89f * h, .116f * h, weight = 740, width = .106f * w)
-        studioText(canvas, "km/h", .358f * w, .884f * h, .035f * h, theme.secondary, width = .06f * w)
+        line.color = 0xff716151.toInt()
+        line.strokeWidth = .002f * h
+        canvas.drawRoundRect(pod, .045f * h, .045f * h, line)
+        canvas.restoreToCount(borderClip)
+        studioText(canvas, currentRoadSpeed(), .318f * w, .887f * h, .113f * h,
+            weight = 740, width = .081f * w, align = Paint.Align.RIGHT)
+        studioText(canvas, "km/h", .328f * w, .883f * h, .038f * h, theme.secondary, width = .077f * w)
 
         val x = .755f * w
         val right = .972f * w
         val next = guidance?.takeIf { showGuidance }
         if (next != null) {
             val (duration, distance, clock) = nineJourney(next)
-            val headline = clock?.let { context.getString(R.string.turn_card_info_arrival, it) }
-                ?: duration ?: distance
+            // Give the clock its own line: a long localised label cannot truncate AM/PM.
+            val headline = clock ?: duration ?: distance
             val remaining = listOfNotNull(distance, duration).filter { it != headline }.joinToString("  ·  ")
             if (headline != null) {
-                studioText(canvas, headline, x, .315f * h, .080f * h, weight = 740, width = right - x)
+                if (clock != null) studioText(canvas, context.getString(R.string.settings_gwm_hud_arrival),
+                    x, .214f * h, .032f * h, theme.secondary, width = right - x)
+                studioText(canvas, headline, x, .327f * h, .094f * h, weight = 740, width = right - x)
                 if (remaining.isNotEmpty()) studioText(canvas, remaining, x, .405f * h, .043f * h,
                     theme.secondary, width = right - x)
             }
