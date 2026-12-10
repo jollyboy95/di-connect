@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
+import com.andrerinas.openheadunit.DiConnectViews
 import android.graphics.Path
 import android.os.SystemClock
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
@@ -200,6 +202,33 @@ class WideWindowStudyTest {
             val forged = listOf(sibling(4, true), sibling(4, false))
             save("forged-touring-proof", *forged.toTypedArray())
             forged.forEach(Bitmap::recycle)
+            // Geometry rehearsal only. This simulates the map surface already
+            // being confined to the existing Centre Stage window; no negotiation.
+            val centreReference = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+            Canvas(centreReference).apply {
+                drawColor(Color.rgb(14,21,24))
+                drawBitmap(route,null,Rect(w/4,0,w*3/4,h),null)
+            }
+            val musicSnapshot = ClusterMusicState.Snapshot(media,cover)
+            val centreWindow = DiConnectViews.MapWindow(.25f,.75f)
+            val withDock = centreReference.copy(Bitmap.Config.ARGB_8888,true)
+            ForgedTouringProof.draw(Canvas(withDock),w,h,64f,480f,-23f)
+            ForgedTouringProof.drawMediaDock(Canvas(withDock),w,h,centreWindow,musicSnapshot,true)
+            unchanged(withDock,centreReference,.25f,0f,.75f,1f)
+            unchanged(withDock,centreReference,.75f,0f,1f,.49f)
+            unchanged(withDock,centreReference,.75f,.76f,1f,1f)
+            assertEquals(coverColour,pixel(withDock,.804f,.58f))
+            val fullWithDockRequested = route.copy(Bitmap.Config.ARGB_8888,true)
+            ForgedTouringProof.drawMediaDock(Canvas(fullWithDockRequested),w,h,DiConnectViews.MapWindow.FULL,musicSnapshot,true)
+            unchanged(fullWithDockRequested,route,0f,0f,1f,1f)
+            val centreButDisabled = centreReference.copy(Bitmap.Config.ARGB_8888,true)
+            ForgedTouringProof.drawMediaDock(Canvas(centreButDisabled),w,h,centreWindow,musicSnapshot,false)
+            unchanged(centreButDisabled,centreReference,0f,0f,1f,1f)
+            ForgedTouringProof.drawMediaDock(Canvas(centreButDisabled),w,h,centreWindow,ClusterMusicState.Snapshot(),true)
+            unchanged(centreButDisabled,centreReference,0f,0f,1f,1f)
+            ForgedTouringProof.draw(Canvas(fullWithDockRequested),w,h,64f,480f,-23f)
+            save("forged-window-geometry",fullWithDockRequested,withDock)
+            listOf(centreReference,withDock,fullWithDockRequested,centreButDisabled).forEach(Bitmap::recycle)
             (siblings + missing).forEach(Bitmap::recycle)
             save("compare",horizon,panorama,proposed)
             save("states",placeholder,off,idle)

@@ -1,0 +1,17 @@
+package com.shilapi.xcertplay
+
+import com.shilapi.xcertplay.host.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ClusterThemeGalleryArtworkTest {
+    @Test fun approvedArtIsScopedToExactThemeAndConnection() {
+        assertEquals(R.drawable.gallery_concept_forged_touring,
+            ClusterThemeGalleryArtwork.drawableFor("forged-touring", ClusterConnection.ANDROID_AUTO))
+        assertNull(ClusterThemeGalleryArtwork.drawableFor("forged-touring", ClusterConnection.CARPLAY))
+        assertNull(ClusterThemeGalleryArtwork.drawableFor("pack-forged-touring", ClusterConnection.ANDROID_AUTO))
+        assertNull(ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.WIDE_STAGE, ClusterConnection.ANDROID_AUTO))
+        assertNull(ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.MODERN, ClusterConnection.ANDROID_AUTO))
+    }
+}
