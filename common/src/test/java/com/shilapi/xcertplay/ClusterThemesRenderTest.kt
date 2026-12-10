@@ -53,7 +53,12 @@ class ClusterThemesRenderTest {
             assertTrue("${theme.id} on $connection draws its instruments", drawn > 500)
             // Google's card is hidden with the turn-card flag, so every Android Auto theme draws
             // Di-Connect's own directions somewhere; nothing needs keeping clear for Google.
-            if (connection == ClusterConnection.ANDROID_AUTO && theme.dim == 0 && theme.mapWindow == null &&
+            if (connection == ClusterConnection.ANDROID_AUTO && theme.layout == ClusterTheme.Layout.WIDE_STAGE) {
+                assertNotEquals("Wide Stage draws directions on the upper left", background,
+                    bitmap.getPixel((width * .16f).toInt(), (height * .21f).toInt()))
+                assertEquals("Wide Stage keeps the right provider area clear", background,
+                    bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
+            } else if (connection == ClusterConnection.ANDROID_AUTO && theme.dim == 0 && theme.mapWindow == null &&
                 theme.layout != ClusterTheme.Layout.BAVARIAN && theme.layout != ClusterTheme.Layout.MUSIC_LOUNGE &&
                 theme.layout !in conceptLayouts) {
                 assertNotEquals("${theme.id} draws directions on the right", background,
