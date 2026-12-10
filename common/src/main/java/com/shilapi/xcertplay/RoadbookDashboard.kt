@@ -1,0 +1,157 @@
+package com.shilapi.xcertplay
+
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Shader
+
+/** Decorative surface only. It never sets a provider viewport or clips its TextureView. */
+internal class RoadbookDashboard(private val w: Float, private val h: Float) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private fun x(v: Float) = v * w
+    private fun y(v: Float) = v * h
+    private fun Path.m(px: Float, py: Float) = moveTo(x(px), y(py))
+    private fun Path.l(px: Float, py: Float) = lineTo(x(px), y(py))
+    private fun Path.c(a: Float,b: Float,c: Float,d: Float,e: Float,f: Float) =
+        cubicTo(x(a),y(b),x(c),y(d),x(e),y(f))
+
+    // Measured against the gallery artwork's dashboard silhouette, not its title or margins.
+    private fun rim(inset: Float) = Path().apply {
+        val dx = inset * h / w
+        val dy = inset
+        m(.012f + dx, .145f)
+        c(.013f + dx,.062f,.025f,.024f + dy,.069f,.021f + dy)
+        c(.239f,.015f + dy,.568f,.013f + dy,.791f,.018f + dy)
+        c(.927f,.021f + dy,.982f - dx,.010f + dy,.988f - dx,.128f)
+        l(.988f - dx,.830f)
+        c(.987f - dx,.918f,.970f - dx,.961f - dy,.934f,.961f - dy)
+        l(.067f,.961f - dy)
+        c(.025f,.961f - dy,.012f + dx,.928f,.012f + dx,.843f)
+        close()
+    }
+
+    val opening = Path().apply {
+        m(.018f,.146f)
+        c(.020f,.060f,.038f,.043f,.076f,.042f)
+        l(.719f,.036f)
+        c(.707f,.050f,.697f,.091f,.690f,.146f)
+        c(.674f,.270f,.658f,.559f,.640f,.775f)
+        c(.633f,.869f,.628f,.926f,.609f,.937f)
+        l(.246f,.936f)
+        c(.237f,.934f,.227f,.862f,.207f,.774f)
+        c(.188f,.687f,.172f,.656f,.124f,.652f)
+        l(.018f,.652f)
+        close()
+    }
+
+    private val case = rim(0f)
+    private val seating = rim(.016f)
+    private val surface = Path().apply {
+        fillType = Path.FillType.EVEN_ODD
+        addPath(case)
+        addPath(opening)
+    }
+    private val surround = Path().apply {
+        fillType = Path.FillType.EVEN_ODD
+        addRect(0f,0f,w,y(.971f),Path.Direction.CW)
+        addPath(case)
+    }
+
+    // The metal divider has width across its cross-section, gently tapering at its heel.
+    private val shoulder = Path().apply {
+        m(.719f,.036f)
+        c(.707f,.050f,.697f,.091f,.690f,.146f)
+        c(.674f,.270f,.658f,.559f,.640f,.775f)
+        c(.633f,.869f,.628f,.926f,.609f,.937f)
+        c(.632f,.943f,.646f,.895f,.653f,.795f)
+        c(.668f,.579f,.689f,.276f,.703f,.160f)
+        c(.714f,.078f,.727f,.052f,.758f,.042f)
+        c(.744f,.037f,.729f,.034f,.719f,.036f)
+        close()
+    }
+    private val shelfLip = Path().apply {
+        m(.018f,.653f)
+        l(.124f,.653f)
+        c(.172f,.657f,.188f,.688f,.207f,.775f)
+        c(.227f,.863f,.237f,.935f,.246f,.936f)
+        c(.229f,.943f,.217f,.865f,.199f,.787f)
+        c(.182f,.711f,.166f,.681f,.124f,.678f)
+        l(.018f,.675f)
+        close()
+    }
+    private val finish = LinearGradient(x(.69f),y(.12f),x(.91f),y(.94f),
+        intArrayOf(0xff302b26.toInt(),0xff191816.toInt(),0xff090a0b.toInt(),0xff181511.toInt()),
+        floatArrayOf(0f,.26f,.74f,1f),Shader.TileMode.CLAMP)
+    private val shelfShadow = RadialGradient(x(.16f),y(.77f),y(.26f),
+        intArrayOf(0xff322a22.toInt(),0xff161413.toInt(),0x00181411),
+        floatArrayOf(0f,.57f,1f),Shader.TileMode.CLAMP)
+    private val shoulderFinish = LinearGradient(x(.644f),y(.35f),x(.713f),y(.49f),
+        intArrayOf(0xff201914.toInt(),0xff725a43.toInt(),0xffd1ba98.toInt(),
+            0xfff2daba.toInt(),0xff8b755f.toInt(),0xff342b24.toInt()),
+        floatArrayOf(0f,.21f,.42f,.51f,.68f,1f),Shader.TileMode.CLAMP)
+    private val shoulderLight = RadialGradient(x(.71f),y(.092f),y(.65f),
+        intArrayOf(0xb8fff0d4.toInt(),0x22e7c49a,0x00251c15),
+        floatArrayOf(0f,.36f,1f),Shader.TileMode.CLAMP)
+    private val shelfFinish = LinearGradient(0f,y(.649f),0f,y(.936f),
+        intArrayOf(0xfff0d9b5.toInt(),0xff7c6754.toInt(),0xff453329.toInt(),0xff120f0e.toInt()),
+        floatArrayOf(0f,.23f,.65f,1f),Shader.TileMode.CLAMP)
+    private val outerSilver = LinearGradient(x(.06f),0f,x(.72f),h,
+        intArrayOf(0xff6b6a71.toInt(),0xffd4d2d8.toInt(),0xff342f2b.toInt(),0xff9d9091.toInt()),
+        floatArrayOf(0f,.17f,.67f,1f),Shader.TileMode.CLAMP)
+    private val innerWarm = LinearGradient(x(.16f),0f,x(.37f),h,
+        intArrayOf(0xffab9476.toInt(),0xff5b4a3a.toInt(),0xff302620.toInt(),0xffd1b08c.toInt()),
+        floatArrayOf(0f,.25f,.58f,1f),Shader.TileMode.CLAMP)
+    private val grain = BitmapShader(brushedGrain,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
+
+    fun draw(canvas: Canvas) {
+        // Layer 2; the live map still fills the entire provider plane under the shell.
+        paint.style = Paint.Style.FILL
+        paint.color = 0xff080809.toInt()
+        canvas.drawPath(surround,paint)
+        paint.shader = finish
+        canvas.drawPath(surface,paint)
+        paint.shader = shelfShadow
+        canvas.drawPath(surface,paint)
+        paint.shader = grain
+        canvas.drawPath(surface,paint)
+        val held = canvas.save()
+        canvas.clipPath(surface)
+        // Layer 3; directional material passes, narrow polished edges and dark seating.
+        paint.shader = shoulderFinish
+        canvas.drawPath(shoulder,paint)
+        paint.shader = shoulderLight
+        canvas.drawPath(shoulder,paint)
+        paint.shader = shelfFinish
+        canvas.drawPath(shelfLip,paint)
+        paint.style = Paint.Style.STROKE
+        paint.shader = null
+        paint.color = 0xff202024.toInt()
+        paint.strokeWidth = y(.012f)
+        canvas.drawPath(case,paint)
+        paint.shader = outerSilver
+        paint.strokeWidth = y(.004f)
+        canvas.drawPath(case,paint)
+        paint.shader = innerWarm
+        paint.strokeWidth = y(.0046f)
+        canvas.drawPath(seating,paint)
+        paint.shader = null
+        canvas.restoreToCount(held)
+    }
+
+    companion object {
+        private val brushedGrain by lazy {
+            val n = 96
+            val pixels = IntArray(n*n) { i ->
+                val x = i % n
+                val y = i / n
+                val a = (((x + y * 17 + x / 13 * 11) xor (y * 131)) % 13)
+                if (a < 4) (a + 2) shl 24 or 0xffffff else ((a - 4) shl 24)
+            }
+            Bitmap.createBitmap(pixels,n,n,Bitmap.Config.ARGB_8888)
+        }
+    }
+}

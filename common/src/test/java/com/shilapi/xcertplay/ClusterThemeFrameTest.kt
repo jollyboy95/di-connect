@@ -29,7 +29,7 @@ class ClusterThemeFrameTest {
         val bitmap = Bitmap.createBitmap(960, 360, Bitmap.Config.ARGB_8888)
         try {
             view.draw(Canvas(bitmap))
-            val colours = (262 until 296).flatMap { y -> (43 until 111).map { x -> bitmap.getPixel(x, y) } }
+            val colours = (263 until 316).flatMap { y -> (43 until 123).map { x -> bitmap.getPixel(x, y) } }
             assertTrue(colours.contains(theme.text))
             assertTrue(!colours.contains(Color.GREEN))
             assertEquals(Color.GREEN, ClusterThemeStore.textColor(app, hud = false))
@@ -54,8 +54,7 @@ class ClusterThemeFrameTest {
         assertEquals(ClusterThemes.ROADBOOK, frame.displayedThemeId)
 
         ClusterThemeStore.select(app, aa, ClusterThemes.MODERN)
-        frame.setMapWindow(ClusterTheme.ROADBOOK_WINDOW)
-        assertEquals(ClusterThemes.ROADBOOK, frame.displayedThemeId)
+        // Both now share the unmodified full-screen provider.
         frame.setMapWindow(DiConnectViews.MapWindow.FULL)
         assertEquals(ClusterThemes.MODERN, frame.displayedThemeId)
     }

@@ -2138,74 +2138,27 @@ internal class ThemedClusterView(
         }
     }
 
-    /** A map-led grand tour: trip details have their own wing, not a speed dial in disguise. */
-    /** Roadbook's contoured live map sits in one continuous warm-metal dashboard. */
+    private var roadbookShell: RoadbookDashboard? = null
+    private var roadbookSize = 0L
+
+    /** The provider stays full-screen; the sculpted shell is entirely in the foreground. */
     private fun drawRoadbook(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
-        val aperture = theme.projectionWindow
-        if (!preview && attachedMapWindow != aperture) return
-        val outline = aperture.visualPath(width, height)
-        val surround = RectF(.011f * w, .026f * h, .989f * w, .971f * h)
-        val clip = canvas.save()
-        canvas.clipPath(Path().apply {
-            fillType = Path.FillType.EVEN_ODD
-            addRect(0f, 0f, w, h, Path.Direction.CW)
-            addPath(outline)
-        })
-        fill.shader = LinearGradient(0f, 0f, .32f * w, h,
-            0xff29241e.toInt(), 0xff100e0c.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, w, h, fill)
-        fill.shader = null
-
-        fun drawRim(shape: Path, thickness: Float, colours: IntArray, stops: FloatArray) {
-            line.shader = LinearGradient(.24f * w, 0f, .42f * w, h, colours, stops, Shader.TileMode.CLAMP)
-            line.strokeWidth = thickness * h
-            canvas.drawPath(shape, line)
-            line.shader = null
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val size = width.toLong().shl(32) or height.toLong()
+        if (roadbookShell == null || roadbookSize != size) {
+            roadbookShell = RoadbookDashboard(w,h)
+            roadbookSize = size
         }
+        roadbookShell?.draw(canvas)
 
-        // Every bevel is cut from the same contour as the real map. The surrounding
-        // shell clips the strokes to their outer halves; no line moves over the route.
-        val outer = Path().apply { addRoundRect(surround, .086f * h, .086f * h, Path.Direction.CW) }
-        val inset = RectF(surround).apply { inset(.012f * h, .012f * h) }
-        val inner = Path().apply { addRoundRect(inset, .075f * h, .075f * h, Path.Direction.CW) }
-        drawRim(outer, .015f, intArrayOf(0xff6f7781.toInt(), 0xff282425.toInt(), 0xff121112.toInt()),
-            floatArrayOf(0f, .50f, 1f))
-        drawRim(outer, .003f, intArrayOf(0xffb3b4bd.toInt(), 0xff564b47.toInt(), 0xff2a211e.toInt()),
-            floatArrayOf(0f, .44f, 1f))
-        drawRim(inner, .0045f, intArrayOf(0xffa6917a.toInt(), 0xff594938.toInt(), 0xffbf9f7b.toInt()),
-            floatArrayOf(0f, .55f, 1f))
-        drawRim(outline, .024f, intArrayOf(0xff1b1715.toInt(), 0xff46392c.toInt(), 0xff64503d.toInt()),
-            floatArrayOf(0f, .52f, 1f))
-        drawRim(outline, .0095f, intArrayOf(0xff9d8468.toInt(), 0xff5f4d3b.toInt(), 0xffdbc2a0.toInt()),
-            floatArrayOf(0f, .50f, 1f))
-
-        // Fade the locally thicker relief into the uniform rim at both joins.
-        // The full, thin outline is already beneath it; the shoulder has no visible caps.
-        val shoulder = aperture.roadbookShoulderPath(width, height)
-        val relief = canvas.save()
-        canvas.clipPath(inner)
-        fun shoulderStroke(thickness: Float, warm: Int, shade: Int) {
-            line.shader = LinearGradient(0f, 0f, 0f, h,
-                intArrayOf(warm and 0x00ffffff, warm, shade, shade and 0x00ffffff),
-                floatArrayOf(.060f, .135f, .865f, .940f), Shader.TileMode.CLAMP)
-            line.strokeWidth = thickness * h
-            canvas.drawPath(shoulder, line)
-            line.shader = null
-        }
-        shoulderStroke(.044f, 0xff49392f.toInt(), 0xff2d221b.toInt())
-        shoulderStroke(.029f, 0xff927b62.toInt(), 0xff68523e.toInt())
-        shoulderStroke(.014f, 0xffc7b093.toInt(), 0xff9a7f60.toInt())
-        canvas.restoreToCount(relief)
-        canvas.restoreToCount(clip)
-
-        // The speed lives in the shaped lower-left shelf, above the factory marker row.
         val speed = currentRoadSpeed()
-        studioText(canvas, speed, .100f * w, .822f * h, .114f * h,
-            weight = 710, width = .059f * w, align = Paint.Align.RIGHT)
-        studioText(canvas, "km/h", .107f * w, .817f * h, .038f * h, theme.secondary, width = .06f * w)
+        studioText(canvas, speed, .121f * w, .865f * h, .159f * h,
+            weight = 510, width = .083f * w, align = Paint.Align.RIGHT)
+        studioText(canvas, "km/h", .131f * w, .844f * h, .053f * h, theme.secondary,
+            weight = 440, width = .059f * w)
 
-        val x = .748f * w
-        val right = .968f * w
+        val x = .747f * w
+        val right = .972f * w
         val next = guidance?.takeIf { showGuidance }
         if (next != null) {
             val (duration, distance, clock) = nineJourney(next)
@@ -2215,7 +2168,7 @@ internal class ThemedClusterView(
                 if (clock != null) {
                     val eta = if (Locale.getDefault().language == "en") "ETA"
                         else context.getString(R.string.settings_gwm_hud_arrival)
-                    studioText(canvas, eta, x, .166f * h, .038f * h, theme.secondary, width = right - x)
+                    studioText(canvas, eta, x, .139f * h, .038f * h, theme.secondary, width = right - x)
                 }
                 val split = if (clock != null) headline.lastIndexOf(' ') else -1
                 val digits = if (split > 0) headline.substring(0, split) else headline
@@ -2225,14 +2178,14 @@ internal class ThemedClusterView(
                 val gap = if (period.isEmpty()) 0f else .026f * h
                 type(periodSize, theme.text, 440)
                 val suffixWidth = text.measureText(period)
-                type(mainSize, theme.text, 470)
+                type(mainSize, theme.text, 430)
                 val mainWidth = text.measureText(digits)
                 val ratio = ((right - x) / (mainWidth + gap + suffixWidth).coerceAtLeast(1f))
                     .coerceAtMost(1f)
-                studioText(canvas, digits, x, .337f * h, mainSize * ratio,
-                    weight = 470, width = right - x)
+                studioText(canvas, digits, x, .302f * h, mainSize * ratio,
+                    weight = 430, width = right - x)
                 if (period.isNotEmpty()) studioText(canvas, period, x + (mainWidth + gap) * ratio,
-                    .332f * h, periodSize * ratio, weight = 440, width = suffixWidth * ratio + 1f)
+                    .296f * h, periodSize * ratio, weight = 440, width = suffixWidth * ratio + 1f)
                 if (remaining.isNotEmpty()) {
                     line.color = 0xff50443a.toInt()
                     line.strokeWidth = .0016f * h
@@ -2262,16 +2215,16 @@ internal class ThemedClusterView(
             line.color = 0xff605143.toInt()
             line.strokeWidth = .003f * h
             canvas.drawLine(x, .595f * h, right, .595f * h, line)
-            val media = RectF(x, .646f * h, right, .920f * h)
+            val media = RectF(.696f * w, .619f * h, right, .930f * h)
             noteMusic(media)
             val art = minOf(.232f * h, .083f * w)
-            studioAlbum(canvas, RectF(x, media.top, x + art, media.top + art), .026f * h)
-            val start = x + art + .014f * w
+            studioAlbum(canvas, RectF(media.left, media.top, media.left + art, media.top + art), .026f * h)
+            val start = media.left + art + .017f * w
             music.info.title?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .706f * h, .049f * h, weight = 680, width = right - start)
+                studioText(canvas, it, start, .699f * h, .054f * h, weight = 480, width = right - start)
             }
             music.info.artist?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .775f * h, .037f * h, theme.secondary, width = right - start)
+                studioText(canvas, it, start, .765f * h, .042f * h, theme.secondary, width = right - start)
             }
             progress()?.let { played ->
                 val y = .843f * h

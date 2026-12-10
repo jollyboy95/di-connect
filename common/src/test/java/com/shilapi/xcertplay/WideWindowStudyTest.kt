@@ -30,19 +30,16 @@ class WideWindowStudyTest {
         val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
         val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
         for ((w, h) in listOf(1920 to 720, 960 to 360)) {
-            val outline = theme.projectionWindow.visualPath(w, h)
+            assertEquals(DiConnectViews.MapWindow.FULL, theme.projectionWindow)
+            assertEquals(w to h, theme.projectionWindow.contentSize(w,h))
             val mapLayer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val chromeLayer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val fitted = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             try {
                 // A uniform test layer, not an imitation of the real provider map.
                 val providerPixel = Color.rgb(25, 76, 105)
-                Canvas(mapLayer).apply {
-                    val clipped = save()
-                    clipPath(outline)
-                    drawColor(providerPixel)
-                    restoreToCount(clipped)
-                }
+                // Even behind the shelf and the information panel, the provider is uncut.
+                Canvas(mapLayer).drawColor(providerPixel)
                 ThemedClusterView(app, theme, ClusterConnection.ANDROID_AUTO).apply {
                     layout(0, 0, w, h)
                     setMapWindow(theme.projectionWindow)
@@ -54,17 +51,19 @@ class WideWindowStudyTest {
                 }
                 fun at(bitmap: Bitmap, x: Float, y: Float) =
                     bitmap.getPixel((x * w).toInt(), (y * h).toInt())
-                for ((x, y) in listOf(.42f to .48f, .62f to .85f, .33f to .10f)) {
+                for ((x, y) in listOf(.42f to .48f, .60f to .85f, .33f to .10f, .95f to .985f)) {
                     assertEquals(providerPixel, at(mapLayer, x, y))
                     assertEquals(Color.TRANSPARENT, at(chromeLayer, x, y))
                     assertEquals(providerPixel, at(fitted, x, y))
                 }
                 val shelfX = .058f
                 val shelfY = .843f
-                assertEquals(Color.TRANSPARENT, at(mapLayer, shelfX, shelfY))
+                assertEquals(providerPixel, at(mapLayer, shelfX, shelfY))
+                assertEquals(providerPixel, at(mapLayer, .88f, .50f))
+                assertEquals(255, Color.alpha(at(chromeLayer, .88f, .50f)))
                 assertEquals(255, Color.alpha(at(chromeLayer, shelfX, shelfY)))
                 assertEquals(at(chromeLayer, shelfX, shelfY), at(fitted, shelfX, shelfY))
-                for ((name, bitmap) in listOf("provider-mask" to mapLayer,
+                for ((name, bitmap) in listOf("provider-full" to mapLayer,
                     "chrome-transparent" to chromeLayer, "combined" to fitted)) {
                     File(output, "roadbook-layer-$name-$w.png").outputStream().use {
                         assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
@@ -408,7 +407,7 @@ class WideWindowStudyTest {
                 ClusterThemes.SILVERGLASS to "silverglass", ClusterThemes.ONE_DRIVE to "one-drive")) {
                 val theme = ClusterThemes.byId(id)!!
                 val aperture = theme.projectionWindow
-                assertTrue(aperture.valid && !aperture.full)
+                assertTrue(aperture.valid && (aperture.full == (id == ClusterThemes.ROADBOOK)))
                 assertTrue(theme.availableFor(ClusterConnection.ANDROID_AUTO))
                 assertTrue(!theme.availableFor(ClusterConnection.CARPLAY))
                 val bounds = aperture.pixels(w,h)
@@ -426,6 +425,7 @@ class WideWindowStudyTest {
                     val frame = source.copy(Bitmap.Config.ARGB_8888,true)
                     ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=preview).apply {
                         layout(0,0,w,h)
+                        if (!preview && id == ClusterThemes.ROADBOOK) setMapWindow(ClusterTheme.FORGED_WINDOW)
                         if (active) {
                             setSnapshot(snapshot)
                             setGuidance(if (id in setOf(ClusterThemes.ROADBOOK, ClusterThemes.SILVERGLASS, ClusterThemes.ONE_DRIVE) && trip) turn.copy(
@@ -445,11 +445,13 @@ class WideWindowStudyTest {
                 val expected = IntArray(bounds.width * bounds.height)
                 val observed = IntArray(expected.size)
                 backdrop.getPixels(expected,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
-                val shape = if (aperture.contour != DiConnectViews.MapWindow.Contour.RECTANGULAR) {
+                val shape = if (id == ClusterThemes.ROADBOOK ||
+                    aperture.contour != DiConnectViews.MapWindow.Contour.RECTANGULAR) {
                     val mask = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
                     Canvas(mask).apply {
                         val layer = save()
-                        clipPath(aperture.visualPath(w,h))
+                        clipPath(if (id == ClusterThemes.ROADBOOK) RoadbookDashboard(w.toFloat(),h.toFloat()).opening
+                            else aperture.visualPath(w,h))
                         drawColor(Color.WHITE)
                         restoreToCount(layer)
                     }
@@ -478,18 +480,18 @@ class WideWindowStudyTest {
                     if (shape != null) {
                         // Deliberately keep the safety-sensitive route and attribution region exact,
                         // independently of the edge-mask assertion.
-                        unchanged(frame, backdrop, .23f, .12f, .624f, .906f)
+                        unchanged(frame, backdrop, .26f, .12f, .60f, .905f)
                     }
                 }
                 unchanged(unmatched,route,0f,0f,1f,1f)
                 // Compare against the same neutral chrome without readings.
-                unchanged(active,empty,.015f,if (id == ClusterThemes.ROADBOOK) .835f else .77f,.215f,.96f)
+                unchanged(active,empty,.015f,if (id == ClusterThemes.ROADBOOK) .874f else .77f,.215f,.96f)
                 unchanged(active,empty,.448f,.885f,.577f,.96f)
                 val (dockX,dockY) = when (id) {
                     ClusterThemes.PANORAMA_GT -> .241f to .753f
                     ClusterThemes.RALLY_WORKS -> .734f to .673f
                     ClusterThemes.MATERIAL_MOTION -> .249f to .845f
-                    ClusterThemes.ROADBOOK -> .774f to .653f
+                    ClusterThemes.ROADBOOK -> .753f to .653f
                     ClusterThemes.SILVERGLASS -> .097f to .405f
                     ClusterThemes.ONE_DRIVE -> .752f to .676f
                     else -> .792f to .822f
@@ -505,7 +507,8 @@ class WideWindowStudyTest {
                     save("roadbook-turn-only", turnOnly)
                     unchanged(turnOnly, empty, .755f, .205f, .972f, .435f)
                     unchanged(active, turnOnly, .755f, .480f, .972f, .795f)
-                    unchanged(active, backdrop, .23f, .12f, .624f, .906f) // route and lower-right attribution stay intact
+                    unchanged(active, backdrop, .26f, .12f, .60f, .905f) // centre route
+                    unchanged(active, backdrop, .77f, .977f, .995f, .998f) // outer provider edge, not a physical attribution claim
                     assertNotEquals(pixel(backdrop,.065f,.827f), pixel(active,.065f,.827f)) // approved contour cuts the speed shelf
                     assertTrue((.225f*h).toInt().until((.415f*h).toInt()).any { y ->
                         (.755f*w).toInt().until((.972f*w).toInt()).any { x ->
