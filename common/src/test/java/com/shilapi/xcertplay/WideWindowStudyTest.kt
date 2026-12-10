@@ -166,7 +166,7 @@ class WideWindowStudyTest {
                         unchanged(bitmap,reference,.36f,.17f,.73f,.91f)
                     }
                     4 -> {
-                        ForgedTouringProof.draw(canvas, w, h, speed, kw)
+                        ForgedTouringProof.draw(canvas, w, h, speed, range, kw)
                         unchanged(bitmap,reference,0f,0f,1f,.195f) // upper OEM telltales and gear
                         unchanged(bitmap,reference,0f,.763f,1f,1f) // lower OEM signs and READY
                         unchanged(bitmap,reference,.26f,.19f,1f,.77f) // map and provider rail

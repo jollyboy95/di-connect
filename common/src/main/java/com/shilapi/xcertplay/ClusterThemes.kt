@@ -441,5 +441,16 @@ internal object ClusterThemeFamilies {
     )
     private val byId: Map<String, String> = families.flatMap { (family, ids) -> ids.map { it to family } }.toMap()
 
-    fun key(theme: ClusterTheme): Any = byId[theme.id] ?: listOf(theme.layout, theme.speed, theme.mapWindow, theme.native)
+    // Downloaded variants are stored with a pack- prefix. Only join the known
+    // same-geometry pack members here; other similar map designs stay separate.
+    private val packPaletteVariants = setOf(
+        "forest", "candy-deck", "glacier", "midnight-dials", "racing-green", "lava", "sunset-orbit"
+    )
+
+    fun key(theme: ClusterTheme): Any {
+        val rawPackId = theme.id.takeIf { it.startsWith(ThemePacks.ID_PREFIX) }
+            ?.removePrefix(ThemePacks.ID_PREFIX)
+            ?.takeIf { it in packPaletteVariants }
+        return byId[theme.id] ?: rawPackId?.let { byId[it] } ?: listOf(theme.layout, theme.speed, theme.mapWindow, theme.native)
+    }
 }

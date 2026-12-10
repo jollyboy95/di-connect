@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 
 /** Native, test-only instrument well from the approved Forged Touring concept. */
 internal object ForgedTouringProof {
-    fun draw(canvas: Canvas, width: Int, height: Int, speedKph: Float?, powerKw: Float?) {
+    fun draw(canvas: Canvas, width: Int, height: Int, speedKph: Float?, rangeKm: Float?, powerKw: Float?) {
         if (width <= 0 || height <= 0) return
         val saved = canvas.save()
         canvas.scale(width / 1920f, height / 720f)
@@ -56,19 +56,42 @@ internal object ForgedTouringProof {
             floatArrayOf(0f, .48f, 1f), Shader.TileMode.CLAMP)
         canvas.drawRect(100f, 165f, 450f, 525f, paint)
         paint.shader = null
-        paint.color = 0xff748489.toInt()
+        // Brushed surface and reflected shoulders are bounded by the well. The
+        // numbers sit on the same curved dark surface, not a rectangular card.
+        for (y in 173..520 step 3) {
+            paint.color = if (y % 5 == 0) 0x16687576 else 0x16101719
+            canvas.drawLine(104f, y.toFloat(), 444f, (y + 4).toFloat(), paint)
+        }
+        val lens = Path().apply {
+            moveTo(220f, 248f); cubicTo(277f, 230f, 370f, 235f, 425f, 249f)
+            lineTo(451f, 452f); cubicTo(367f, 440f, 283f, 437f, 208f, 457f)
+            quadTo(226f, 355f, 220f, 248f); close()
+        }
+        paint.shader = LinearGradient(214f, 284f, 422f, 390f,
+            intArrayOf(0xff263033.toInt(), 0xff0c1114.toInt(), 0xff151d21.toInt()),
+            floatArrayOf(0f, .56f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawPath(lens, paint)
+        paint.shader = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.8f
+        paint.color = 0xff657378.toInt()
+        canvas.drawPath(Path().apply {
+            moveTo(220f, 248f); cubicTo(277f, 230f, 370f, 235f, 425f, 249f)
+        }, paint)
+        paint.color = 0xff0c1317.toInt()
+        canvas.drawPath(Path().apply {
+            moveTo(208f, 457f); cubicTo(283f, 437f, 367f, 440f, 451f, 452f)
+        }, paint)
+        paint.style = Paint.Style.FILL
         for (i in 0..15) {
             val y = 181f + 21f * i
-            val length = if (i % 3 == 0) 63f else 32f
-            paint.alpha = if (i % 3 == 0) 101 else 55
-            canvas.drawLine(151f, y, 151f + length, y, paint)
+            val length = if (i % 3 == 0) 61f else 34f
+            val x = 134f + abs(i - 7) * 2.4f
+            paint.color = if (i % 3 == 0) 0xff77878b.toInt() else 0xff505e63.toInt()
+            canvas.drawLine(x, y, x + length, y + 1f, paint)
+            paint.color = 0xff131c21.toInt()
+            canvas.drawLine(x, y + 1f, x + length, y + 2f, paint)
         }
-        paint.alpha = 255
-        paint.color = 0xff080e10.toInt()
-        canvas.drawRect(223f, 270f, 445f, 423f, paint)
-        paint.color = 0xff64767b.toInt()
-        canvas.drawLine(223f, 270f, 445f, 270f, paint)
-        canvas.drawLine(223f, 423f, 445f, 423f, paint)
         paint.textAlign = Paint.Align.CENTER
         paint.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         paint.color = Color.rgb(247, 248, 238)
@@ -81,6 +104,10 @@ internal object ForgedTouringProof {
         paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         paint.color = 0xffbac8ca.toInt()
         canvas.drawText("km/h", 318f, 405f, paint)
+        rangeKm?.takeIf { it.isFinite() && it in 0f..9999f }?.let { range ->
+            paint.textSize = 24f
+            canvas.drawText("${range.roundToInt()} km range", 312f, 482f, paint)
+        }
         canvas.restoreToCount(inside)
 
         // The decorative tick marks are not a second speed scale.
