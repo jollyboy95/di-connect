@@ -61,10 +61,14 @@ object DiConnectViews {
         fun release()
     }
 
-    /** Where on the cluster panel the map goes, as fractions of its width (0-1 is the whole panel). */
-    data class MapWindow(val left: Float, val right: Float) {
+    /** Where the cluster map goes, as fractions of its panel (0–1 is the whole panel). */
+    data class MapWindow(val left: Float, val right: Float, val top: Float = 0f, val bottom: Float = 1f) {
         val width: Float get() = right - left
-        val full: Boolean get() = left <= 0f && right >= 1f
+        val height: Float get() = bottom - top
+        val full: Boolean get() = this == FULL
+        val valid: Boolean get() = width in .2f..1f && height in .5f..1f &&
+            left >= 0f && right <= 1f && top >= 0f && bottom <= 1f
+        fun contentSize(w: Int, h: Int) = (w * width).toInt() to (h * height).toInt()
         companion object { val FULL = MapWindow(0f, 1f) }
     }
 

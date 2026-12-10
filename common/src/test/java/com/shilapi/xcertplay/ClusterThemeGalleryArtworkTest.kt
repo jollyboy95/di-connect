@@ -11,6 +11,12 @@ class ClusterThemeGalleryArtworkTest {
             ClusterThemeGalleryArtwork.drawableFor("forged-touring", ClusterConnection.ANDROID_AUTO))
         assertEquals(R.drawable.gallery_concept_junction_lens,
             ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.JUNCTION_LENS, ClusterConnection.ANDROID_AUTO))
+        assertEquals(R.drawable.gallery_concept_panorama_gt,
+            ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.PANORAMA_GT, ClusterConnection.ANDROID_AUTO))
+        assertEquals(R.drawable.gallery_concept_rally_works,
+            ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.RALLY_WORKS, ClusterConnection.ANDROID_AUTO))
+        assertNull(ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.PANORAMA_GT, ClusterConnection.CARPLAY))
+        assertNull(ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.RALLY_WORKS, ClusterConnection.CARPLAY))
         assertNull(ClusterThemeGalleryArtwork.drawableFor("forged-touring", ClusterConnection.CARPLAY))
         assertNull(ClusterThemeGalleryArtwork.drawableFor("pack-forged-touring", ClusterConnection.ANDROID_AUTO))
         assertNull(ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.WIDE_STAGE, ClusterConnection.ANDROID_AUTO))

@@ -41,7 +41,7 @@ internal object GwmClusterProfile {
     fun forSession(context: Context): ClusterMapConfig.Profile {
         declaredExperiment = GwmMapExperiments.mode(context)
         val window = runCatching { com.andrerinas.openheadunit.DiConnectViews.clusterMapWindow?.invoke(context) }
-            .getOrNull()?.takeIf { it.width in 0.2f..1f && it.left >= 0f && it.right <= 1f }
+            .getOrNull()?.takeIf { it.valid }
             ?: com.andrerinas.openheadunit.DiConnectViews.MapWindow.FULL
         val changed = window != declaredWindow
         declaredWindow = window
@@ -73,7 +73,9 @@ internal object GwmClusterProfile {
         val window = declaredWindow
         if (!window.full) {
             if (w <= 0 || h <= 0) { w = ClusterMapConfig.PANEL_WIDTH; h = ClusterMapConfig.PANEL_HEIGHT }
-            w = (w * window.width).toInt()
+            val (contentW, contentH) = window.contentSize(w, h)
+            w = contentW
+            h = contentH
         }
         return profile(w, h, ClusterMapConfig.Detail.of(settings.clusterMapDetail), 0, 0, declaredExperiment)
     }

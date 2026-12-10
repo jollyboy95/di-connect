@@ -156,6 +156,16 @@ internal class ThemedClusterView(
                 drawJunctionLens(canvas,w,h,showMusic,preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
                 return
             }
+            ClusterTheme.Layout.PANORAMA_GT -> {
+                drawPanoramaGt(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.RALLY_WORKS -> {
+                drawRallyWorks(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
             ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
@@ -1833,6 +1843,117 @@ internal class ThemedClusterView(
         }
         drawHeader(canvas, w, h)
         if (showMusic) studioMusic(canvas, RectF(.78f * w, .77f * h, .97f * w, .84f * h), false)
+    }
+
+    private fun currentRoadSpeed(): String =
+        snapshot?.speedKph?.takeIf { it.isFinite() && it >= 0f }?.roundToInt()?.toString() ?: "—"
+
+    private fun tripStatus(): String = listOfNotNull(
+        snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { "${it.roundToInt()}% fuel" },
+        snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { "${it.roundToInt()} km" },
+    ).joinToString("  ·  ")
+
+    private fun drawPanoramaGt(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val map = theme.projectionWindow
+        if (!preview && attachedMapWindow != map) return
+        val start = map.bottom * h
+        val top = map.top * h
+        fill.shader = LinearGradient(0f,0f,0f,top,0xff1c2028.toInt(),0xff090f16.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawRect(0f,0f,w,top,fill)
+        fill.shader = LinearGradient(0f,start,0f,h,0xff2b2e34.toInt(),0xff0e1015.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawRect(0f,start,w,h,fill)
+        fill.shader = null
+        line.shader = null
+        line.color = 0xff425868.toInt(); line.strokeWidth = .002f*h
+        canvas.drawLine(0f,top - line.strokeWidth,w,top - line.strokeWidth,line)
+        val deck = Path().apply {
+            moveTo(.30f*w,start+.004f*h); lineTo(.714f*w,start+.004f*h)
+            cubicTo(.655f*w,.704f*h,.63f*w,.904f*h,.595f*w,.922f*h)
+            lineTo(.413f*w,.922f*h)
+            cubicTo(.381f*w,.912f*h,.353f*w,.732f*h,.30f*w,start+.004f*h); close()
+        }
+        fill.shader = LinearGradient(0f,start,0f,.923f*h,0xff24282f.toInt(),0xff0d1017.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawPath(deck,fill)
+        fill.shader = null
+        line.color = 0xff806d55.toInt()
+        canvas.drawPath(deck,line)
+        // Text remains above the lower central READY mark; neutral material can sit underneath it.
+        studioText(canvas,currentRoadSpeed(),.503f*w,.821f*h,.156f*h,weight=700,width=.17f*w,align=Paint.Align.CENTER)
+        studioText(canvas,"km/h",.503f*w,.866f*h,.033f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+        val next = guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
+        if (next != null) {
+            val left = .742f*w
+            val size = .055f*h
+            val y = .708f*h
+            nineArrow(canvas,next,RectF(left,y,left+size,y+size),theme.accent)
+            val cue = listOf(distanceLabel(next.distanceMeters),nineRoad(next))
+                .filter { it.isNotBlank() }.joinToString("  ·  ")
+            studioText(canvas,cue,left+size+.008f*w,.75f*h,.035f*h,weight=700,width=.177f*w)
+        }
+        val trip = tripStatus()
+        if (trip.isNotEmpty()) {
+            studioText(canvas,trip,.954f*w,.816f*h,.036f*h,width=.25f*w,align=Paint.Align.RIGHT)
+            line.color = 0xff806d55.toInt()
+            canvas.drawLine(.738f*w,.848f*h,.955f*w,.848f*h,line)
+        }
+        // The OEM EV / speed sign / lane marks are in the lower left, so keep pixels quiet there.
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            studioMusic(canvas,RectF(.233f*w,.716f*h,.384f*w,.858f*h),large=false,wave=false)
+        }
+    }
+
+    private fun drawRallyWorks(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val map = theme.projectionWindow
+        if (!preview && attachedMapWindow != map) return
+        val start = map.right*w
+        fill.shader = LinearGradient(start,0f,w,h,0xff222829.toInt(),0xff0b1115.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawRect(start,0f,w,h,fill)
+        val shoulder = Path().apply {
+            moveTo(.753f*w,.176f*h); lineTo(.988f*w,.176f*h)
+            lineTo(.988f*w,.791f*h); lineTo(.663f*w,.791f*h); close()
+        }
+        fill.shader = LinearGradient(.67f*w,.20f*h,.99f*w,.80f*h,0xff41413b.toInt(),0xff0e1519.toInt(),Shader.TileMode.CLAMP)
+        canvas.drawPath(shoulder,fill)
+        fill.shader = null
+        line.shader = null; line.color=0xffa39172.toInt(); line.strokeWidth=.003f*h
+        canvas.drawPath(shoulder,line)
+        repeat(3) { i ->
+            val left=(.84f+i*.034f)*w
+            fill.color=when(i) { 0 -> 0xffbc543b.toInt(); 1 -> 0xff9b643c.toInt(); else -> 0xffbdae89.toInt() }
+            val marking = Path().apply {
+                moveTo(left,.09f*h);lineTo(left+.027f*w,.09f*h)
+                lineTo(left+.012f*w,.157f*h);lineTo(left-.015f*w,.157f*h);close()
+            }
+            canvas.drawPath(marking,fill)
+        }
+        studioText(canvas,currentRoadSpeed(),.822f*w,.476f*h,.216f*h,weight=800,width=.18f*w,align=Paint.Align.CENTER)
+        studioText(canvas,"km/h",.822f*w,.511f*h,.038f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+        kwNow()?.takeIf { it.isFinite() }?.let { power ->
+            val magnitude=(kotlin.math.abs(power)/GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW).coerceIn(0f,1f)
+            repeat(8) { i ->
+                fill.color=if ((i+.5f)/8f<=magnitude)
+                    (if(power<0f) 0xff86c9b3.toInt() else theme.accent) else 0xff4a4c45.toInt()
+                val y=(.50f-i*.031f)*h
+                canvas.drawRoundRect(.935f*w,y,.971f*w,y+.02f*h,.005f*h,.005f*h,fill)
+            }
+            studioText(canvas,GwmAndroidAutoClusterView.formatKw(power),.713f*w,.594f*h,
+                .045f*h,theme.secondary,width=.105f*w)
+        }
+        val next=guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
+        if (next != null) {
+            val left=.828f*w
+            val y=.552f*h
+            val size=.053f*h
+            nineArrow(canvas,next,RectF(left,y,left+size,y+size),theme.accent)
+            studioText(canvas,distanceLabel(next.distanceMeters),left+size+.009f*w,.591f*h,.036f*h,
+                width=.115f*w,weight=700)
+        }
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            studioMusic(canvas,RectF(.724f*w,.64f*h,.97f*w,.755f*h),large=false,wave=false)
+        }
+        tripStatus().takeIf { it.isNotEmpty() }?.let {
+            studioText(canvas,it,.972f*w,.876f*h,.034f*h,theme.secondary,width=.29f*w,align=Paint.Align.RIGHT)
+        }
     }
 
     private fun centreWindowAttached(): Boolean =

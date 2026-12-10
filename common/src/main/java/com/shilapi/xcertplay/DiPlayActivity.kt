@@ -7248,10 +7248,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun chooseTheme(theme: ClusterTheme, connection: ClusterConnection) {
-        val before = ClusterThemeStore.selected(this, ClusterConnection.ANDROID_AUTO).mapWindow
+        val before = ClusterThemeStore.selected(this, ClusterConnection.ANDROID_AUTO).projectionWindow
         ClusterThemeStore.select(this, connection, theme.id)
         // Android Auto's map is sized when it connects: a split theme needs a reconnect.
-        if (ClusterThemeStore.selected(this, ClusterConnection.ANDROID_AUTO).mapWindow != before)
+        if (ClusterThemeStore.selected(this, ClusterConnection.ANDROID_AUTO).projectionWindow != before)
             android.widget.Toast.makeText(this, getString(R.string.di_connect_theme_split_reconnect), android.widget.Toast.LENGTH_LONG).show()
         render()
     }

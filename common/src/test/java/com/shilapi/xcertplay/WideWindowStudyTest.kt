@@ -292,6 +292,53 @@ class WideWindowStudyTest {
             save("junction-lens-candidate",cruise,near,idleLens)
             listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,withDock,
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
+            for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
+                ClusterThemes.RALLY_WORKS to "rally-works")) {
+                val theme = ClusterThemes.byId(id)!!
+                val aperture = theme.projectionWindow
+                assertTrue(aperture.valid && !aperture.full)
+                assertTrue(theme.availableFor(ClusterConnection.ANDROID_AUTO))
+                assertTrue(!theme.availableFor(ClusterConnection.CARPLAY))
+                val backdrop = base.copy(Bitmap.Config.ARGB_8888,true).apply {
+                    Canvas(this).apply {
+                        drawColor(Color.BLACK)
+                        val clipped = save()
+                        clipRect(aperture.left*w,aperture.top*h,aperture.right*w,aperture.bottom*h)
+                        drawBitmap(route,null,android.graphics.RectF(aperture.left*w,aperture.top*h,
+                            aperture.right*w,aperture.bottom*h),null)
+                        restoreToCount(clipped)
+                    }
+                }
+                fun luxury(active: Boolean, preview: Boolean, source: Bitmap): Bitmap {
+                    val frame = source.copy(Bitmap.Config.ARGB_8888,true)
+                    ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=preview).apply {
+                        layout(0,0,w,h)
+                        if (active) {
+                            setSnapshot(snapshot)
+                            setGuidance(turn)
+                            setPreviewMusic(musicSnapshot)
+                        }
+                        draw(Canvas(frame))
+                    }
+                    return frame
+                }
+                val active = luxury(true,true,backdrop)
+                val empty = luxury(false,true,backdrop)
+                val unmatched = luxury(true,false,route)
+                for (frame in listOf(active,empty)) {
+                    unchanged(frame,backdrop,aperture.left,aperture.top,aperture.right,aperture.bottom)
+                }
+                unchanged(unmatched,route,0f,0f,1f,1f)
+                // Compare against the same neutral chrome without readings.
+                unchanged(active,empty,.015f,.77f,.215f,.96f)
+                unchanged(active,empty,.448f,.885f,.577f,.96f)
+                val dockX = if (id == ClusterThemes.PANORAMA_GT) .241f else .734f
+                val dockY = if (id == ClusterThemes.PANORAMA_GT) .753f else .673f
+                assertEquals(coverColour,pixel(active,dockX,dockY))
+                assertNotEquals(coverColour,pixel(empty,dockX,dockY))
+                save("$name-candidate",active,empty,unmatched)
+                listOf(backdrop,active,empty,unmatched).forEach(Bitmap::recycle)
+            }
             (siblings + missing).forEach(Bitmap::recycle)
             save("compare",horizon,panorama,proposed)
             save("states",placeholder,off,idle)

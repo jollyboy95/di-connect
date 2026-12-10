@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import java.io.File
+import com.andrerinas.openheadunit.DiConnectViews
 
 /** Which projection a cluster theme is drawn for. Each keeps its own choice. */
 internal enum class ClusterConnection { ANDROID_AUTO, CARPLAY }
@@ -52,7 +53,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -68,7 +69,16 @@ internal data class ClusterTheme(
         else -> null
     }
 
-    val requiresAttachedMap: Boolean get() = layout == Layout.FORGED_TOURING || layout == Layout.JUNCTION_LENS
+    val projectionWindow: DiConnectViews.MapWindow get() = when (layout) {
+        Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
+        Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW
+        else -> mapWindow?.let { DiConnectViews.MapWindow(it.first, it.second) } ?: DiConnectViews.MapWindow.FULL
+    }
+
+    val requiresAttachedMap: Boolean get() = when (layout) {
+        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS -> true
+        else -> false
+    }
 
     val androidAutoExclusive: Boolean get() = layout == Layout.WIDE_STAGE || layout == Layout.SKYLINE || requiresAttachedMap
 
@@ -81,6 +91,8 @@ internal data class ClusterTheme(
         val SPLIT_MAP = .5f to 1f
         /** Centre stage: dials either side, the map through the middle half, like the car's own cluster. */
         val CENTRE_MAP = .25f to .75f
+        val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
+        val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)
     }
 }
 
@@ -92,6 +104,8 @@ internal object ClusterThemes {
     const val SKYLINE = "skyline"
     const val FORGED_TOURING = "forged-touring"
     const val JUNCTION_LENS = "junction-lens"
+    const val PANORAMA_GT = "panorama-gt"
+    const val RALLY_WORKS = "rally-works"
 
     /** The themes built into the app. */
     val builtIn: List<ClusterTheme> = listOf(
@@ -105,6 +119,12 @@ internal object ClusterThemes {
             layout = ClusterTheme.Layout.JUNCTION_LENS, text = Color.rgb(235, 246, 253),
             secondary = Color.rgb(179, 200, 217), accent = Color.rgb(103, 214, 245),
             surface = Color.rgb(14, 25, 37)),
+        ClusterTheme(PANORAMA_GT, "Panorama GT", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.PANORAMA_GT, text = Color.rgb(255, 245, 224),
+            secondary = Color.rgb(197, 188, 173), accent = Color.rgb(228, 192, 139)),
+        ClusterTheme(RALLY_WORKS, "Rally Works", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.RALLY_WORKS, text = Color.rgb(250, 239, 217),
+            secondary = Color.rgb(198, 190, 174), accent = Color.rgb(234, 164, 72)),
         ClusterTheme("mono-line", "Mono Line", ThemeCategory.EVERYDAY, panel = ClusterTheme.Panel.NONE,
             layout = ClusterTheme.Layout.MONO_LINE, accent = Color.rgb(127, 224, 255)),
         ClusterTheme("widget", "Widget Glass", ThemeCategory.TECH, panel = ClusterTheme.Panel.WIDGET,

@@ -65,8 +65,7 @@ internal class ClusterThemeFrame(context: Context, private val connection: Clust
                 val theme = ClusterThemeStore.selected(context, connection)
                 if (theme.id == currentId) current?.invalidate()
                 else {
-                    val requestedWindow = theme.mapWindow?.let { DiConnectViews.MapWindow(it.first, it.second) }
-                        ?: DiConnectViews.MapWindow.FULL
+                    val requestedWindow = theme.projectionWindow
                     // Keep the current instrument with its actual map until the next natural
                     // connection, in either direction when changing this window-aware theme.
                     val needsWindow = theme.requiresAttachedMap || shownTheme?.requiresAttachedMap == true
@@ -139,7 +138,7 @@ internal object ClusterThemePreview {
     fun render(context: Context, theme: ClusterTheme, connection: ClusterConnection, width: Int, height: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        drawMap(canvas, width.toFloat(), height.toFloat(), theme.mapWindow)
+        drawMap(canvas, width.toFloat(), height.toFloat(), theme.projectionWindow)
         val view = ClusterThemeFrame.create(context, theme, connection, preview = true)
         val sample = GwmVehicleData.Snapshot(54f, "D", 58f, 523f, 19f, SystemClock.elapsedRealtime(), 34868f, 35f)
         val guidance = ClusterTurnGuidance(3, 0, 300, "Harbour Road", arrivalEpochSeconds = System.currentTimeMillis() / 1000 + 1500)
@@ -163,15 +162,18 @@ internal object ClusterThemePreview {
      * A fictional harbour map in a low-contrast palette. The road hierarchy and map window
      * resemble a projection without imitating either provider's UI or inventing a provider card.
      */
-    private fun drawMap(canvas: Canvas, width: Float, h: Float, window: Pair<Float, Float>?) {
-        val left = width * (window?.first ?: 0f)
-        val right = width * (window?.second ?: 1f)
+    private fun drawMap(canvas: Canvas, width: Float, height: Float, window: DiConnectViews.MapWindow) {
+        val left = width * window.left
+        val right = width * window.right
+        val top = height * window.top
+        val bottom = height * window.bottom
         val w = right - left
+        val h = bottom - top
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         canvas.drawColor(Color.rgb(12, 19, 26))
         canvas.save()
-        canvas.clipRect(left, 0f, right, h)
-        canvas.translate(left, 0f)
+        canvas.clipRect(left, top, right, bottom)
+        canvas.translate(left, top)
         paint.shader = LinearGradient(0f, 0f, w, h, Color.rgb(24, 35, 43), Color.rgb(32, 43, 50), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, paint)
         paint.shader = null

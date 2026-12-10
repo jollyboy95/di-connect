@@ -32,6 +32,25 @@ class GwmClusterProfileTest {
         assertEquals(0, p.heightMargin)
     }
 
+    @Test fun `a top map aperture negotiates its own aspect without changing full and side maps`() {
+        val vertical = com.andrerinas.openheadunit.DiConnectViews.MapWindow(0f, 1f, .125f, .625f)
+        val side = com.andrerinas.openheadunit.DiConnectViews.MapWindow(.25f, .75f)
+        val full = com.andrerinas.openheadunit.DiConnectViews.MapWindow.FULL
+        val tooShort = vertical.copy(bottom = .5f)
+        assertTrue(vertical.valid && !vertical.full)
+        assertTrue(side.valid && !side.full)
+        assertTrue(full.valid && full.full)
+        assertTrue(!tooShort.valid)
+        val (w, h) = vertical.contentSize(1920, 720)
+        assertEquals(1920 to 360, w to h)
+        assertEquals(960 to 720, side.contentSize(1920, 720))
+        assertEquals(1920 to 720, full.contentSize(1920, 720))
+        val declared = profile(w, h)
+        assertEquals(360, declared.contentHeight)
+        assertEquals(720, declared.heightMargin)
+        assertEquals(-360f, ClusterMapConfig.cropMatrix(declared, w, h)[3], .01f)
+    }
+
     @Test fun `the safe area keeps the marker between the nav card and the instrument strip`() {
         val i = profile(1920, 720).contentInsets
         assertEquals(720 * GwmClusterProfile.SAFE_TOP / 100, i.top)
