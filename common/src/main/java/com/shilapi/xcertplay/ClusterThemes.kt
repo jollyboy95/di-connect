@@ -96,7 +96,8 @@ internal data class ClusterTheme(
         val CENTRE_MAP = .25f to .75f
         val FORGED_WINDOW = DiConnectViews.MapWindow(.233f, 1f, .13f, .77f)
         val MATERIAL_MOTION_WINDOW = DiConnectViews.MapWindow(0f, .69f, .13f, .77f)
-        val ROADBOOK_WINDOW = DiConnectViews.MapWindow.FULL
+        val ROADBOOK_WINDOW = DiConnectViews.MapWindow(.005f, .749f, .020f, .950f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 34, top = 28, right = 22, bottom = 16))
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
         val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)
     }

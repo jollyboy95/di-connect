@@ -73,9 +73,6 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         fillType = Path.FillType.EVEN_ODD
         addRect(0f,0f,w,h,Path.Direction.CW)
         addPath(case)
-        // Preserve a small bottom-right window for genuine provider credits, not an exterior map strip.
-        // Align the opening outward to actual pixels so the first credit row stays untouched.
-        addRect(kotlin.math.floor(x(.90f)),kotlin.math.floor(y(.965f)),w,h,Path.Direction.CW)
     }
 
     // The metal divider has width across its cross-section, gently tapering at its heel.
@@ -147,33 +144,42 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         c(.913f,.033f,.975f,.029f,.983f,.142f)
     }
     private val finish = LinearGradient(x(.69f),y(.12f),x(.91f),y(.94f),
-        intArrayOf(0xff23201e.toInt(),0xff151414.toInt(),0xff090a0b.toInt(),0xff171411.toInt()),
+        intArrayOf(0xff211e1c.toInt(),0xff131211.toInt(),0xff08090a.toInt(),0xff141210.toInt()),
         floatArrayOf(0f,.26f,.74f,1f),Shader.TileMode.CLAMP)
     private val shelfShadow = RadialGradient(x(.16f),y(.77f),y(.26f),
-        intArrayOf(0xff221d18.toInt(),0xff11100f.toInt(),0x00181411),
+        intArrayOf(0xff1b1714.toInt(),0xff0c0b0b.toInt(),0x0014100e),
         floatArrayOf(0f,.57f,1f),Shader.TileMode.CLAMP)
     private val shoulderFinish = LinearGradient(x(.644f),y(.35f),x(.713f),y(.49f),
-        intArrayOf(0xff201914.toInt(),0xff725a43.toInt(),0xffab9478.toInt(),
-            0xffccb394.toInt(),0xff786350.toInt(),0xff302822.toInt()),
+        intArrayOf(0xff201914.toInt(),0xff725a43.toInt(),0xff9a856f.toInt(),
+            0xffb29e88.toInt(),0xff6a594b.toInt(),0xff302822.toInt()),
+        floatArrayOf(0f,.21f,.42f,.51f,.68f,1f),Shader.TileMode.CLAMP)
+    private val authoredShoulderFinish = LinearGradient(x(.644f),y(.35f),x(.713f),y(.49f),
+        intArrayOf(0xff201914.toInt(),0xff574637.toInt(),0xff7b6857.toInt(),
+            0xff8e7d6b.toInt(),0xff635346.toInt(),0xff302822.toInt()),
         floatArrayOf(0f,.21f,.42f,.51f,.68f,1f),Shader.TileMode.CLAMP)
     private val shoulderLight = RadialGradient(x(.71f),y(.092f),y(.48f),
-        intArrayOf(0xc7fff0d4.toInt(),0x32e7c49a,0x00251c15),
+        intArrayOf(0x72e9dccc,0x22c7b399,0x00251c15),
         floatArrayOf(0f,.36f,1f),Shader.TileMode.CLAMP)
     private val shelfFinish = LinearGradient(0f,y(.649f),0f,y(.936f),
-        intArrayOf(0xffd9bf9b.toInt(),0xff8d7760.toInt(),0xff3b2c22.toInt(),0xff120f0e.toInt()),
+        intArrayOf(0xffbca791.toInt(),0xff786654.toInt(),0xff3b2c22.toInt(),0xff120f0e.toInt()),
         floatArrayOf(0f,.23f,.65f,1f),Shader.TileMode.CLAMP)
     private val railFinish = LinearGradient(0f,y(.929f),0f,y(.961f),
         intArrayOf(0xff171311.toInt(),0xff2c221b.toInt(),0xffbea17f.toInt(),0xff534438.toInt()),
         floatArrayOf(0f,.53f,.76f,1f),Shader.TileMode.CLAMP)
     private val warmReflection = LinearGradient(0f,y(.041f),0f,y(.943f),
-        intArrayOf(0xffefdcc0.toInt(),0xffb6a086.toInt(),0xff645143.toInt(),0xff392c24.toInt()),
+        intArrayOf(0xffe6d8c7.toInt(),0xffad9b87.toInt(),0xff645143.toInt(),0xff392c24.toInt()),
         floatArrayOf(0f,.34f,.76f,1f),Shader.TileMode.CLAMP)
+    // Where the source reflection is present, keep a recessed edge instead of a second glint.
+    private val authoredReflectionSeat = LinearGradient(0f,y(.041f),0f,y(.943f),
+        intArrayOf(0xffe6d8c7.toInt(),0xff7c6855.toInt(),0xff625140.toInt(),
+            0xff46382e.toInt(),0xff392c24.toInt()),
+        floatArrayOf(0f,.20f,.37f,.77f,1f),Shader.TileMode.CLAMP)
     private val recessedMetal = LinearGradient(0f,y(.045f),0f,y(.940f),
         intArrayOf(0xad514535.toInt(),0xac221c18.toInt(),0xd5090808.toInt(),0x00171312),
         floatArrayOf(0f,.28f,.78f,1f),Shader.TileMode.CLAMP)
     private val shelfReflection = LinearGradient(x(.018f),y(.659f),x(.244f),y(.894f),
         intArrayOf(0xffbba68b.toInt(),0xffede0c7.toInt(),0xff6e5746.toInt(),0xff332720.toInt()),
-        floatArrayOf(0f,.48f,.76f,1f),Shader.TileMode.CLAMP)
+        floatArrayOf(0f,.40f,.68f,1f),Shader.TileMode.CLAMP)
     private val outerSilver = LinearGradient(x(.06f),0f,x(.72f),h,
         intArrayOf(0xff6b6a71.toInt(),0xffd4d2d8.toInt(),0xff342f2b.toInt(),0xff9d9091.toInt()),
         floatArrayOf(0f,.17f,.67f,1f),Shader.TileMode.CLAMP)
@@ -194,8 +200,8 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         floatArrayOf(0f,.25f,.58f,1f),Shader.TileMode.CLAMP)
     private val grain = BitmapShader(brushedGrain,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
 
-    fun draw(canvas: Canvas) {
-        // Layer 2; the live map still fills the entire provider plane under the shell.
+    fun draw(canvas: Canvas, approvedTrim: ArtworkThemeOverlay? = null) {
+        // Layer 2; the shorter rectangular provider window lies behind the contoured shell.
         paint.style = Paint.Style.FILL
         paint.color = 0xff080809.toInt()
         canvas.drawPath(surround,paint)
@@ -207,8 +213,9 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         canvas.drawPath(surface,paint)
         val held = canvas.save()
         canvas.clipPath(surface)
-        // Layer 3; directional material passes, narrow polished edges and dark seating.
-        paint.shader = shoulderFinish
+        // Directional material passes, polished edges and dark seating within layer 2.
+        // Leave the high-value reflection to the original art, not the relief underlay.
+        paint.shader = if (approvedTrim?.available == true) authoredShoulderFinish else shoulderFinish
         canvas.drawPath(shoulder,paint)
         paint.shader = shoulderLight
         canvas.drawPath(shoulder,paint)
@@ -220,7 +227,7 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         paint.shader = recessedMetal
         paint.strokeWidth = y(.009f)
         canvas.drawPath(shoulderRecess,paint)
-        paint.shader = warmReflection
+        paint.shader = if (approvedTrim?.available == true) authoredReflectionSeat else warmReflection
         paint.strokeWidth = y(.0036f)
         canvas.drawPath(shoulderGlint,paint)
         paint.shader = shelfReflection
@@ -248,10 +255,22 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         paint.strokeWidth = y(.0038f)
         canvas.drawPath(upperRail,paint)
         paint.shader = null
+        // Only the manually isolated stationary source highlights; never paint map or data pixels.
+        approvedTrim?.draw(canvas)
         canvas.restoreToCount(held)
     }
 
     companion object {
+        // One canonical artboard, including the trim. Its visible reference crop is 1086 × 288.
+        const val DESIGN_WIDTH = 1109f
+        const val DESIGN_HEIGHT = 304f
+        val STAGE = ArtworkThemeStage(DESIGN_WIDTH,DESIGN_HEIGHT)
+
+        fun openingOnDisplay(width: Float, height: Float): Path =
+            RoadbookDashboard(DESIGN_WIDTH,DESIGN_HEIGHT).opening.apply {
+                transform(STAGE.transform(width,height))
+            }
+
         private val brushedGrain by lazy {
             val n = 96
             val pixels = IntArray(n*n) { i ->

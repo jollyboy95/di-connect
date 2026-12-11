@@ -16,6 +16,7 @@ import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.View
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import com.andrerinas.openheadunit.DiConnectViews
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
@@ -2128,80 +2129,155 @@ internal class ThemedClusterView(
         }
     }
 
-    private var roadbookShell: RoadbookDashboard? = null
-    private var roadbookSize = 0L
-
-    /** The provider stays full-screen; the sculpted shell is entirely in the foreground. */
-    private fun drawRoadbook(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
-        if (!preview && attachedMapWindow != theme.projectionWindow) return
-        val size = width.toLong().shl(32) or height.toLong()
-        if (roadbookShell == null || roadbookSize != size) {
-            roadbookShell = RoadbookDashboard(w,h)
-            roadbookSize = size
-        }
-        roadbookShell?.draw(canvas)
-        drawRoadbookReadings(canvas,w,h,showMusic,showGuidance)
+    private val roadbookShell by lazy {
+        RoadbookDashboard(RoadbookDashboard.DESIGN_WIDTH,RoadbookDashboard.DESIGN_HEIGHT)
+    }
+    private val roadbookTrim by lazy {
+        ArtworkThemeOverlay(resources,R.drawable.roadbook_reference_trim,RectF(11f,4f,1097f,292f))
     }
 
-    private fun drawRoadbookReadings(canvas: Canvas, w: Float, h: Float,
+    /** Stretch the finished reference as one piece. The live provider uses its own window. */
+    private fun drawRoadbook(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val stage = RoadbookDashboard.STAGE
+        stage.draw(canvas,w,h,
+            decorate = { roadbookShell.draw(canvas,roadbookTrim) },
+            live = { sx, sy ->
+                drawRoadbookReadings(canvas,stage.width,stage.height,sx,sy,showMusic,showGuidance)
+            })
+    }
+
+    // Theme-owned typeface and settings leave other themes and their overrides unchanged.
+    private val roadbookTypeface by lazy {
+        runCatching { ResourcesCompat.getFont(context,R.font.roadbook_inter_display_regular) }
+            .getOrNull() ?: Typeface.create("sans-serif",Typeface.NORMAL)
+    }
+
+    private fun roadbookType(size: Float, color: Int, align: Paint.Align = Paint.Align.LEFT,
+        tabular: Boolean = false) {
+        type(size,color,400,align)
+        text.typeface = roadbookTypeface
+        text.fontFeatureSettings = if (tabular) "'tnum'" else null
+    }
+
+    private fun roadbookText(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
+        color: Int = theme.text, width: Float, align: Paint.Align = Paint.Align.LEFT,
+        tabular: Boolean = false) {
+        roadbookType(size,color,align,tabular)
+        canvas.drawText(fit(value,width),x,y,text)
+        text.fontFeatureSettings = null
+    }
+
+    private fun roadbookMetric(canvas: Canvas, value: String, x: Float, y: Float,
+        size: Float, width: Float) {
+        roadbookType(size,theme.secondary,tabular = true)
+        // Preserve the whole measured duration/distance for longer real readings.
+        val ratio = (width / text.measureText(value).coerceAtLeast(1f)).coerceIn(.74f,1f)
+        roadbookText(canvas,value,x,y,size * ratio,theme.secondary,width,tabular = true)
+    }
+
+    private fun roadbookJourney(next: ClusterTurnGuidance): Triple<String?,String?,String?> {
+        val (duration,distance,estimatedClock) = nineJourney(next)
+        val clock = estimatedClock ?: next.arrivalText
+        val locale = Locale.getDefault()
+        if (locale.language != "en") return Triple(duration,distance,clock)
+        val remaining = next.remainingMeters?.takeIf { it > 0 }?.let {
+            val format = NumberFormat.getNumberInstance(locale).apply {
+                maximumFractionDigits = if (it < 10_000L) 1 else 0
+            }
+            format.format(it / 1000.0) + " km left"
+        }
+        val time = next.remainingSeconds?.takeIf { it > 0 }?.let {
+            val minutes = it / 60
+            when {
+                minutes == 0L -> "<1 min"
+                minutes < 60L -> "$minutes min"
+                else -> "${minutes / 60} h ${minutes % 60} min"
+            }
+        }
+        return Triple(time,remaining,clock)
+    }
+
+    private fun drawRoadbookReadings(canvas: Canvas, w: Float, h: Float, sx: Float, sy: Float,
         showMusic: Boolean, showGuidance: Boolean) {
         val speed = currentRoadSpeed()
-        studioText(canvas, speed, .126f * w, .855f * h, .205f * h,
-            weight = 425, width = .103f * w, align = Paint.Align.RIGHT)
-        studioText(canvas, "km/h", .137f * w, .832f * h, .070f * h, theme.secondary,
-            weight = 400, width = .059f * w)
+        // Keep the live reading in the concept's lower-left recess, beneath the fixed H7
+        // indicator row seen in the parked photograph. This does not move factory content.
+        roadbookText(canvas, speed, .126f * w, .924f * h, .126f * h,
+            width = .103f * w, align = Paint.Align.RIGHT, tabular = true)
+        roadbookText(canvas, "km/h", .137f * w, .905f * h, .050f * h, theme.secondary,
+            width = .059f * w)
 
         val x = .747f * w
         val right = .972f * w
         val next = guidance?.takeIf { showGuidance }
         if (next != null) {
-            val (duration, distance, clock) = nineJourney(next)
+            val (duration, distance, clock) = roadbookJourney(next)
             val headline = clock ?: duration ?: distance
             val remaining = listOfNotNull(distance, duration).filter { it != headline }
             if (headline != null) {
                 if (clock != null) {
                     val eta = if (Locale.getDefault().language == "en") "ETA"
                         else context.getString(R.string.settings_gwm_hud_arrival)
-                    studioText(canvas, eta, x, .139f * h, .048f * h, theme.secondary, weight = 400, width = right - x)
+                    roadbookText(canvas, eta, x, .139f * h, .048f * h, theme.secondary, width = right - x)
                 }
-                val split = if (clock != null) headline.lastIndexOf(' ') else -1
+                // Only split an actual meridiem suffix. Keep an unusual provider label together.
+                val split = if (clock != null && (headline.endsWith(" am",ignoreCase=true) ||
+                    headline.endsWith(" pm",ignoreCase=true))) headline.lastIndexOf(' ') else -1
                 val digits = if (split > 0) headline.substring(0, split) else headline
-                val period = if (split > 0) headline.substring(split + 1) else ""
+                val period = if (split > 0) headline.substring(split + 1).lowercase(Locale.getDefault()) else ""
                 val mainSize = if (clock != null) .164f * h else .116f * h
                 val periodSize = .083f * h
                 val gap = if (period.isEmpty()) 0f else .026f * h
-                type(periodSize, theme.text, 400)
+                roadbookType(periodSize,theme.text, tabular = true)
                 val suffixWidth = text.measureText(period)
-                type(mainSize, theme.text, 400)
+                roadbookType(mainSize,theme.text, tabular = true)
                 val mainWidth = text.measureText(digits)
                 val ratio = ((right - x) / (mainWidth + gap + suffixWidth).coerceAtLeast(1f))
                     .coerceAtMost(1f)
-                studioText(canvas, digits, x, .302f * h, mainSize * ratio,
-                    weight = 400, width = right - x)
-                if (period.isNotEmpty()) studioText(canvas, period, x + (mainWidth + gap) * ratio,
-                    .296f * h, periodSize * ratio, weight = 400, width = suffixWidth * ratio + 1f)
+                roadbookText(canvas, digits, x, .302f * h, mainSize * ratio,
+                    width = right - x, tabular = true)
+                if (period.isNotEmpty()) roadbookText(canvas, period, x + (mainWidth + gap) * ratio,
+                    .296f * h, periodSize * ratio, width = suffixWidth * ratio + 1f, tabular = true)
                 if (remaining.isNotEmpty()) {
+                    // Keep the two metrics above the fixed right-side indicator row.
+                    // Their horizontal positions and the authored frame stay unchanged.
                     line.color = 0xff6b5c51.toInt()
                     line.strokeWidth = .0023f * h
-                    canvas.drawLine(.721f * w, .376f * h, right, .376f * h, line)
+                    canvas.drawLine(.721f * w, .317f * h, right, .317f * h, line)
                     val splitX = x + (right - x) * .59f
-                    studioText(canvas, remaining.first(), x, .448f * h, .061f * h, theme.secondary, weight = 400,
+                    roadbookMetric(canvas, remaining.first(), x, .368f * h, .061f * h,
                         width = if (remaining.size == 1) right - x else splitX - x - .015f * h)
                     remaining.getOrNull(1)?.let {
-                        canvas.drawLine(splitX, .409f * h, splitX, .451f * h, line)
+                        canvas.drawLine(splitX, .329f * h, splitX, .370f * h, line)
                         val start = splitX + .032f * h
-                        studioText(canvas, it, start, .448f * h, .061f * h, theme.secondary, weight = 400,
+                        roadbookMetric(canvas, it, start, .368f * h, .061f * h,
                             width = right - start)
                     }
                 }
             }
-            if (next.icon != 0 && next.distanceMeters >= 0) {
-                val icon = .075f * h
-                nineArrow(canvas, next, RectF(x, .491f * h, x + icon, .491f * h + icon), theme.accent)
-                val detail = listOf(distanceLabel(next.distanceMeters), nineRoad(next)).filter { it.isNotBlank() }
-                    .joinToString("  ·  ")
-                val detailX = x + icon + .009f * w
-                studioText(canvas, detail, detailX, .545f * h, .044f * h, width = right - detailX)
+            // A missing distance never means "Now". Draw available details independently while
+            // preserving the reference's fixed icon and text positions.
+            val icon = .075f * h
+            val iconBox = RectF(x, .491f * h, x + icon, .491f * h + icon)
+            val phoneSymbol = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            if (phoneSymbol != null) canvas.drawBitmap(phoneSymbol,null,iconBox,art)
+            else if (next.icon != 0) nineArrow(canvas,next,iconBox,theme.accent)
+            val distanceToTurn = next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
+            val road = nineRoad(next).takeIf { it.isNotBlank() }
+            val detail = listOfNotNull(distanceToTurn,road).joinToString(" · ")
+            if (detail.isNotEmpty()) {
+                val detailX = x + icon + .004f * w
+                // Leave the H7 status indicator's screen-space area free of app turn text.
+                val detailRight = .890f * w
+                val available = detailRight - detailX
+                val detailSize = .046f * h
+                roadbookType(detailSize,theme.text)
+                // Ordinary street names stay whole; very long names still use the established ellipsis.
+                val fitScale = (available / text.measureText(detail).coerceAtLeast(1f))
+                    .coerceIn(.90f,1f)
+                roadbookText(canvas, detail, detailX, .545f * h, detailSize * fitScale,
+                    width = available)
             }
         }
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
@@ -2210,19 +2286,19 @@ internal class ThemedClusterView(
             line.strokeWidth = .003f * h
             canvas.drawLine(.708f * w, .565f * h, right, .565f * h, line)
             val media = RectF(.687f * w, .583f * h, right, .930f * h)
-            noteMusic(media)
+            noteMusic(RectF(media.left*sx,media.top*sy,media.right*sx,media.bottom*sy))
             val art = minOf(.29f * h, .082f * w)
             studioAlbum(canvas, RectF(media.left, media.top, media.left + art, media.top + art), .026f * h)
             val start = media.left + art + .017f * w
             music.info.title?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .673f * h, .068f * h, weight = 400, width = right - start)
+                roadbookText(canvas, it, start, .673f * h, .068f * h, width = right - start)
             }
             music.info.artist?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .735f * h, .052f * h, theme.secondary, weight = 400, width = right - start)
+                roadbookText(canvas, it, start, .735f * h, .052f * h, theme.secondary, width = right - start)
             }
             progress()?.let { played ->
                 val y = .825f * h
-                val timeSize = .041f * h
+                val timeSize = .043f * h
                 val duration = music.info.durationMillis
                 val timing = duration?.takeIf { it > 0L }?.let {
                     fun clock(millis: Long): String {
@@ -2231,20 +2307,23 @@ internal class ThemedClusterView(
                     }
                     "${clock((played.toDouble() * it).toLong())} / ${clock(it)}"
                 }
-                type(timeSize, theme.secondary, 400)
+                roadbookType(timeSize,theme.secondary, tabular = true)
                 val timeWidth = timing?.let { text.measureText(it) + .022f * h } ?: 0f
                 val showTiming = timing != null && right - start - timeWidth >= .098f * h
                 val trackRight = if (showTiming) right - timeWidth else right
                 line.strokeWidth = .008f * h
-                line.color = withAlpha(theme.text, 67)
-                canvas.drawLine(start, y, trackRight, y, line)
-                line.color = theme.accent
                 val end = start + (trackRight - start) * played
-                canvas.drawLine(start, y, end, y, line)
+                val savedCap = line.strokeCap
+                line.strokeCap = Paint.Cap.ROUND
+                line.color = withAlpha(theme.text,67)
+                canvas.drawLine(start,y,trackRight,y,line)
+                line.color = theme.accent
+                canvas.drawLine(start,y,end,y,line)
+                line.strokeCap = savedCap
                 fill.color = theme.text
                 canvas.drawCircle(end, y, .014f * h, fill)
-                if (showTiming && timing != null) studioText(canvas, timing, right, y + .009f * h,
-                    timeSize, theme.secondary, weight = 400, width = timeWidth, align = Paint.Align.RIGHT)
+                if (showTiming && timing != null) roadbookText(canvas, timing, right, y + .009f * h,
+                    timeSize, theme.secondary, width = timeWidth, align = Paint.Align.RIGHT, tabular = true)
             }
         }
     }
