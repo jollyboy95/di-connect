@@ -40,7 +40,6 @@ internal class ThemedClusterView(
     val theme: ClusterTheme,
     private val connection: ClusterConnection,
     private val preview: Boolean = false,
-    private val fitRoadbookCase: Boolean = true,
 ) : View(context) {
     private var attachedMapWindow = DiConnectViews.MapWindow.FULL
 
@@ -2143,27 +2142,18 @@ internal class ThemedClusterView(
     private var roadbookSize = 0L
 
     /** The provider stays full-screen; the sculpted shell is entirely in the foreground. */
-    private fun drawRoadbook(canvas: Canvas, w: Float, panelHeight: Float, showMusic: Boolean, showGuidance: Boolean) {
+    private fun drawRoadbook(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         if (!preview && attachedMapWindow != theme.projectionWindow) return
-        val fit = if (fitRoadbookCase) RoadbookDashboard.fit(w,panelHeight)
-            else RoadbookDashboard.Fit(0f,panelHeight)
-        val h = fit.height
         val size = width.toLong().shl(32) or height.toLong()
         if (roadbookShell == null || roadbookSize != size) {
             roadbookShell = RoadbookDashboard(w,h)
             roadbookSize = size
         }
-        val canvasState = canvas.save()
-        try {
-            canvas.translate(0f,fit.top)
-            roadbookShell?.draw(canvas, paintOuterBacking = fit.top == 0f)
-            drawRoadbookReadings(canvas,w,h,fit.top,showMusic,showGuidance)
-        } finally {
-            canvas.restoreToCount(canvasState)
-        }
+        roadbookShell?.draw(canvas)
+        drawRoadbookReadings(canvas,w,h,showMusic,showGuidance)
     }
 
-    private fun drawRoadbookReadings(canvas: Canvas, w: Float, h: Float, top: Float,
+    private fun drawRoadbookReadings(canvas: Canvas, w: Float, h: Float,
         showMusic: Boolean, showGuidance: Boolean) {
         val speed = currentRoadSpeed()
         studioText(canvas, speed, .126f * w, .855f * h, .205f * h,
@@ -2230,7 +2220,7 @@ internal class ThemedClusterView(
             line.strokeWidth = .003f * h
             canvas.drawLine(.708f * w, .565f * h, right, .565f * h, line)
             val media = RectF(.687f * w, .583f * h, right, .930f * h)
-            noteMusic(RectF(media).apply { offset(0f,top) })
+            noteMusic(media)
             val art = minOf(.29f * h, .082f * w)
             studioAlbum(canvas, RectF(media.left, media.top, media.left + art, media.top + art), .026f * h)
             val start = media.left + art + .017f * w

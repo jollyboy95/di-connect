@@ -71,8 +71,11 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
     }
     private val surround = Path().apply {
         fillType = Path.FillType.EVEN_ODD
-        addRect(0f,0f,w,y(.971f),Path.Direction.CW)
+        addRect(0f,0f,w,h,Path.Direction.CW)
         addPath(case)
+        // Preserve a small bottom-right window for genuine provider credits, not an exterior map strip.
+        // Align the opening outward to actual pixels so the first credit row stays untouched.
+        addRect(kotlin.math.floor(x(.90f)),kotlin.math.floor(y(.965f)),w,h,Path.Direction.CW)
     }
 
     // The metal divider has width across its cross-section, gently tapering at its heel.
@@ -191,11 +194,11 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         floatArrayOf(0f,.25f,.58f,1f),Shader.TileMode.CLAMP)
     private val grain = BitmapShader(brushedGrain,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
 
-    fun draw(canvas: Canvas, paintOuterBacking: Boolean) {
+    fun draw(canvas: Canvas) {
         // Layer 2; the live map still fills the entire provider plane under the shell.
         paint.style = Paint.Style.FILL
         paint.color = 0xff080809.toInt()
-        if (paintOuterBacking) canvas.drawPath(surround,paint)
+        canvas.drawPath(surround,paint)
         paint.shader = finish
         canvas.drawPath(surface,paint)
         paint.shader = shelfShadow
@@ -248,20 +251,7 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         canvas.restoreToCount(held)
     }
 
-    internal data class Fit(val top: Float, val height: Float) {
-        fun opening(w: Float): Path = RoadbookDashboard(w,height).opening.apply { offset(0f,top) }
-    }
-
     companion object {
-        /** Fit only the foreground case; keep the provider at the actual display size. */
-        fun fit(w: Float, h: Float): Fit {
-            val galleryHeight = w * .976f / (1086f / 288f) / .947f
-            val fitted = minOf(h,(h + galleryHeight) / 2f)
-            if (h - fitted < 2f) return Fit(0f,h)
-            // Anchor lower than centre so the map's vehicle position stays in the aperture.
-            return Fit((h - fitted) * .80f,fitted)
-        }
-
         private val brushedGrain by lazy {
             val n = 96
             val pixels = IntArray(n*n) { i ->

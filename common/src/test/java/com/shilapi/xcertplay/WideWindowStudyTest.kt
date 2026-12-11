@@ -104,9 +104,8 @@ class WideWindowStudyTest {
                     }
                     ClusterThemeStore.setDirectionsCard(app,true)
                     view.draw(Canvas(rendered))
-                    val fit = RoadbookDashboard.fit(w.toFloat(),h.toFloat())
-                    val changedEtaPixels = ((fit.top+.105f*fit.height).toInt()
-                        until (fit.top+.323f*fit.height).toInt()).sumOf { y ->
+                    val changedEtaPixels = ((.105f*h).toInt()
+                        until (.323f*h).toInt()).sumOf { y ->
                         ((.747f*w).toInt() until (.967f*w).toInt()).count { x ->
                             withoutDirections.getPixel(x,y) != rendered.getPixel(x,y)
                         }
@@ -131,64 +130,6 @@ class WideWindowStudyTest {
             } finally {
                 provider.recycle()
             }
-        }
-    }
-
-    @Test fun roadbookCaseHeightStudyLeavesTheProviderPlaneUnchanged() {
-        val app = RuntimeEnvironment.getApplication()
-        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
-        val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
-        val cover = Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.rgb(54,82,104))
-        }
-        try {
-            for ((w,h) in listOf(1920 to 720,960 to 360)) {
-                val provider = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
-                val exported = Bitmap.createBitmap(w,3*h,Bitmap.Config.ARGB_8888)
-                try {
-                    ClusterThemePreview.drawMap(Canvas(provider),w.toFloat(),h.toFloat(),DiConnectViews.MapWindow.FULL)
-                    val galleryHeight = (w * .976f / (1086f / 288f) / .947f).toInt()
-                    val heights = listOf(h,(h+galleryHeight)/2,galleryHeight)
-                    for ((i,caseHeight) in heights.withIndex()) {
-                        // Study only: current, moderate, and reference-ratio case geometry
-                        // over a stationary, full-panel provider. No production layout changes.
-                        val composite = provider.copy(Bitmap.Config.ARGB_8888,true)
-                        try {
-                            val offset = (h-caseHeight)/2
-                            val canvas = Canvas(composite)
-                            canvas.translate(0f,offset.toFloat())
-                            ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true,fitRoadbookCase=false).apply {
-                                layout(0,0,w,caseHeight)
-                                setSnapshot(GwmVehicleData.Snapshot(72f,"D",null,null,null,SystemClock.elapsedRealtime()))
-                                setGuidance(ClusterTurnGuidance(3,0,350,"Harbour Road",
-                                    remainingSeconds=2520L,remainingMeters=38000L,arrivalEpochSeconds=1_800_012_000L))
-                                setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Demo Track",
-                                    artist="Sample Artist",durationMillis=260_000L,elapsedMillis=156_000L),cover))
-                                draw(canvas)
-                            }
-                            if (offset > 2) {
-                                val row = h-offset/2
-                                for (x in 0 until w step 2)
-                                    assertEquals("Study must not move or repaint provider margin at $x,$row",
-                                        provider.getPixel(x,row),composite.getPixel(x,row))
-                            }
-                            assertEquals("Map centre stays where the provider put it",provider.getPixel(w/2,h/2),
-                                composite.getPixel(w/2,h/2))
-                            Canvas(exported).drawBitmap(composite,0f,(i*h).toFloat(),null)
-                        } finally {
-                            composite.recycle()
-                        }
-                    }
-                    File(output,"roadbook-native-case-height-study-$w.png").outputStream().use {
-                        assertTrue(exported.compress(Bitmap.CompressFormat.PNG,100,it))
-                    }
-                } finally {
-                    provider.recycle()
-                    exported.recycle()
-                }
-            }
-        } finally {
-            cover.recycle()
         }
     }
 
@@ -222,6 +163,11 @@ class WideWindowStudyTest {
                     assertEquals(providerPixel, at(mapLayer, x, y))
                     assertEquals(Color.TRANSPARENT, at(chromeLayer, x, y))
                     assertEquals(providerPixel, at(fitted, x, y))
+                }
+                // Neither the top nor the bottom should reveal a horizontal strip of map.
+                for ((x,y) in listOf(.42f to .006f,.42f to .985f,.08f to .985f,.82f to .985f)) {
+                    assertEquals(255, Color.alpha(at(chromeLayer,x,y)))
+                    assertNotEquals(providerPixel,at(fitted,x,y))
                 }
                 val shelfX = .058f
                 val shelfY = .843f
@@ -618,7 +564,7 @@ class WideWindowStudyTest {
                     Canvas(mask).apply {
                         val layer = save()
                         clipPath(if (id == ClusterThemes.ROADBOOK)
-                            RoadbookDashboard.fit(w.toFloat(),h.toFloat()).opening(w.toFloat())
+                            RoadbookDashboard(w.toFloat(),h.toFloat()).opening
                             else aperture.visualPath(w,h))
                         drawColor(Color.WHITE)
                         restoreToCount(layer)
@@ -648,7 +594,7 @@ class WideWindowStudyTest {
                     if (id == ClusterThemes.ROADBOOK) {
                         // The route and exterior provider remain untouched by the foreground fit.
                         unchanged(frame, backdrop, .26f, .16f, .60f, .899f)
-                        unchanged(frame, backdrop, .26f, .036f, .60f, .087f)
+                        unchanged(frame, backdrop, .26f, .050f, .60f, .087f)
                     } else if (shape != null) {
                         unchanged(frame, backdrop, .26f, .12f, .60f, .905f)
                     }
@@ -675,14 +621,11 @@ class WideWindowStudyTest {
                 if (id == ClusterThemes.ROADBOOK) {
                     val turnOnly = luxury(true, true, backdrop, trip = false)
                     save("roadbook-turn-only", turnOnly)
-                    // Prove the entire ETA slot stays empty without trip data and the turn/media
-                    // slot stays unchanged with trip data. These are local dashboard coordinates.
-                    val fit = RoadbookDashboard.fit(w.toFloat(),h.toFloat())
-                    fun caseY(y: Float) = (fit.top + fit.height * y) / h
-                    unchanged(turnOnly, empty, .746f, caseY(.072f), .972f, caseY(.473f))
-                    unchanged(active, turnOnly, .685f, caseY(.476f), .972f, caseY(.929f))
+                    // The ETA and turn/media slots use the full display coordinates.
+                    unchanged(turnOnly, empty, .746f, .072f, .972f, .473f)
+                    unchanged(active, turnOnly, .685f, .476f, .972f, .929f)
                     unchanged(active, backdrop, .26f, .16f, .60f, .899f) // centre route
-                    unchanged(active, backdrop, .77f, .959f, .995f, .998f) // outer provider edge, not a physical attribution claim
+                    unchanged(active, backdrop, .90f, .965f, .995f, .998f) // outer provider edge, not a physical attribution claim
                     assertNotEquals(pixel(backdrop,.065f,.827f), pixel(active,.065f,.827f)) // approved contour cuts the speed shelf
                     assertTrue((.225f*h).toInt().until((.415f*h).toInt()).any { y ->
                         (.755f*w).toInt().until((.972f*w).toInt()).any { x ->
