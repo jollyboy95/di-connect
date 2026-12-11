@@ -23,6 +23,75 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [33], manifest = Config.NONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class OneDriveArtworkTest {
+    @Test fun realVehicleReadoutsSurviveWithoutMusicAndDoNotCoverOtherLayers() {
+        val app = RuntimeEnvironment.getApplication()
+        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ONE_DRIVE))
+        val out = File("build/reports/gwm-cluster/one-drive-vehicle").apply { mkdirs() }
+        val blank = GwmVehicleData.Snapshot(64f, "D", null, null, 23f, SystemClock.elapsedRealtime())
+        val known = blank.copy(odometerKm = 12_600f, fuelPercent = 67f, rangeKm = 410f)
+        val invalid = blank.copy(odometerKm = Float.NaN, fuelPercent = 101f, rangeKm = -1f)
+        val music = ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Sample track",artist="Sample artist",playing=true))
+        val saved = AirPlayPersistence.loadGwmMusicCard(app)
+        val savedDirections = ClusterThemeStore.directionsCard(app)
+        try {
+            ClusterThemeStore.setDirectionsCard(app,true)
+            for ((w,h) in listOf(1920 to 720,960 to 360)) {
+                val matrix=OneDriveDashboard.STAGE.transform(w.toFloat(),h.toFloat())
+                val stage=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply {
+                    ClusterThemePreview.drawMap(Canvas(this),w.toFloat(),h.toFloat(),theme.projectionWindow)
+                }
+                fun frame(readings: GwmVehicleData.Snapshot, track: Boolean = false, enabled: Boolean = true) =
+                    stage.copy(Bitmap.Config.ARGB_8888,true).apply {
+                        AirPlayPersistence.saveGwmMusicCard(app,enabled)
+                        val canvas = Canvas(this)
+                        ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO).apply {
+                            layout(0,0,w,h)
+                            setMapWindow(theme.projectionWindow)
+                            setSnapshot(readings)
+                            setGuidance(ClusterTurnGuidance(3,0,400,"Harbour Road",remainingSeconds=840L,remainingMeters=8200L))
+                            if (track) setPreviewMusic(music)
+                            draw(canvas)
+                        }
+                    }
+                val none=frame(blank)
+                val actual=frame(known)
+                val rejected=frame(invalid)
+                val withMusic=frame(known,true)
+                val musicOff=frame(known,true,false)
+                val zero=frame(blank.copy(fuelPercent=0f))
+                try {
+                    fun identical(a:Bitmap,b:Bitmap,l:Float,t:Float,r:Float,bottom:Float):Boolean {
+                        val box=RectF(l,t,r,bottom); matrix.mapRect(box)
+                        return (box.top.toInt() until box.bottom.toInt()).all { y ->
+                            (box.left.toInt() until box.right.toInt()).all { x -> a.getPixel(x,y)==b.getPixel(x,y) }
+                        }
+                    }
+                    assertFalse(identical(none,actual,742f,197f,862f,216f))
+                    assertFalse(identical(none,actual,865f,197f,937f,216f))
+                    assertFalse(identical(none,actual,946f,197f,1052f,216f))
+                    assertFalse(identical(none,zero,865f,197f,937f,216f))
+                    assertTrue(identical(none,rejected,735f,197f,1053f,216f))
+                    assertTrue(identical(actual,withMusic,735f,197f,1053f,216f))
+                    assertTrue(identical(actual,musicOff,735f,197f,1053f,216f))
+                    assertTrue(identical(none,actual,152f,20f,690f,293f))
+                    assertTrue(identical(none,actual,697f,25f,1071f,190f))
+                    assertTrue(identical(none,actual,710f,218f,1070f,307f))
+                    assertFalse(identical(actual,withMusic,813f,220f,991f,279f))
+                    for ((name,image) in listOf("no-track" to actual,"with-track" to withMusic,"no-data" to none)) {
+                        File(out,"one-drive-$w-$name.png").outputStream().use {
+                            assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it))
+                        }
+                    }
+                } finally {
+                    listOf(stage,none,actual,rejected,withMusic,musicOff,zero).forEach(Bitmap::recycle)
+                }
+            }
+        } finally {
+            AirPlayPersistence.saveGwmMusicCard(app,saved)
+            ClusterThemeStore.setDirectionsCard(app,savedDirections)
+        }
+    }
+
     @Test fun oneDriveUsesOriginalBaysIndependentLiveContentAndProtectedMap() {
         val app = RuntimeEnvironment.getApplication()
         val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ONE_DRIVE))

@@ -635,57 +635,7 @@ class WideWindowStudyTest {
             unchanged(centreButDisabled,centreReference,0f,0f,1f,1f)
             ForgedTouringInstrument.draw(Canvas(fullWithDockRequested),w,h,64f,480f,-23f)
             save("forged-window-geometry",fullWithDockRequested,withDock)
-            val forgedTheme = ClusterThemes.byId(ClusterThemes.FORGED_TOURING)!!
-            assertEquals(ClusterTheme.FORGED_WINDOW, forgedTheme.projectionWindow)
-            val forgeBounds = forgedTheme.projectionWindow.pixels(w,h)
-            val forgeReference = base.copy(Bitmap.Config.ARGB_8888,true)
-            Canvas(forgeReference).apply {
-                drawColor(Color.BLACK)
-                drawBitmap(route,null,android.graphics.Rect(forgeBounds.left,forgeBounds.top,
-                    forgeBounds.right,forgeBounds.bottom),null)
-            }
-            assertTrue(forgedTheme.availableFor(ClusterConnection.ANDROID_AUTO))
-            assertTrue(!forgedTheme.availableFor(ClusterConnection.CARPLAY))
-            fun candidate(source: Bitmap, withData: Boolean, window: DiConnectViews.MapWindow): Bitmap {
-                val bitmap = source.copy(Bitmap.Config.ARGB_8888, true)
-                ThemedClusterView(app, forgedTheme, ClusterConnection.ANDROID_AUTO).apply {
-                    layout(0,0,w,h)
-                    setMapWindow(window)
-                    if (withData) setSnapshot(snapshot)
-                    // The actual onDraw honours the user settings; explicit preview
-                    // states below also exercise nav/media without changing preferences.
-                    draw(Canvas(bitmap))
-                }
-                return bitmap
-            }
-            val centreComposite = (forgeReference.copy(Bitmap.Config.ARGB_8888,true)).also { bitmap ->
-                ThemedClusterView(app, forgedTheme, ClusterConnection.ANDROID_AUTO, preview = true).apply {
-                    layout(0,0,w,h)
-                    setSnapshot(snapshot)
-                    setGuidance(turn)
-                    setPreviewMusic(musicSnapshot)
-                    draw(Canvas(bitmap))
-                }
-            }
-            val emptyComposite = candidate(forgeReference,false,forgedTheme.projectionWindow)
-            val beforeReconnect = candidate(route,true,DiConnectViews.MapWindow.FULL)
-            for (composite in listOf(centreComposite,emptyComposite)) {
-                val pixelCount = forgeBounds.width*forgeBounds.height
-                val expected = IntArray(pixelCount)
-                val actual = IntArray(pixelCount)
-                forgeReference.getPixels(expected,0,forgeBounds.width,forgeBounds.left,forgeBounds.top,
-                    forgeBounds.width,forgeBounds.height)
-                composite.getPixels(actual,0,forgeBounds.width,forgeBounds.left,forgeBounds.top,
-                    forgeBounds.width,forgeBounds.height)
-                assertTrue("Forged must not paint into any attached map pixel",expected.contentEquals(actual))
-            }
-            unchanged(beforeReconnect,route,.25f,0f,1f,1f)
-            // The stock EV, speed sign and lane indicator occupy the lower left on H7.
-            // Decoration is allowed behind them; app telemetry must not enter that area.
-            unchanged(centreComposite,emptyComposite,.015f,.77f,.243f,.93f)
-            assertEquals(coverColour,pixel(centreComposite,.823f,.852f))
-            assertNotEquals(coverColour,pixel(emptyComposite,.823f,.852f))
-            save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
+            // The original Forged layout now has its own safe-provider and stock-zone fixture.
             val lens = ClusterThemes.byId(ClusterThemes.JUNCTION_LENS)!!
             val lensWindow = lens.projectionWindow
             assertEquals(DiConnectViews.MapWindow.SafeContent(13,8,24,10),lensWindow.safeContent)
@@ -758,7 +708,7 @@ class WideWindowStudyTest {
             })
             assertEquals(coverColour, pixel(lensPlaying, .814f, .779f))
             assertNotEquals(coverColour, pixel(cruise, .814f, .779f))
-            listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,forgeReference,withDock,
+            listOf(centreReference,withDock,
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens,lensPlaying,lensUnmatched,
                 lensBackground).forEach(Bitmap::recycle)
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
@@ -831,6 +781,15 @@ class WideWindowStudyTest {
                     } finally {
                         opening.recycle()
                     }
+                } else if (id == ClusterThemes.PANORAMA_GT) {
+                    // The matching original aperture overlaps the texture outside its safe body,
+                    // so compare the preserved interior instead of the photographed frame peaks.
+                    val hints = requireNotNull(aperture.safeContent)
+                    val left = aperture.left + aperture.width * hints.left / 100f
+                    val right = aperture.right - aperture.width * hints.right / 100f
+                    val top = aperture.top + aperture.height * hints.top / 100f
+                    val bottom = aperture.bottom - aperture.height * hints.bottom / 100f
+                    for (frame in listOf(active,empty)) unchanged(frame,backdrop,left,top,right,bottom)
                 } else if (id == ClusterThemes.MATERIAL_MOTION) {
                     // Only the declared safe provider rectangle is invariant. Original S-shaped
                     // glass spans the oversized window; approved clock and music sit above it.
@@ -852,10 +811,11 @@ class WideWindowStudyTest {
                 }
                 unchanged(unmatched,route,0f,0f,1f,1f)
                 // Compare against the same neutral chrome without readings.
-                unchanged(active,empty,.015f,if (id == ClusterThemes.ROADBOOK) .936f else .77f,.215f,.96f)
+                unchanged(active,empty,.015f,if (id == ClusterThemes.ROADBOOK) .936f else .77f,
+                    if (id == ClusterThemes.PANORAMA_GT) .187f else .215f,.96f)
                 unchanged(active,empty,.448f,.885f,.577f,.96f)
                 val (dockX,dockY) = when (id) {
-                    ClusterThemes.PANORAMA_GT -> .241f to .753f
+                    ClusterThemes.PANORAMA_GT -> .220f to .750f
                     ClusterThemes.RALLY_WORKS -> .734f to .673f
                     ClusterThemes.MATERIAL_MOTION -> .066f to .645f
                     ClusterThemes.ROADBOOK -> .724f to .653f

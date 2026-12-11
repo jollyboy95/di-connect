@@ -22,6 +22,7 @@ internal object ClusterThemeGalleryArtwork {
             ClusterThemes.HYPER_DRIVE -> R.drawable.gallery_concept_hyper_drive
             ClusterThemes.OBSIDIAN_BLADE -> R.drawable.gallery_concept_obsidian_blade
             ClusterThemes.SPECTRAL_GLASS -> R.drawable.gallery_concept_spectral_glass
+            ClusterThemes.TOURING_CHRONO -> R.drawable.gallery_concept_touring_chrono
             ClusterThemes.ROADBOOK -> R.drawable.gallery_concept_roadbook
             else -> null
         }
