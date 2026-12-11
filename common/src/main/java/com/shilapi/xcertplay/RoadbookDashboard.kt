@@ -131,6 +131,18 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         l(.921f,.953f)
         c(.955f,.953f,.972f,.943f,.981f,.917f)
     }
+    private val upperRail = Path().apply {
+        m(.014f,.147f)
+        c(.017f,.055f,.038f,.025f,.071f,.023f)
+        c(.251f,.018f,.568f,.019f,.792f,.022f)
+        c(.922f,.024f,.979f,.015f,.986f,.126f)
+    }
+    private val upperSeat = Path().apply {
+        m(.017f,.166f)
+        c(.022f,.066f,.041f,.039f,.077f,.037f)
+        c(.252f,.031f,.566f,.030f,.792f,.032f)
+        c(.913f,.033f,.975f,.029f,.983f,.142f)
+    }
     private val finish = LinearGradient(x(.69f),y(.12f),x(.91f),y(.94f),
         intArrayOf(0xff23201e.toInt(),0xff151414.toInt(),0xff090a0b.toInt(),0xff171411.toInt()),
         floatArrayOf(0f,.26f,.74f,1f),Shader.TileMode.CLAMP)
@@ -162,6 +174,14 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
     private val outerSilver = LinearGradient(x(.06f),0f,x(.72f),h,
         intArrayOf(0xff6b6a71.toInt(),0xffd4d2d8.toInt(),0xff342f2b.toInt(),0xff9d9091.toInt()),
         floatArrayOf(0f,.17f,.67f,1f),Shader.TileMode.CLAMP)
+    private val upperSilver = LinearGradient(x(.015f),0f,x(.986f),0f,
+        intArrayOf(0xff625851.toInt(),0xffdfdbdf.toInt(),0xffa8a4ad.toInt(),
+            0xff4d494e.toInt(),0xffa7a0a4.toInt(),0xff545053.toInt()),
+        floatArrayOf(0f,.12f,.36f,.62f,.88f,1f),Shader.TileMode.CLAMP)
+    private val upperSeatFinish = LinearGradient(x(.017f),0f,x(.983f),0f,
+        intArrayOf(0xff2e2724.toInt(),0xff645445.toInt(),0xff141211.toInt(),
+            0xff2c2520.toInt(),0xff4f4136.toInt(),0xff211d1d.toInt()),
+        floatArrayOf(0f,.12f,.34f,.64f,.86f,1f),Shader.TileMode.CLAMP)
     private val lowerSilver = LinearGradient(x(.024f),0f,x(.981f),0f,
         intArrayOf(0xff544944.toInt(),0xffecdcc0.toInt(),0xffdec3a0.toInt(),
             0xff8e7661.toInt(),0xfff0dfcb.toInt(),0xff61524a.toInt()),
@@ -216,6 +236,14 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         paint.shader = innerWarm
         paint.strokeWidth = y(.0046f)
         canvas.drawPath(seating,paint)
+        // The upper lip catches a cool reflection; its inset gasket stays warm and recessed.
+        // Both passes remain inside the shell, so the map and its attribution pixels can't change.
+        paint.shader = upperSeatFinish
+        paint.strokeWidth = y(.0095f)
+        canvas.drawPath(upperSeat,paint)
+        paint.shader = upperSilver
+        paint.strokeWidth = y(.0038f)
+        canvas.drawPath(upperRail,paint)
         paint.shader = null
         canvas.restoreToCount(held)
     }
