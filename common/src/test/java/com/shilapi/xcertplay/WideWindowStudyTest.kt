@@ -687,10 +687,22 @@ class WideWindowStudyTest {
             assertNotEquals(coverColour,pixel(emptyComposite,.823f,.852f))
             save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
             val lens = ClusterThemes.byId(ClusterThemes.JUNCTION_LENS)!!
-            fun junction(metres: Int, playing: Boolean = true): Bitmap {
-                val bitmap = centreReference.copy(Bitmap.Config.ARGB_8888,true)
-                ThemedClusterView(app,lens,ClusterConnection.ANDROID_AUTO,preview = true).apply {
-                    layout(0,0,w,h)
+            val lensWindow = lens.projectionWindow
+            assertEquals(DiConnectViews.MapWindow.SafeContent(13,8,24,10),lensWindow.safeContent)
+            val lensBounds = lensWindow.pixels(w, h)
+            val lensPath = JunctionLensArtboard.mapOpening(lensWindow, w, h)
+            val lensBackground = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            Canvas(lensBackground).apply {
+                drawColor(Color.BLACK)
+                val held = save()
+                clipPath(lensPath)
+                drawBitmap(route, null, Rect(lensBounds.left, lensBounds.top, lensBounds.right, lensBounds.bottom), null)
+                restoreToCount(held)
+            }
+            fun junction(metres: Int, playing: Boolean = false, matching: Boolean = true): Bitmap {
+                val bitmap = (if (matching) lensBackground else route).copy(Bitmap.Config.ARGB_8888, true)
+                ThemedClusterView(app, lens, ClusterConnection.ANDROID_AUTO, preview = matching).apply {
+                    layout(0, 0, w, h)
                     setSnapshot(snapshot)
                     if (metres >= 0) setGuidance(turn.copy(distanceMeters = metres,
                         arrivalEpochSeconds = 1_800_000_000L))
@@ -701,18 +713,54 @@ class WideWindowStudyTest {
             }
             val cruise = junction(800)
             val near = junction(80)
-            val idleLens = junction(-1, playing = false)
-            for (frame in listOf(cruise,near,idleLens)) unchanged(frame,centreReference,.25f,0f,.75f,1f)
-            unchanged(cruise,near,0f,0f,.25f,1f) // speed and the whole instrument remain fixed
+            val idleLens = junction(-1)
+            val lensPlaying = junction(800, playing = true)
+            val lensUnmatched = junction(800, matching = false)
+            assertTrue(app.resources.openRawResource(R.font.junction_manrope).use { it.read() >= 0 })
+            save("junction-lens-candidate", cruise, near, idleLens, lensPlaying, lensUnmatched)
+            val lensMask = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            Canvas(lensMask).apply {
+                clipPath(lensPath)
+                drawColor(Color.WHITE)
+            }
+            val rect = lensBounds
+            val exactLensMap = IntArray(rect.width * rect.height)
+            val lensPixels = IntArray(exactLensMap.size)
+            val maskPixels = IntArray(exactLensMap.size)
+            lensBackground.getPixels(exactLensMap, 0, rect.width, rect.left, rect.top, rect.width, rect.height)
+            lensMask.getPixels(maskPixels, 0, rect.width, rect.left, rect.top, rect.width, rect.height)
+            for (frame in listOf(cruise, near, idleLens, lensPlaying)) {
+                frame.getPixels(lensPixels, 0, rect.width, rect.left, rect.top, rect.width, rect.height)
+                val differentAt = exactLensMap.indices.firstOrNull { i ->
+                    if (exactLensMap[i] == lensPixels[i]) return@firstOrNull false
+                    val x = i % rect.width
+                    val y = i / rect.width
+                    x in 1 until rect.width - 1 && y in 1 until rect.height - 1 &&
+                        (-1..1).all { dy -> (-1..1).all { dx ->
+                            maskPixels[(y + dy) * rect.width + x + dx] == Color.WHITE
+                        } }
+                }
+                assertTrue("The lens painted into the attached map at $differentAt", differentAt == null)
+                unchanged(frame, lensBackground, .25f, .085f, .662f, .92f) // route
+                unchanged(frame, lensBackground, .604f, .767f, .662f, .925f) // credit band within requested provider padding
+            }
+            lensMask.recycle()
+            assertNotEquals(pixel(cruise, .735f, .61f), pixel(lensBackground, .735f, .61f))
+            unchanged(lensUnmatched, route, 0f, 0f, 1f, 1f)
+            unchanged(cruise, near, 0f, 0f, .24f, 1f)
+            unchanged(cruise, lensPlaying, .015f, .77f, .215f, .96f)
+            unchanged(cruise, lensPlaying, .448f, .885f, .577f, .96f)
+            // Conservative photo-derived exclusion for the parked H7's lower-right stock symbol.
+            unchanged(cruise, lensPlaying, .938f, .749f, .999f, .888f)
+
             assertTrue((.38f*h).toInt().until((.70f*h).toInt()).any { y ->
                 (.78f*w).toInt().until((.981f*w).toInt()).any { x -> cruise.getPixel(x,y) != near.getPixel(x,y) }
             })
-            assertEquals(coverColour,pixel(cruise,.846f,.66f))
-            assertEquals(coverColour,pixel(near,.846f,.66f))
-            assertNotEquals(coverColour,pixel(idleLens,.846f,.66f))
-            save("junction-lens-candidate",cruise,near,idleLens)
+            assertEquals(coverColour, pixel(lensPlaying, .814f, .779f))
+            assertNotEquals(coverColour, pixel(cruise, .814f, .779f))
             listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,forgeReference,withDock,
-                fullWithDockRequested,centreButDisabled,cruise,near,idleLens).forEach(Bitmap::recycle)
+                fullWithDockRequested,centreButDisabled,cruise,near,idleLens,lensPlaying,lensUnmatched,
+                lensBackground).forEach(Bitmap::recycle)
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
                 ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer",
                 ClusterThemes.MATERIAL_MOTION to "material-motion", ClusterThemes.ROADBOOK to "roadbook")) {

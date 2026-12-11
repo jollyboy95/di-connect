@@ -1,0 +1,89 @@
+package com.shilapi.xcertplay
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Build
+import android.text.TextPaint
+import android.text.TextUtils
+import androidx.core.content.res.ResourcesCompat
+import com.shilapi.xcertplay.host.R
+
+/** Exact approved Night Shift artboard. The provider and fixed vehicle indicators own other layers. */
+internal class NightShiftDashboard(context: Context) {
+    private val chrome = ArtworkThemeOverlay(context.resources, R.drawable.night_shift_reference_shell,
+        RectF(0f, 0f, STAGE.width, STAGE.height))
+    private val face = runCatching { ResourcesCompat.getFont(context, R.font.night_shift_sora) }
+        .getOrNull() ?: Typeface.create("sans-serif", Typeface.NORMAL)
+    // Sora's variable design is distinct from Junction's Manrope; request legible authored
+    // weights explicitly. Old Android versions get a readable regular sans fallback.
+    private val compatibleFace = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+        face else Typeface.create("sans-serif",Typeface.NORMAL)
+    private val label = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(171, 189, 203)
+        strokeWidth = 1.3f
+    }
+    private val arrowBox = RectF(820f, 107f, 878f, 167f)
+
+    fun draw(canvas: Canvas, width: Float, height: Float, speed: String, distance: String?,
+        road: String?, hasArrow: Boolean, arrow: (RectF) -> Unit) {
+        if (!chrome.available) return
+        STAGE.draw(canvas, width, height, decorate = { chrome.draw(canvas) }, live = { _, _ ->
+            // Telltales reported across the bottom left sit below these two lines.
+            number(canvas, speed, 105f, 170f, 81f, 142f, Paint.Align.CENTER, metallic = true)
+            secondary(canvas, "km/h", 105f, 200f, 21f, 90f, Paint.Align.CENTER)
+            val hasText = distance != null || road != null
+            if (hasArrow) {
+                arrow(arrowBox)
+                if (hasText) canvas.drawLine(888f, 105f, 888f, 178f, divider)
+            }
+            if (distance != null) number(canvas, distance, 906f, 142f, 46f, 148f)
+            if (road != null) secondary(canvas, road, 906f, if (distance == null) 146f else 176f,
+                22f, 148f)
+        })
+    }
+
+    private fun number(canvas: Canvas, value: String, x: Float, baseline: Float, size: Float,
+        width: Float, align: Paint.Align = Paint.Align.LEFT, metallic: Boolean = false) {
+        label.typeface = compatibleFace
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) label.setFontVariationSettings("'wght' 500")
+        label.fontFeatureSettings = "'tnum'"
+        label.textSize = size
+        label.textAlign = align
+        label.color = Color.rgb(245, 249, 253)
+        val fit = width / label.measureText(value).coerceAtLeast(1f)
+        if (fit < 1f) label.textSize = size * fit
+        if (metallic) label.shader = LinearGradient(0f, baseline + label.ascent(), 0f, baseline,
+            0xfff4f7fa.toInt(), 0xff9fadba.toInt(), Shader.TileMode.CLAMP)
+        canvas.drawText(value, x, baseline, label)
+        label.shader = null
+        label.fontFeatureSettings = null
+    }
+
+    private fun secondary(canvas: Canvas, value: String, x: Float, baseline: Float, size: Float,
+        width: Float, align: Paint.Align = Paint.Align.LEFT) {
+        label.typeface = compatibleFace
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) label.setFontVariationSettings("'wght' 400")
+        label.textSize = size
+        label.textAlign = align
+        label.color = Color.rgb(214, 225, 236)
+        val fitted = fittedNightShiftString(value, label, width, size)
+        canvas.drawText(fitted, x, baseline, label)
+    }
+
+    companion object {
+        internal fun fittedNightShiftString(value: String, paint: TextPaint, width: Float, size: Float): String {
+            // Common road labels should fit the authored slot before falling back to an ellipsis.
+            paint.textSize = size * (width / paint.measureText(value).coerceAtLeast(1f)).coerceIn(.80f,1f)
+            return TextUtils.ellipsize(value, paint, width, TextUtils.TruncateAt.END).toString()
+        }
+
+        val STAGE = ArtworkThemeStage(1086f, 276f)
+    }
+}
