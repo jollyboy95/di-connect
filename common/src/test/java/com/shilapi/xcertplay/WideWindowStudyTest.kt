@@ -64,6 +64,64 @@ class WideWindowStudyTest {
         }
     }
 
+    @Test fun roadbookCaseHeightStudyLeavesTheProviderPlaneUnchanged() {
+        val app = RuntimeEnvironment.getApplication()
+        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
+        val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
+        val cover = Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(54,82,104))
+        }
+        try {
+            for ((w,h) in listOf(1920 to 720,960 to 360)) {
+                val provider = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                val exported = Bitmap.createBitmap(w,3*h,Bitmap.Config.ARGB_8888)
+                try {
+                    ClusterThemePreview.drawMap(Canvas(provider),w.toFloat(),h.toFloat(),DiConnectViews.MapWindow.FULL)
+                    val galleryHeight = (w * .976f / (1086f / 288f) / .947f).toInt()
+                    val heights = listOf(h,(h+galleryHeight)/2,galleryHeight)
+                    for ((i,caseHeight) in heights.withIndex()) {
+                        // Study only: current, moderate, and reference-ratio case geometry
+                        // over a stationary, full-panel provider. No production layout changes.
+                        val composite = provider.copy(Bitmap.Config.ARGB_8888,true)
+                        try {
+                            val offset = (h-caseHeight)/2
+                            val canvas = Canvas(composite)
+                            canvas.translate(0f,offset.toFloat())
+                            ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true).apply {
+                                layout(0,0,w,caseHeight)
+                                setSnapshot(GwmVehicleData.Snapshot(72f,"D",null,null,null,SystemClock.elapsedRealtime()))
+                                setGuidance(ClusterTurnGuidance(3,0,350,"Harbour Road",
+                                    remainingSeconds=2520L,remainingMeters=38000L,arrivalEpochSeconds=1_800_012_000L))
+                                setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Demo Track",
+                                    artist="Sample Artist",durationMillis=260_000L,elapsedMillis=156_000L),cover))
+                                draw(canvas)
+                            }
+                            if (offset > 2) {
+                                val row = h-offset/2
+                                for (x in 0 until w step 2)
+                                    assertEquals("Study must not move or repaint provider margin at $x,$row",
+                                        provider.getPixel(x,row),composite.getPixel(x,row))
+                            }
+                            assertEquals("Map centre stays where the provider put it",provider.getPixel(w/2,h/2),
+                                composite.getPixel(w/2,h/2))
+                            Canvas(exported).drawBitmap(composite,0f,(i*h).toFloat(),null)
+                        } finally {
+                            composite.recycle()
+                        }
+                    }
+                    File(output,"roadbook-native-case-height-study-$w.png").outputStream().use {
+                        assertTrue(exported.compress(Bitmap.CompressFormat.PNG,100,it))
+                    }
+                } finally {
+                    provider.recycle()
+                    exported.recycle()
+                }
+            }
+        } finally {
+            cover.recycle()
+        }
+    }
+
     @Test fun roadbookLayersRemainIndependentAtNativePanelSize() {
         val app = RuntimeEnvironment.getApplication()
         val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
