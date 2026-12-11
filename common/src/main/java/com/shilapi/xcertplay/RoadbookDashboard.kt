@@ -74,7 +74,8 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         addRect(0f,0f,w,h,Path.Direction.CW)
         addPath(case)
         // Preserve a small bottom-right window for genuine provider credits, not an exterior map strip.
-        addRect(x(.90f),y(.965f),w,h,Path.Direction.CW)
+        // Align the opening outward to actual pixels so the first credit row stays untouched.
+        addRect(kotlin.math.floor(x(.90f)),kotlin.math.floor(y(.965f)),w,h,Path.Direction.CW)
     }
 
     // The metal divider has width across its cross-section, gently tapering at its heel.
