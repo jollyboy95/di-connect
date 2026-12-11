@@ -79,3 +79,11 @@ the existing recess to reduce the clash seen with the fixed H7 indicator row. Bo
 and units are still live. The simulated three-digit glyph mask is not an OEM clearance
 claim; the right-side trip stack, genuine provider credit and all signals still require
 validation on a parked H7 before release.
+
+The next preview checks both lower speed placement and the fixed right-indicator row.
+The 7003ce4 synthetic three-digit delta had no intersection with padded photo-derived
+footprints, not proof of live clearance. The right-side journey metrics move above that
+row without changing their horizontal arrangement; turn distance/road text has its own
+left-bounded width. Real route data remains unchanged, and very long street names
+still use an ellipsis. The bright tonal band remaining in 7003ce4 was under the source
+reflection, so this pass subdues the bevel underlay only when sourced art is decoded.

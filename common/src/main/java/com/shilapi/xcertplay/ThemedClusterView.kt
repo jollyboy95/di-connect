@@ -2178,6 +2178,14 @@ internal class ThemedClusterView(
         text.fontFeatureSettings = null
     }
 
+    private fun roadbookMetric(canvas: Canvas, value: String, x: Float, y: Float,
+        size: Float, width: Float) {
+        roadbookType(size,theme.secondary,tabular = true)
+        // Preserve the whole measured duration/distance for longer real readings.
+        val ratio = (width / text.measureText(value).coerceAtLeast(1f)).coerceIn(.74f,1f)
+        roadbookText(canvas,value,x,y,size * ratio,theme.secondary,width,tabular = true)
+    }
+
     private fun roadbookJourney(next: ClusterTurnGuidance): Triple<String?,String?,String?> {
         val (duration,distance,estimatedClock) = nineJourney(next)
         val clock = estimatedClock ?: next.arrivalText
@@ -2242,16 +2250,18 @@ internal class ThemedClusterView(
                 if (period.isNotEmpty()) roadbookText(canvas, period, x + (mainWidth + gap) * ratio,
                     .296f * h, periodSize * ratio, width = suffixWidth * ratio + 1f, tabular = true)
                 if (remaining.isNotEmpty()) {
+                    // Keep the two metrics above the fixed right-side indicator row.
+                    // Their horizontal positions and the authored frame stay unchanged.
                     line.color = 0xff6b5c51.toInt()
                     line.strokeWidth = .0023f * h
-                    canvas.drawLine(.721f * w, .376f * h, right, .376f * h, line)
+                    canvas.drawLine(.721f * w, .337f * h, right, .337f * h, line)
                     val splitX = x + (right - x) * .59f
-                    roadbookText(canvas, remaining.first(), x, .448f * h, .061f * h, theme.secondary,
+                    roadbookMetric(canvas, remaining.first(), x, .368f * h, .061f * h,
                         width = if (remaining.size == 1) right - x else splitX - x - .015f * h)
                     remaining.getOrNull(1)?.let {
-                        canvas.drawLine(splitX, .409f * h, splitX, .451f * h, line)
+                        canvas.drawLine(splitX, .345f * h, splitX, .374f * h, line)
                         val start = splitX + .032f * h
-                        roadbookText(canvas, it, start, .448f * h, .061f * h, theme.secondary,
+                        roadbookMetric(canvas, it, start, .368f * h, .061f * h,
                             width = right - start)
                     }
                 }
@@ -2268,7 +2278,10 @@ internal class ThemedClusterView(
             val detail = listOfNotNull(distanceToTurn,road).joinToString("  ·  ")
             if (detail.isNotEmpty()) {
                 val detailX = x + icon + .009f * w
-                roadbookText(canvas, detail, detailX, .545f * h, .046f * h, width = right - detailX)
+                // Leave the H7 status indicator's screen-space area free of app turn text.
+                val detailRight = .890f * w
+                roadbookText(canvas, detail, detailX, .545f * h, .046f * h,
+                    width = detailRight - detailX)
             }
         }
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {

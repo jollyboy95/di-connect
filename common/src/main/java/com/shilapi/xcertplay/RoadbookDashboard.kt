@@ -153,6 +153,10 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         intArrayOf(0xff201914.toInt(),0xff725a43.toInt(),0xff9a856f.toInt(),
             0xffb29e88.toInt(),0xff6a594b.toInt(),0xff302822.toInt()),
         floatArrayOf(0f,.21f,.42f,.51f,.68f,1f),Shader.TileMode.CLAMP)
+    private val authoredShoulderFinish = LinearGradient(x(.644f),y(.35f),x(.713f),y(.49f),
+        intArrayOf(0xff201914.toInt(),0xff574637.toInt(),0xff7b6857.toInt(),
+            0xff8e7d6b.toInt(),0xff635346.toInt(),0xff302822.toInt()),
+        floatArrayOf(0f,.21f,.42f,.51f,.68f,1f),Shader.TileMode.CLAMP)
     private val shoulderLight = RadialGradient(x(.71f),y(.092f),y(.48f),
         intArrayOf(0x72e9dccc,0x22c7b399,0x00251c15),
         floatArrayOf(0f,.36f,1f),Shader.TileMode.CLAMP)
@@ -210,7 +214,8 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         val held = canvas.save()
         canvas.clipPath(surface)
         // Directional material passes, polished edges and dark seating within layer 2.
-        paint.shader = shoulderFinish
+        // Leave the high-value reflection to the original art, not the relief underlay.
+        paint.shader = if (approvedTrim?.available == true) authoredShoulderFinish else shoulderFinish
         canvas.drawPath(shoulder,paint)
         paint.shader = shoulderLight
         canvas.drawPath(shoulder,paint)

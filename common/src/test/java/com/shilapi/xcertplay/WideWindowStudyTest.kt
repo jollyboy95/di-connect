@@ -184,6 +184,58 @@ class WideWindowStudyTest {
         }
     }
 
+    @Test fun roadbookRouteTextKeepsTheReferenceIndicatorAreaClear() {
+        val app = RuntimeEnvironment.getApplication()
+        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
+        val previous = ClusterThemeStore.directionsCard(app)
+        val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
+        try {
+            ClusterThemeStore.setDirectionsCard(app,true)
+            for ((w,h) in listOf(1920 to 720,960 to 360)) {
+                fun capture(details: Boolean): Bitmap {
+                    val panel = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(panel)
+                    ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),theme.projectionWindow)
+                    ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO).apply {
+                        layout(0,0,w,h)
+                        setMapWindow(theme.projectionWindow)
+                        setGuidance(if (details) ClusterTurnGuidance(3,0,350,
+                            "Harbour Reserve Scenic Drive and Lookout",
+                            remainingSeconds=7020L,remainingMeters=38000L,arrivalText="16:52")
+                        else ClusterTurnGuidance(0,0,-1,"",arrivalText="16:52"))
+                        draw(canvas)
+                    }
+                    return panel
+                }
+                val route = capture(true)
+                val eta = capture(false)
+                try {
+                    fun delta(l: Float,t: Float,r: Float,b: Float) =
+                        ((t*h).toInt() until (b*h).toInt()).sumOf { y ->
+                            ((l*w).toInt() until (r*w).toInt()).count { x ->
+                                route.getPixel(x,y) != eta.getPixel(x,y)
+                            }
+                        }
+                    // Screen-space from the prior photograph, with padding. This is not an OEM test.
+                    assertEquals("App route text in the right indicator band",0,
+                        delta(.893f,.377f,.934f,.548f))
+                    assertTrue("Keep real duration readable above the reserved area",
+                        delta(.885f,.341f,.972f,.374f)>24)
+                    assertTrue("Retain turn detail to the left of the reserved area",
+                        delta(.779f,.507f,.889f,.548f)>24)
+                    File(output,"roadbook-native-long-turn-$w.png").outputStream().use {
+                        assertTrue(route.compress(Bitmap.CompressFormat.PNG,100,it))
+                    }
+                } finally {
+                    route.recycle()
+                    eta.recycle()
+                }
+            }
+        } finally {
+            ClusterThemeStore.setDirectionsCard(app,previous)
+        }
+    }
+
     @Test fun roadbookNativeThreeDigitSpeedForFactoryClearanceReview() {
         val app = RuntimeEnvironment.getApplication()
         val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
