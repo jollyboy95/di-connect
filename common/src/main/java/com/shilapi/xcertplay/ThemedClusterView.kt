@@ -252,7 +252,9 @@ internal class ThemedClusterView(
     private fun type(size: Float, color: Int, weight: Int = 400, align: Paint.Align = Paint.Align.LEFT, spacing: Float = 0f) {
         text.typeface = face(weight)
         text.textSize = size
-        text.color = if (color == theme.text || color == theme.secondary) ClusterThemeStore.projectedTextColor(context, color) else color
+        text.color = if (theme.layout != ClusterTheme.Layout.ROADBOOK &&
+            (color == theme.text || color == theme.secondary))
+            ClusterThemeStore.projectedTextColor(context, color) else color
         text.textAlign = align
         text.letterSpacing = spacing
         text.textSkewX = 0f
@@ -2126,86 +2128,132 @@ internal class ThemedClusterView(
         }
     }
 
-    /** A map-led grand tour: trip details have their own wing, not a speed dial in disguise. */
-    private fun drawRoadbook(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
-        val aperture = theme.projectionWindow
-        if (!preview && attachedMapWindow != aperture) return
-        val px = aperture.pixels(width, height)
-        val edge = px.right.toFloat()
-        val top = px.top.toFloat()
-        val bottom = px.bottom.toFloat()
-        fill.shader = LinearGradient(0f, 0f, w, h, 0xff292521.toInt(), 0xff141311.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, w, top, fill)
-        canvas.drawRect(0f, bottom, w, h, fill)
-        canvas.drawRect(edge, top, w, bottom, fill)
-        fill.shader = null
+    private var roadbookShell: RoadbookDashboard? = null
+    private var roadbookSize = 0L
 
-        // Keep every finish layer outside the attached surface, including rounded endpoints.
-        val borderClip = canvas.save()
-        val outside = Path().apply {
-            fillType = Path.FillType.EVEN_ODD
-            addRect(0f, 0f, w, h, Path.Direction.CW)
-            addRect(0f, top, edge, bottom, Path.Direction.CW)
+    /** The provider stays full-screen; the sculpted shell is entirely in the foreground. */
+    private fun drawRoadbook(canvas: Canvas, w: Float, panelHeight: Float, showMusic: Boolean, showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val fit = RoadbookDashboard.fit(w,panelHeight)
+        val h = fit.height
+        val size = width.toLong().shl(32) or height.toLong()
+        if (roadbookShell == null || roadbookSize != size) {
+            roadbookShell = RoadbookDashboard(w,h)
+            roadbookSize = size
         }
-        canvas.clipPath(outside)
-        line.shader = null
-        line.strokeWidth = .0027f * h
-        line.color = 0xff5d5043.toInt()
-        canvas.drawRoundRect(RectF(.012f * w, .033f * h, .988f * w, .967f * h),
-            .061f * h, .061f * h, line)
-        val join = Path().apply {
-            moveTo(.735f * w, .101f * h)
-            cubicTo(.718f * w, .185f * h, .703f * w, .525f * h, edge, .85f * h)
+        val canvasState = canvas.save()
+        try {
+            canvas.translate(0f,fit.top)
+            roadbookShell?.draw(canvas, paintOuterBacking = fit.top == 0f)
+            drawRoadbookReadings(canvas,w,h,fit.top,showMusic,showGuidance)
+        } finally {
+            canvas.restoreToCount(canvasState)
         }
-        line.shader = LinearGradient(0f, .101f * h, 0f, .85f * h,
-            intArrayOf(0xff948573.toInt(), 0xff6e5741.toInt(), 0xffad9679.toInt()),
-            floatArrayOf(0f, .54f, 1f), Shader.TileMode.CLAMP)
-        line.strokeWidth = .007f * h
-        canvas.drawPath(join, line)
-        line.shader = null
-        val pod = RectF(.223f * w, .767f * h, .432f * w, .926f * h)
-        fill.shader = LinearGradient(0f, pod.top, 0f, pod.bottom,
-            0xff352e26.toInt(), 0xff23201c.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(pod, .045f * h, .045f * h, fill)
-        fill.shader = null
-        line.color = 0xff716151.toInt()
-        line.strokeWidth = .002f * h
-        canvas.drawRoundRect(pod, .045f * h, .045f * h, line)
-        canvas.restoreToCount(borderClip)
-        studioText(canvas, currentRoadSpeed(), .318f * w, .887f * h, .113f * h,
-            weight = 740, width = .081f * w, align = Paint.Align.RIGHT)
-        studioText(canvas, "km/h", .328f * w, .883f * h, .038f * h, theme.secondary, width = .077f * w)
+    }
 
-        val x = .755f * w
+    private fun drawRoadbookReadings(canvas: Canvas, w: Float, h: Float, top: Float,
+        showMusic: Boolean, showGuidance: Boolean) {
+        val speed = currentRoadSpeed()
+        studioText(canvas, speed, .126f * w, .855f * h, .205f * h,
+            weight = 425, width = .103f * w, align = Paint.Align.RIGHT)
+        studioText(canvas, "km/h", .137f * w, .832f * h, .070f * h, theme.secondary,
+            weight = 400, width = .059f * w)
+
+        val x = .747f * w
         val right = .972f * w
         val next = guidance?.takeIf { showGuidance }
         if (next != null) {
             val (duration, distance, clock) = nineJourney(next)
-            // Give the clock its own line: a long localised label cannot truncate AM/PM.
             val headline = clock ?: duration ?: distance
-            val remaining = listOfNotNull(distance, duration).filter { it != headline }.joinToString("  ·  ")
+            val remaining = listOfNotNull(distance, duration).filter { it != headline }
             if (headline != null) {
-                if (clock != null) studioText(canvas, context.getString(R.string.settings_gwm_hud_arrival),
-                    x, .214f * h, .032f * h, theme.secondary, width = right - x)
-                studioText(canvas, headline, x, .327f * h, .094f * h, weight = 740, width = right - x)
-                if (remaining.isNotEmpty()) studioText(canvas, remaining, x, .405f * h, .043f * h,
-                    theme.secondary, width = right - x)
+                if (clock != null) {
+                    val eta = if (Locale.getDefault().language == "en") "ETA"
+                        else context.getString(R.string.settings_gwm_hud_arrival)
+                    studioText(canvas, eta, x, .139f * h, .048f * h, theme.secondary, weight = 400, width = right - x)
+                }
+                val split = if (clock != null) headline.lastIndexOf(' ') else -1
+                val digits = if (split > 0) headline.substring(0, split) else headline
+                val period = if (split > 0) headline.substring(split + 1) else ""
+                val mainSize = if (clock != null) .164f * h else .116f * h
+                val periodSize = .083f * h
+                val gap = if (period.isEmpty()) 0f else .026f * h
+                type(periodSize, theme.text, 400)
+                val suffixWidth = text.measureText(period)
+                type(mainSize, theme.text, 400)
+                val mainWidth = text.measureText(digits)
+                val ratio = ((right - x) / (mainWidth + gap + suffixWidth).coerceAtLeast(1f))
+                    .coerceAtMost(1f)
+                studioText(canvas, digits, x, .302f * h, mainSize * ratio,
+                    weight = 400, width = right - x)
+                if (period.isNotEmpty()) studioText(canvas, period, x + (mainWidth + gap) * ratio,
+                    .296f * h, periodSize * ratio, weight = 400, width = suffixWidth * ratio + 1f)
+                if (remaining.isNotEmpty()) {
+                    line.color = 0xff6b5c51.toInt()
+                    line.strokeWidth = .0023f * h
+                    canvas.drawLine(.721f * w, .376f * h, right, .376f * h, line)
+                    val splitX = x + (right - x) * .59f
+                    studioText(canvas, remaining.first(), x, .448f * h, .061f * h, theme.secondary, weight = 400,
+                        width = if (remaining.size == 1) right - x else splitX - x - .015f * h)
+                    remaining.getOrNull(1)?.let {
+                        canvas.drawLine(splitX, .409f * h, splitX, .451f * h, line)
+                        val start = splitX + .032f * h
+                        studioText(canvas, it, start, .448f * h, .061f * h, theme.secondary, weight = 400,
+                            width = right - start)
+                    }
+                }
             }
             if (next.icon != 0 && next.distanceMeters >= 0) {
-                val icon = .074f * h
-                nineArrow(canvas, next, RectF(x, .449f * h, x + icon, .449f * h + icon), theme.accent)
+                val icon = .075f * h
+                nineArrow(canvas, next, RectF(x, .491f * h, x + icon, .491f * h + icon), theme.accent)
                 val detail = listOf(distanceLabel(next.distanceMeters), nineRoad(next)).filter { it.isNotBlank() }
                     .joinToString("  ·  ")
                 val detailX = x + icon + .009f * w
-                studioText(canvas, detail, detailX, .504f * h, .043f * h, width = right - detailX)
+                studioText(canvas, detail, detailX, .545f * h, .044f * h, width = right - detailX)
             }
         }
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
             line.shader = null
-            line.color = 0xff5d5143.toInt()
+            line.color = 0xff786758.toInt()
             line.strokeWidth = .003f * h
-            canvas.drawLine(x, .572f * h, right, .572f * h, line)
-            studioMusic(canvas, RectF(x, .614f * h, right, .789f * h), large = true, wave = false)
+            canvas.drawLine(.708f * w, .565f * h, right, .565f * h, line)
+            val media = RectF(.687f * w, .583f * h, right, .930f * h)
+            noteMusic(RectF(media).apply { offset(0f,top) })
+            val art = minOf(.29f * h, .082f * w)
+            studioAlbum(canvas, RectF(media.left, media.top, media.left + art, media.top + art), .026f * h)
+            val start = media.left + art + .017f * w
+            music.info.title?.takeIf { it.isNotBlank() }?.let {
+                studioText(canvas, it, start, .673f * h, .068f * h, weight = 400, width = right - start)
+            }
+            music.info.artist?.takeIf { it.isNotBlank() }?.let {
+                studioText(canvas, it, start, .735f * h, .052f * h, theme.secondary, weight = 400, width = right - start)
+            }
+            progress()?.let { played ->
+                val y = .825f * h
+                val timeSize = .041f * h
+                val duration = music.info.durationMillis
+                val timing = duration?.takeIf { it > 0L }?.let {
+                    fun clock(millis: Long): String {
+                        val seconds = millis / 1000L
+                        return "%d:%02d".format(Locale.getDefault(), seconds / 60L, seconds % 60L)
+                    }
+                    "${clock((played.toDouble() * it).toLong())} / ${clock(it)}"
+                }
+                type(timeSize, theme.secondary, 400)
+                val timeWidth = timing?.let { text.measureText(it) + .022f * h } ?: 0f
+                val showTiming = timing != null && right - start - timeWidth >= .098f * h
+                val trackRight = if (showTiming) right - timeWidth else right
+                line.strokeWidth = .008f * h
+                line.color = withAlpha(theme.text, 67)
+                canvas.drawLine(start, y, trackRight, y, line)
+                line.color = theme.accent
+                val end = start + (trackRight - start) * played
+                canvas.drawLine(start, y, end, y, line)
+                fill.color = theme.text
+                canvas.drawCircle(end, y, .014f * h, fill)
+                if (showTiming && timing != null) studioText(canvas, timing, right, y + .009f * h,
+                    timeSize, theme.secondary, weight = 400, width = timeWidth, align = Paint.Align.RIGHT)
+            }
         }
     }
 
