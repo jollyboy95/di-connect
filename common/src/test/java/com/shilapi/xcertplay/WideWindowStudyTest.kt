@@ -87,7 +87,7 @@ class WideWindowStudyTest {
                             val offset = (h-caseHeight)/2
                             val canvas = Canvas(composite)
                             canvas.translate(0f,offset.toFloat())
-                            ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true).apply {
+                            ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true,fitRoadbookCase=false).apply {
                                 layout(0,0,w,caseHeight)
                                 setSnapshot(GwmVehicleData.Snapshot(72f,"D",null,null,null,SystemClock.elapsedRealtime()))
                                 setGuidance(ClusterTurnGuidance(3,0,350,"Harbour Road",
@@ -148,7 +148,7 @@ class WideWindowStudyTest {
                 }
                 fun at(bitmap: Bitmap, x: Float, y: Float) =
                     bitmap.getPixel((x * w).toInt(), (y * h).toInt())
-                for ((x, y) in listOf(.42f to .48f, .60f to .85f, .33f to .10f, .95f to .985f)) {
+                for ((x, y) in listOf(.42f to .48f, .60f to .85f, .33f to .070f, .95f to .970f)) {
                     assertEquals(providerPixel, at(mapLayer, x, y))
                     assertEquals(Color.TRANSPARENT, at(chromeLayer, x, y))
                     assertEquals(providerPixel, at(fitted, x, y))
@@ -547,7 +547,8 @@ class WideWindowStudyTest {
                     val mask = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
                     Canvas(mask).apply {
                         val layer = save()
-                        clipPath(if (id == ClusterThemes.ROADBOOK) RoadbookDashboard(w.toFloat(),h.toFloat()).opening
+                        clipPath(if (id == ClusterThemes.ROADBOOK)
+                            RoadbookDashboard.fit(w.toFloat(),h.toFloat()).opening(w.toFloat())
                             else aperture.visualPath(w,h))
                         drawColor(Color.WHITE)
                         restoreToCount(layer)
@@ -577,7 +578,8 @@ class WideWindowStudyTest {
                     if (shape != null) {
                         // Deliberately keep the safety-sensitive route and attribution region exact,
                         // independently of the edge-mask assertion.
-                        unchanged(frame, backdrop, .26f, .12f, .60f, .905f)
+                        unchanged(frame, backdrop, .26f, .16f, .60f, .899f)
+                        unchanged(frame, backdrop, .26f, .036f, .60f, .087f)
                     }
                 }
                 unchanged(unmatched,route,0f,0f,1f,1f)
@@ -604,8 +606,8 @@ class WideWindowStudyTest {
                     save("roadbook-turn-only", turnOnly)
                     unchanged(turnOnly, empty, .755f, .205f, .972f, .435f)
                     unchanged(active, turnOnly, .755f, .480f, .972f, .795f)
-                    unchanged(active, backdrop, .26f, .12f, .60f, .905f) // centre route
-                    unchanged(active, backdrop, .77f, .977f, .995f, .998f) // outer provider edge, not a physical attribution claim
+                    unchanged(active, backdrop, .26f, .16f, .60f, .899f) // centre route
+                    unchanged(active, backdrop, .77f, .959f, .995f, .998f) // outer provider edge, not a physical attribution claim
                     assertNotEquals(pixel(backdrop,.065f,.827f), pixel(active,.065f,.827f)) // approved contour cuts the speed shelf
                     assertTrue((.225f*h).toInt().until((.415f*h).toInt()).any { y ->
                         (.755f*w).toInt().until((.972f*w).toInt()).any { x ->
