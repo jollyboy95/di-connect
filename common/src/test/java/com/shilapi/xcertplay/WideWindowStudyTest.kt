@@ -688,8 +688,9 @@ class WideWindowStudyTest {
             save("forged-candidate",centreComposite,emptyComposite,beforeReconnect)
             val lens = ClusterThemes.byId(ClusterThemes.JUNCTION_LENS)!!
             val lensWindow = lens.projectionWindow
+            assertEquals(DiConnectViews.MapWindow.SafeContent(13,8,24,10),lensWindow.safeContent)
             val lensBounds = lensWindow.pixels(w, h)
-            val lensPath = lensWindow.visualPath(w, h)
+            val lensPath = JunctionLensArtboard.mapOpening(lensWindow, w, h)
             val lensBackground = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             Canvas(lensBackground).apply {
                 drawColor(Color.BLACK)
@@ -715,6 +716,7 @@ class WideWindowStudyTest {
             val idleLens = junction(-1)
             val lensPlaying = junction(800, playing = true)
             val lensUnmatched = junction(800, matching = false)
+            assertTrue(app.resources.openRawResource(R.font.junction_manrope).use { it.read() >= 0 })
             save("junction-lens-candidate", cruise, near, idleLens, lensPlaying, lensUnmatched)
             val lensMask = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             Canvas(lensMask).apply {
@@ -739,15 +741,18 @@ class WideWindowStudyTest {
                         } }
                 }
                 assertTrue("The lens painted into the attached map at $differentAt", differentAt == null)
-                unchanged(frame, lensBackground, .25f, .085f, .713f, .92f) // route
-                unchanged(frame, lensBackground, .684f, .767f, .741f, .925f) // lower-right attribution
+                unchanged(frame, lensBackground, .25f, .085f, .662f, .92f) // route
+                unchanged(frame, lensBackground, .604f, .767f, .662f, .925f) // credit band within requested provider padding
             }
             lensMask.recycle()
-            assertNotEquals(pixel(cruise, .218f, .48f), pixel(lensBackground, .218f, .48f))
+            assertNotEquals(pixel(cruise, .735f, .61f), pixel(lensBackground, .735f, .61f))
             unchanged(lensUnmatched, route, 0f, 0f, 1f, 1f)
             unchanged(cruise, near, 0f, 0f, .24f, 1f)
             unchanged(cruise, lensPlaying, .015f, .77f, .215f, .96f)
             unchanged(cruise, lensPlaying, .448f, .885f, .577f, .96f)
+            // Conservative photo-derived exclusion for the parked H7's lower-right stock symbol.
+            unchanged(cruise, lensPlaying, .938f, .749f, .999f, .888f)
+
             assertTrue((.38f*h).toInt().until((.70f*h).toInt()).any { y ->
                 (.78f*w).toInt().until((.981f*w).toInt()).any { x -> cruise.getPixel(x,y) != near.getPixel(x,y) }
             })

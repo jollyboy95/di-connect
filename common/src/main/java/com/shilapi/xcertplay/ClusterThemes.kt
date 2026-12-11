@@ -97,8 +97,8 @@ internal data class ClusterTheme(
         val SPLIT_MAP = .5f to 1f
         /** Centre stage: dials either side, the map through the middle half, like the car's own cluster. */
         val CENTRE_MAP = .25f to .75f
-        val JUNCTION_WINDOW = DiConnectViews.MapWindow(.214f, .744f, .067f, .935f,
-            DiConnectViews.MapWindow.Contour.JUNCTION)
+        val JUNCTION_WINDOW = DiConnectViews.MapWindow(.156f, .816f, .067f, .935f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 13, top = 8, right = 24, bottom = 10))
         val FORGED_WINDOW = DiConnectViews.MapWindow(.233f, 1f, .13f, .77f)
         val MATERIAL_MOTION_WINDOW = DiConnectViews.MapWindow(0f, .69f, .13f, .77f)
         val ONE_DRIVE_WINDOW = DiConnectViews.MapWindow(0f, .475f, .12f, .855f)

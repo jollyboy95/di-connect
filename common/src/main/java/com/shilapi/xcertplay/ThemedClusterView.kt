@@ -2519,12 +2519,42 @@ internal class ThemedClusterView(
     }
 
     /** A dark machined perimeter and inset lenses. Only the supplied turning cue changes emphasis. */
+    private val junctionBezel by lazy {
+        android.graphics.BitmapFactory.decodeResource(resources, R.drawable.junction_approved_bezel)
+    }
+    private val junctionFont by lazy {
+        runCatching { ResourcesCompat.getFont(context, R.font.junction_manrope) }.getOrNull()
+    }
+    private val junctionFaces = mutableMapOf<Int, Typeface>()
+
+    private fun junctionText(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
+        color: Int = theme.text, weight: Int = 500, width: Float,
+        align: Paint.Align = Paint.Align.LEFT, metallic: Boolean = false) {
+        type(size, color, weight, align)
+        junctionFont?.let { font ->
+            text.typeface = junctionFaces.getOrPut(weight) {
+                if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(font, weight, false)
+                else Typeface.create(font, if (weight >= 650) Typeface.BOLD else Typeface.NORMAL)
+            }
+        }
+        if (metallic && ClusterThemeStore.textColor(context, false) == null) {
+            text.shader = LinearGradient(0f, y + text.ascent(), 0f, y,
+                0xfff7fbff.toInt(), 0xff96acc1.toInt(), Shader.TileMode.CLAMP)
+            text.style = Paint.Style.FILL_AND_STROKE
+            text.strokeWidth = size * .018f
+        }
+        // Measurements must use the actual face; preserve the complete string when it fits.
+        ProjectedTextFinish.draw(context, false, canvas, fit(value, width), x, y, text)
+        text.shader = null
+        text.style = Paint.Style.FILL
+    }
+
     private fun drawJunctionLens(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         val aperture = theme.projectionWindow
         if (!preview && attachedMapWindow != aperture) return
-        val outline = aperture.visualPath(width, height)
-        val next = guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
-        val near = next != null && next.distanceMeters <= 150
+        val outline = JunctionLensArtboard.mapOpening(aperture, width, height)
+        val next = guidance?.takeIf { showGuidance }
+        val near = next != null && next.icon != 0 && next.distanceMeters in 0..150
 
         val clip = canvas.save()
         canvas.clipPath(Path().apply {
@@ -2542,7 +2572,8 @@ internal class ThemedClusterView(
         canvas.drawPath(outline, line)
         line.shader = null
 
-        val surround = RectF(.012f * w, .027f * h, .988f * w, .968f * h)
+        if (junctionBezel == null) {
+            val surround = RectF(.012f * w, .027f * h, .988f * w, .968f * h)
         line.shader = LinearGradient(0f, surround.top, 0f, surround.bottom,
             intArrayOf(0xff526780.toInt(), 0xff151f2c.toInt(), 0xff425a73.toInt()),
             floatArrayOf(0f, .43f, 1f), Shader.TileMode.CLAMP)
@@ -2552,6 +2583,8 @@ internal class ThemedClusterView(
         line.strokeWidth = .0018f * h
         canvas.drawRoundRect(inner, .106f * h, .106f * h, line)
         line.shader = null
+
+        }
 
         val speedLens = Path().apply {
             moveTo(.029f * w, .108f * h)
@@ -2565,14 +2598,14 @@ internal class ThemedClusterView(
             close()
         }
         val cueLens = Path().apply {
-            moveTo(.808f * w, .106f * h)
+            moveTo(.798f * w, .106f * h)
             lineTo(.965f * w, .106f * h)
             quadTo(.981f * w, .114f * h, .981f * w, .19f * h)
             lineTo(.981f * w, .796f * h)
             quadTo(.980f * w, .875f * h, .963f * w, .893f * h)
-            lineTo(.767f * w, .893f * h)
-            quadTo(.749f * w, .888f * h, .753f * w, .832f * h)
-            cubicTo(.747f * w, .62f * h, .767f * w, .242f * h, .808f * w, .106f * h)
+            lineTo(.688f * w, .893f * h)
+            quadTo(.679f * w, .885f * h, .696f * w, .815f * h)
+            cubicTo(.725f * w, .615f * h, .772f * w, .249f * h, .798f * w, .106f * h)
             close()
         }
         fun lens(shape: Path, x: Float, y: Float, glow: Boolean, right: Boolean) {
@@ -2613,31 +2646,41 @@ internal class ThemedClusterView(
         }
         lens(speedLens, .096f * w, .453f * h, false, false)
         lens(cueLens, .89f * w, .547f * h, near, true)
+        junctionBezel?.let {
+            fill.shader = null
+            fill.color = Color.WHITE
+            canvas.drawBitmap(it, null, RectF(.012f * w,.027f * h,.988f * w,.968f * h), fill)
+        }
         canvas.restoreToCount(clip)
 
-        studioText(canvas, currentRoadSpeed(), .104f * w, .57f * h, .205f * h,
-            weight = 700, width = .15f * w, align = Paint.Align.CENTER)
-        studioText(canvas, "km/h", .104f * w, .64f * h, .047f * h,
+        junctionText(canvas, currentRoadSpeed(), .104f * w, .57f * h, .208f * h,
+            weight = 790, width = .153f * w, align = Paint.Align.CENTER, metallic = true)
+        junctionText(canvas, "km/h", .104f * w, .64f * h, .047f * h,
             theme.secondary, width = .107f * w, align = Paint.Align.CENTER)
         if (next != null) {
-            val x = if (near) .852f * w else .808f * w
+            val x = if (near) .839f * w else .808f * w
             val y = if (near) .334f * h else .366f * h
-            val size = (if (near) .193f else .108f) * h
-            nineArrow(canvas, next, RectF(x, y, x + size, y + size), if (near) theme.accent else theme.text)
-            val tx = if (near) .884f * w else x + size + .010f * w
-            studioText(canvas, distanceLabel(next.distanceMeters), tx, (if (near) .601f else .449f) * h,
-                (if (near) .091f else .072f) * h, weight = 710, width = (if (near) .157f * w else .972f * w - tx),
-                align = if (near) Paint.Align.CENTER else Paint.Align.LEFT)
+            val size = (if (near) .193f else .120f) * h
+            if (next.icon != 0) {
+                nineArrow(canvas, next, RectF(x, y, x + size, y + size), if (near) theme.accent else theme.text)
+            }
+            val tx = if (near) .884f * w else if (next.icon != 0) x + size + .010f * w else x
+            if (next.distanceMeters >= 0) {
+                junctionText(canvas, distanceLabel(next.distanceMeters), tx, (if (near) .601f else .449f) * h,
+                    (if (near) .105f else .080f) * h, weight = 710,
+                    width = if (near) .157f * w else .947f * w - tx,
+                    align = if (near) Paint.Align.CENTER else Paint.Align.LEFT)
+            }
             val road = nineRoad(next)
-            if (road.isNotBlank()) studioText(canvas, road, .802f * w, (if (near) .684f else .539f) * h,
-                .041f * h, theme.secondary, width = .17f * w)
+            if (road.isNotBlank()) junctionText(canvas, road, .802f * w, (if (near) .684f else .539f) * h,
+                .041f * h, theme.secondary, width = .146f * w)
             if (!near) {
                 val (_, _, clock) = nineJourney(next)
                 if (clock != null) {
                     line.color = 0xff425267.toInt()
                     line.strokeWidth = .002f * h
-                    canvas.drawLine(.8f * w, .578f * h, .965f * w, .578f * h, line)
-                    studioText(canvas, context.getString(R.string.turn_card_info_arrival, clock),
+                    canvas.drawLine(.8f * w, .578f * h, .947f * w, .578f * h, line)
+                    junctionText(canvas, context.getString(R.string.turn_card_info_arrival, clock),
                         .883f * w, .661f * h, .042f * h, theme.secondary,
                         width = .166f * w, align = Paint.Align.CENTER)
                 }
@@ -2645,7 +2688,7 @@ internal class ThemedClusterView(
         }
         // Optional real playback sits below the photographed cue; no permanent dummy controls.
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
-            studioMusic(canvas, RectF(.803f * w, .755f * h, .962f * w, .863f * h), large = false, wave = false)
+            studioMusic(canvas, RectF(.803f * w, .755f * h, .924f * w, .863f * h), large = false, wave = false)
         }
     }
 
