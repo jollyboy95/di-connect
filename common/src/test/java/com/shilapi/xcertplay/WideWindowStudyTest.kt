@@ -64,6 +64,61 @@ class WideWindowStudyTest {
         }
     }
 
+    @Test fun roadbookNativeWithReferenceStyleMapFixtureKeepsSimulatedPositionAndCreditVisible() {
+        val app = RuntimeEnvironment.getApplication()
+        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
+        val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
+        for ((w,h) in listOf(1920 to 720,960 to 360)) {
+            val provider = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+            try {
+                val canvas = Canvas(provider)
+                // Test fixture only. Use the same sample backdrop as the gallery-sized app capture,
+                // then add obvious synthetic visibility targets without reading vehicle or map data.
+                ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),DiConnectViews.MapWindow.FULL)
+                val point = (.47f * w).toInt() to (.78f * h).toInt()
+                val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(203,241,255) }
+                canvas.drawPath(Path().apply {
+                    moveTo(point.first.toFloat(),point.second - .016f*h)
+                    lineTo(point.first + .012f*w,point.second + .018f*h)
+                    lineTo(point.first.toFloat(),point.second + .011f*h)
+                    lineTo(point.first - .012f*w,point.second + .018f*h)
+                    close()
+                },mark)
+                mark.textSize = .021f*h
+                mark.textAlign = Paint.Align.RIGHT
+                canvas.drawText("Sample map",.987f*w,.992f*h,mark)
+                val rendered = provider.copy(Bitmap.Config.ARGB_8888,true)
+                try {
+                    ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO).apply {
+                        layout(0,0,w,h)
+                        setMapWindow(theme.projectionWindow)
+                        setSnapshot(GwmVehicleData.Snapshot(72f,"D",null,null,null,SystemClock.elapsedRealtime()))
+                        setGuidance(ClusterTurnGuidance(3,0,350,"Harbour Road",
+                            remainingSeconds=2520L,remainingMeters=38000L,arrivalEpochSeconds=1_800_012_000L))
+                        setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Demo Track",
+                            artist="Sample Artist",durationMillis=260_000L,elapsedMillis=156_000L),null))
+                        draw(Canvas(rendered))
+                    }
+                    for ((left,top,right,bottom) in listOf(
+                        floatArrayOf(.456f,.760f,.484f,.802f),floatArrayOf(.90f,.965f,.999f,.999f)
+                    )) {
+                        for (y in (h*top).toInt() until (h*bottom).toInt())
+                            for (x in (w*left).toInt() until (w*right).toInt())
+                                assertEquals("Fixture marker or credit changed at $x,$y",
+                                    provider.getPixel(x,y),rendered.getPixel(x,y))
+                    }
+                    File(output,"roadbook-native-reference-map-fixture-$w.png").outputStream().use {
+                        assertTrue(rendered.compress(Bitmap.CompressFormat.PNG,100,it))
+                    }
+                } finally {
+                    rendered.recycle()
+                }
+            } finally {
+                provider.recycle()
+            }
+        }
+    }
+
     @Test fun roadbookCaseHeightStudyLeavesTheProviderPlaneUnchanged() {
         val app = RuntimeEnvironment.getApplication()
         val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
