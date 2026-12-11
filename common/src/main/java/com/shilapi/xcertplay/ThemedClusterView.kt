@@ -182,7 +182,7 @@ internal class ThemedClusterView(
                 return
             }
             ClusterTheme.Layout.NIGHT_SHIFT -> {
-                drawNightShift(canvas, w, h, preview || NavDemo.active ||
+                drawNightShift(canvas, w, h, showMusic, preview || NavDemo.active ||
                     ClusterThemeStore.directionsCard(context))
                 return
             }
@@ -193,6 +193,21 @@ internal class ThemedClusterView(
             }
             ClusterTheme.Layout.BASALT_ATLAS -> {
                 drawBasaltAtlas(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.HYPER_DRIVE -> {
+                drawHyperDrive(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.OBSIDIAN_BLADE -> {
+                drawObsidianBlade(canvas,w,h,preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.SPECTRAL_GLASS -> {
+                drawSpectralGlass(canvas, w, h, showMusic, preview || NavDemo.active ||
                     ClusterThemeStore.directionsCard(context))
                 return
             }
@@ -2241,14 +2256,17 @@ internal class ThemedClusterView(
     private val nightShiftDashboard by lazy { NightShiftDashboard(context) }
 
     /** Night Shift dims decorative material, never the provider stream or factory telltales. */
-    private fun drawNightShift(canvas: Canvas, w: Float, h: Float, showGuidance: Boolean) {
+    private fun drawNightShift(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         if (!preview && attachedMapWindow != theme.projectionWindow) return
         val next = guidance?.takeIf { showGuidance }
         val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled } else null
         nightShiftDashboard.draw(canvas, w, h, currentRoadSpeed(),
             distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
             road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
-            hasArrow = next != null && (supplied != null || next.icon != 0)) { box ->
+            hasArrow = next != null && (supplied != null || next.icon != 0),
+            media = if (showMusic &&
+                (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank()))
+                NightShiftDashboard.Media(music.info.title,music.info.artist,music.artwork) else null) { box ->
             if (supplied != null) canvas.drawBitmap(supplied, null, box, art)
             else if (next != null && next.icon != 0) nineArrow(canvas, next, box, theme.text)
         }
@@ -2405,6 +2423,248 @@ internal class ThemedClusterView(
             media = if (hasMusic) BasaltAtlasDashboard.Media(title,artist,cover,progress()) else null) { box ->
             if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
             else if (next != null && next.icon != 0) nineArrow(canvas,next,box,theme.accent)
+        }
+    }
+
+    private val hyperDriveShell by lazy { HyperDriveDashboard() }
+    private val hyperDriveReflections by lazy {
+        ArtworkThemeOverlay(resources, R.drawable.hyper_drive_approved_reflections,
+            RectF(0f, 0f, HyperDriveDashboard.WIDTH, HyperDriveDashboard.HEIGHT))
+    }
+    private val hyperDriveTypeface by lazy {
+        runCatching { ResourcesCompat.getFont(context, R.font.hyper_drive_exo2) }.getOrNull()
+            ?: Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    private val hyperDriveFaces = mutableMapOf<Int, Typeface>()
+
+    private fun hyperDriveType(size: Float, colour: Int, align: Paint.Align,
+        weight: Int, numeric: Boolean) {
+        type(size, colour, weight, align)
+        text.typeface = hyperDriveFaces.getOrPut(weight) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P)
+                Typeface.create(hyperDriveTypeface, weight, false)
+            else Typeface.create(hyperDriveTypeface, if (weight >= 650) Typeface.BOLD else Typeface.NORMAL)
+        }
+        text.fontFeatureSettings = if (numeric) "'tnum'" else null
+    }
+
+    private fun hyperDriveText(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
+        width: Float, colour: Int = theme.text, align: Paint.Align = Paint.Align.LEFT,
+        weight: Int = 500, numeric: Boolean = false, shrinkToFit: Boolean = false) {
+        hyperDriveType(size, colour, align, weight, numeric)
+        if (shrinkToFit) {
+            text.textSize = size * (width / text.measureText(value).coerceAtLeast(1f)).coerceAtMost(1f)
+        }
+        canvas.drawText(if (shrinkToFit) value else fit(value, width), x, y, text)
+        text.fontFeatureSettings = null
+    }
+
+    private fun drawHyperDrive(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        HyperDriveDashboard.STAGE.draw(canvas, w, h,
+            decorate = { hyperDriveShell.draw(canvas, hyperDriveReflections) },
+            live = { sx, sy -> drawHyperDriveReadings(canvas, sx, sy, showMusic, showGuidance) })
+    }
+
+    private fun drawHyperDriveReadings(canvas: Canvas, sx: Float, sy: Float,
+        showMusic: Boolean, showGuidance: Boolean) {
+        hyperDriveText(canvas, android.text.format.DateFormat.getTimeFormat(context).format(Date()),
+            45f, 44f, 20f, 112f, numeric = true)
+        snapshot?.outsideTempC?.takeIf { it.isFinite() }?.let {
+            hyperDriveText(canvas, "${it.roundToInt()}°C", 1044f, 43f, 19f, 78f,
+                align = Paint.Align.RIGHT, numeric = true)
+        }
+        val speed = currentRoadSpeed()
+        // Full glyphs fit a fixed authored width, even at three digits. Higher than the H7
+        // speed-limit and lane marks, and right of the optional left warning strip.
+        hyperDriveText(canvas, speed, 124f, 159f, 85f, 114f, theme.accent, Paint.Align.CENTER,
+            weight = 720, numeric = true, shrinkToFit = true)
+        if (speed != "—") hyperDriveText(canvas, "km/h", 124f, 182f, 20f, 84f,
+            theme.secondary, Paint.Align.CENTER)
+
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            // The gallery dock is low left. Its information stays just above the real
+            // speed sign/assist pair instead of recreating those stock instruments.
+            val dock = RectF(32f, 193f, 221f, 227f)
+            noteMusic(RectF(dock.left * sx, dock.top * sy, dock.right * sx, dock.bottom * sy))
+            studioAlbum(canvas, RectF(33f, 192f, 67f, 226f), 8f)
+            music.info.title?.takeIf { it.isNotBlank() }?.let {
+                hyperDriveText(canvas, it, 78f, 205f, 17f, 107f, weight = 680)
+            }
+            music.info.artist?.takeIf { it.isNotBlank() }?.let {
+                hyperDriveText(canvas, it, 78f, 222f, 15f, 113f, theme.secondary)
+            }
+            // Actual noninteractive status, never a placeholder transport control.
+            if (music.info.playing) {
+                fill.color = theme.text
+                canvas.drawRoundRect(RectF(207f, 202f, 211f, 216f), 1f, 1f, fill)
+                canvas.drawRoundRect(RectF(215f, 202f, 219f, 216f), 1f, 1f, fill)
+            }
+            progress()?.let { played ->
+                line.shader = null
+                line.strokeWidth = 1f
+                line.color = withAlpha(theme.text, 64)
+                canvas.drawLine(78f, 226f, 183f, 226f, line)
+                line.color = theme.accent
+                canvas.drawLine(78f, 226f, 78f + 105f * played, 226f, line)
+            }
+        }
+        val next = guidance?.takeIf { showGuidance } ?: return
+        // The authored turn surface stays put, but live ink below the stock upper
+        // warning row is the legal usable inset, so the two never obscure each other.
+        val turn = RectF(917f, 118f, 949f, 147f)
+        val supplied = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+        if (supplied != null) canvas.drawBitmap(supplied, null, turn, art)
+        else if (next.icon != 0) nineArrow(canvas, next, turn, theme.accent)
+        next.distanceMeters.takeIf { it >= 0 }?.let {
+            val x = if (supplied != null || next.icon != 0) 962f else 921f
+            hyperDriveText(canvas, distanceLabel(it), x, 142f, 25f, 1049f - x,
+                weight = 730, numeric = true)
+        }
+        nineRoad(next).takeIf { it.isNotBlank() }?.let { road ->
+            hyperDriveType(16f, theme.secondary, Paint.Align.LEFT, 500, false)
+            if (text.measureText(road) <= 130f) {
+                hyperDriveText(canvas, road, 921f, 169f, 16f, 130f)
+            } else {
+                val split = road.indices.lastOrNull { i ->
+                    i > 0 && road[i].isWhitespace() && text.measureText(road.substring(0,i)) <= 130f
+                }
+                if (split == null) hyperDriveText(canvas, road, 921f, 168f, 16f, 130f, theme.secondary)
+                else {
+                    hyperDriveText(canvas, road.substring(0,split), 921f, 162f, 16f, 130f, theme.secondary)
+                    hyperDriveText(canvas, road.substring(split+1).trimStart(), 921f, 180f, 16f, 130f, theme.secondary)
+                }
+            }
+        }
+        val (duration, distance, time) = nineJourney(next)
+        (time ?: next.arrivalText?.takeIf { it.isNotBlank() })?.let {
+            val eta = if (Locale.getDefault().language == "en") "ETA"
+                else context.getString(R.string.settings_gwm_hud_arrival)
+            hyperDriveText(canvas, eta, 922f, 216f, 15f, 35f, theme.secondary)
+            hyperDriveText(canvas, it, 960f, 218f, 23f, 89f, theme.accent, weight = 720,
+                numeric = true, shrinkToFit = true)
+        }
+        val combined = listOfNotNull(duration, distance).joinToString("  ·  ")
+        if (combined.isNotEmpty()) {
+            // Keep lower trip numbers left of the H7's optional right circular indicator.
+            hyperDriveType(15f, theme.secondary, Paint.Align.LEFT, 500, true)
+            if (text.measureText(combined) <= 93f || duration == null || distance == null) {
+                hyperDriveText(canvas, combined, 922f, 242f, 15f, 91f,
+                    theme.secondary, numeric = true, shrinkToFit = true)
+            } else {
+                hyperDriveText(canvas, duration, 922f, 239f, 14f, 91f, theme.secondary, numeric = true)
+                hyperDriveText(canvas, distance, 922f, 254f, 14f, 91f, theme.secondary, numeric = true)
+            }
+        }
+    }
+
+    private val obsidianBladeDashboard by lazy { ObsidianBladeDashboard(context) }
+
+    private fun drawObsidianBlade(canvas: Canvas, w: Float, h: Float, showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val next = guidance?.takeIf { showGuidance }
+        val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled || NavDemo.active } else null
+        obsidianBladeDashboard.draw(canvas,w,h,currentRoadSpeed(),
+            distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
+            road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
+            hasArrow = next != null && (supplied != null || next.icon != 0)) { box ->
+            if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
+            else if (next != null && next.icon != 0) nineArrow(canvas,next,box,theme.accent)
+        }
+    }
+
+    private val spectralGlassShell by lazy { SpectralGlassDashboard() }
+    private val spectralGlassReflections by lazy {
+        ArtworkThemeOverlay(resources, R.drawable.spectral_glass_approved_reflections,
+            RectF(0f,0f,SpectralGlassDashboard.WIDTH,SpectralGlassDashboard.HEIGHT))
+    }
+    private val spectralGlassSpeedFace by lazy {
+        runCatching { ResourcesCompat.getFont(context, R.font.spectral_glass_bodoni_italic) }
+            .getOrNull() ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+    }
+
+    private fun spectralGlassText(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
+        width: Float, colour: Int = theme.text, align: Paint.Align = Paint.Align.LEFT,
+        weight: Int = 500, speed: Boolean = false) {
+        type(size,colour,weight,align)
+        if (speed) {
+            text.typeface = spectralGlassSpeedFace
+            text.fontFeatureSettings = "'lnum', 'tnum'"
+            // Never ellipsize a safety-relevant number; the italic face also needs side bearings.
+            text.textSize = size * (width / text.measureText(value).coerceAtLeast(1f)).coerceAtMost(1f)
+        }
+        canvas.drawText(if (speed) value else fit(value,width),x,y,text)
+        text.fontFeatureSettings = null
+    }
+
+    private fun drawSpectralGlass(canvas: Canvas, w: Float, h: Float,
+        showMusic: Boolean, showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        SpectralGlassDashboard.STAGE.draw(canvas,w,h,
+            decorate = { spectralGlassShell.draw(canvas,spectralGlassReflections) },
+            live = { sx, sy -> drawSpectralGlassReadings(canvas,sx,sy,showMusic,showGuidance) })
+    }
+
+    private fun drawSpectralGlassReadings(canvas: Canvas, sx: Float, sy: Float,
+        showMusic: Boolean, showGuidance: Boolean) {
+        val speed = currentRoadSpeed()
+        spectralGlassText(canvas,speed,166f,169f,91f,155f,
+            align = Paint.Align.CENTER,speed = true)
+        if (speed != "—") spectralGlassText(canvas,"km/h",166f,194f,17f,94f,
+            theme.secondary,Paint.Align.CENTER)
+        // The bezel does not duplicate the reference's decorative D/READY labels:
+        // the car itself supplies its actual gear, readiness and warnings.
+        line.shader = null
+        line.color = 0x51585977
+        line.strokeWidth = .9f
+        canvas.drawLine(67f,216f,243f,216f,line)
+
+        val next = guidance?.takeIf { showGuidance }
+        if (next != null) {
+            // Keep active glyphs below the real upper-right row of statuses and warnings.
+            val turnBox = RectF(824f,118f,865f,150f)
+            val phoneTurn = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            if (phoneTurn != null) canvas.drawBitmap(phoneTurn,null,turnBox,art)
+            else if (next.icon != 0) nineArrow(canvas,next,turnBox,theme.text)
+            val distance = next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
+            distance?.let {
+                spectralGlassText(canvas,it,878f,142f,28f,119f, weight = 650)
+            }
+            nineRoad(next).takeIf { it.isNotBlank() }?.let { road ->
+                type(16f,theme.secondary,500)
+                val split = road.indices.lastOrNull { i ->
+                    i > 0 && road[i].isWhitespace() && text.measureText(road.substring(0,i)) <= 126f
+                }
+                if (text.measureText(road) <= 126f || split == null) {
+                    spectralGlassText(canvas,road,873f,167f,16f,126f,theme.secondary)
+                } else {
+                    spectralGlassText(canvas,road.substring(0,split),873f,160f,16f,126f,theme.secondary)
+                    spectralGlassText(canvas,road.substring(split+1).trimStart(),873f,177f,16f,126f,theme.secondary)
+                }
+            }
+        }
+        line.color = 0x75626390
+        line.strokeWidth = .9f
+        canvas.drawLine(821f,183f,991f,183f,line)
+
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            val media = RectF(835f,190f,998f,266f)
+            noteMusic(RectF(media.left*sx,media.top*sy,media.right*sx,media.bottom*sy))
+            studioAlbum(canvas,RectF(835f,190f,906f,255f),8f)
+            music.info.title?.takeIf { it.isNotBlank() }?.let {
+                spectralGlassText(canvas,it,918f,207f,16f,87f,weight = 640)
+            }
+            music.info.artist?.takeIf { it.isNotBlank() }?.let {
+                spectralGlassText(canvas,it,918f,220f,14f,87f,theme.secondary)
+            }
+            progress()?.let { done ->
+                // Leave the optional circle at the lower right entirely clear of playback ink.
+                line.strokeWidth = 3f
+                line.color = 0xff3b335c.toInt()
+                canvas.drawLine(836f,267f,946f,267f,line)
+                line.color = theme.accent
+                canvas.drawLine(836f,267f,836f+110f*done,267f,line)
+            }
         }
     }
 

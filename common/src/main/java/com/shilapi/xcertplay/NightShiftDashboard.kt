@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -16,6 +17,7 @@ import com.shilapi.xcertplay.host.R
 
 /** Exact approved Night Shift artboard. The provider and fixed vehicle indicators own other layers. */
 internal class NightShiftDashboard(context: Context) {
+    data class Media(val title: String?, val artist: String?, val cover: Bitmap?)
     private val chrome = ArtworkThemeOverlay(context.resources, R.drawable.night_shift_reference_shell,
         RectF(0f, 0f, STAGE.width, STAGE.height))
     private val face = runCatching { ResourcesCompat.getFont(context, R.font.night_shift_sora) }
@@ -29,10 +31,16 @@ internal class NightShiftDashboard(context: Context) {
         color = Color.rgb(171, 189, 203)
         strokeWidth = 1.3f
     }
+    // No audio dummy in the idle artwork. With real metadata, the small right-panel
+    // row stays below turn guidance and left of the observed factory circle.
+    private val mediaBox = RectF(796f,208f,1002f,244f)
+    private val mediaCover = RectF(802f,211f,832f,241f)
+    private val mediaFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xff131e27.toInt() }
+    private val mediaImage = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val arrowBox = RectF(820f, 107f, 878f, 167f)
 
     fun draw(canvas: Canvas, width: Float, height: Float, speed: String, distance: String?,
-        road: String?, hasArrow: Boolean, arrow: (RectF) -> Unit) {
+        road: String?, hasArrow: Boolean, media: Media?, arrow: (RectF) -> Unit) {
         if (!chrome.available) return
         STAGE.draw(canvas, width, height, decorate = { chrome.draw(canvas) }, live = { _, _ ->
             // Telltales reported across the bottom left sit below these two lines.
@@ -46,6 +54,20 @@ internal class NightShiftDashboard(context: Context) {
             if (distance != null) number(canvas, distance, 906f, 142f, 46f, 148f)
             if (road != null) secondary(canvas, road, 906f, if (distance == null) 146f else 176f,
                 22f, 148f)
+            media?.let { real ->
+                val title = real.title?.trim()?.takeIf { it.isNotEmpty() }
+                val artist = real.artist?.trim()?.takeIf { it.isNotEmpty() }
+                if (title != null || artist != null) {
+                    canvas.drawRoundRect(mediaBox, 8f, 8f, mediaFill)
+                    val cover = real.cover?.takeUnless { it.isRecycled }
+                    if (cover != null) canvas.drawBitmap(cover, null, mediaCover, mediaImage)
+                    val left = if (cover != null) 841f else 805f
+                    val room = mediaBox.right - left - 7f
+                    secondary(canvas, title ?: requireNotNull(artist), left,
+                        if (title != null && artist != null) 222f else 232f, 14f, room)
+                    if (title != null && artist != null) secondary(canvas, artist, left, 237f, 11f, room)
+                }
+            }
         })
     }
 

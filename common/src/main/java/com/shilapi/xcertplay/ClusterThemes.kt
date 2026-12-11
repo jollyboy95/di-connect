@@ -53,7 +53,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS, HYPER_DRIVE, OBSIDIAN_BLADE, SPECTRAL_GLASS }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -77,6 +77,9 @@ internal data class ClusterTheme(
         Layout.NIGHT_SHIFT -> NIGHT_SHIFT_WINDOW
         Layout.ONE_DRIVE -> ONE_DRIVE_WINDOW
         Layout.BASALT_ATLAS -> BASALT_ATLAS_WINDOW
+        Layout.HYPER_DRIVE -> HYPER_DRIVE_WINDOW
+        Layout.OBSIDIAN_BLADE -> OBSIDIAN_BLADE_WINDOW
+        Layout.SPECTRAL_GLASS -> SPECTRAL_GLASS_WINDOW
         Layout.ROADBOOK -> ROADBOOK_WINDOW
         Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
         Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW
@@ -84,7 +87,7 @@ internal data class ClusterTheme(
     }
 
     val requiresAttachedMap: Boolean get() = when (layout) {
-        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.NIGHT_SHIFT, Layout.ONE_DRIVE, Layout.BASALT_ATLAS -> true
+        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.NIGHT_SHIFT, Layout.ONE_DRIVE, Layout.BASALT_ATLAS, Layout.HYPER_DRIVE, Layout.OBSIDIAN_BLADE, Layout.SPECTRAL_GLASS -> true
         else -> false
     }
 
@@ -112,6 +115,12 @@ internal data class ClusterTheme(
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 13, top = 20, right = 27, bottom = 15))
         val BASALT_ATLAS_WINDOW = DiConnectViews.MapWindow(.165f, .835f, .049f, .953f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 8, top = 7, right = 8, bottom = 8))
+        val HYPER_DRIVE_WINDOW = DiConnectViews.MapWindow(.184f, .827f, .073f, .937f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 15, top = 13, right = 12, bottom = 12))
+        val OBSIDIAN_BLADE_WINDOW = DiConnectViews.MapWindow(.003f, .805f, .059f, .957f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 9, top = 23, right = 28, bottom = 7))
+        val SPECTRAL_GLASS_WINDOW = DiConnectViews.MapWindow(.205f, .810f, .032f, .937f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 23, top = 11, right = 24, bottom = 13))
         val ROADBOOK_WINDOW = DiConnectViews.MapWindow(.005f, .749f, .020f, .950f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 34, top = 28, right = 22, bottom = 16))
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
@@ -135,6 +144,9 @@ internal object ClusterThemes {
     const val NIGHT_SHIFT = "night-shift"
     const val ONE_DRIVE = "one-drive"
     const val BASALT_ATLAS = "basalt-atlas"
+    const val HYPER_DRIVE = "hyper-drive"
+    const val OBSIDIAN_BLADE = "obsidian-blade"
+    const val SPECTRAL_GLASS = "spectral-glass"
     const val ROADBOOK = "roadbook"
 
     /** The themes built into the app. */
@@ -178,6 +190,18 @@ internal object ClusterThemes {
             layout = ClusterTheme.Layout.BASALT_ATLAS, text = Color.rgb(243, 246, 240),
             secondary = Color.rgb(213, 225, 209), accent = Color.rgb(185, 227, 170),
             surface = Color.rgb(17, 28, 25)),
+        ClusterTheme(HYPER_DRIVE, "Hyper Drive", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.HYPER_DRIVE, text = Color.rgb(237, 250, 248),
+            secondary = Color.rgb(194, 218, 213), accent = Color.rgb(127, 237, 216),
+            surface = Color.rgb(3, 20, 27)),
+        ClusterTheme(OBSIDIAN_BLADE, "Obsidian Blade", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.OBSIDIAN_BLADE, text = Color.rgb(247,245,242),
+            secondary = Color.rgb(226,223,219), accent = Color.rgb(245,220,174),
+            surface = Color.rgb(15,14,19)),
+        ClusterTheme(SPECTRAL_GLASS, "Spectral Glass", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.SPECTRAL_GLASS, text = Color.rgb(248, 246, 255),
+            secondary = Color.rgb(206, 203, 225), accent = Color.rgb(210, 157, 255),
+            surface = Color.rgb(9, 10, 25)),
         ClusterTheme(ROADBOOK, "Roadbook", ThemeCategory.CONCEPT,
             layout = ClusterTheme.Layout.ROADBOOK, text = Color.rgb(252, 245, 231),
             secondary = Color.rgb(205, 193, 174), accent = Color.rgb(231, 198, 151),

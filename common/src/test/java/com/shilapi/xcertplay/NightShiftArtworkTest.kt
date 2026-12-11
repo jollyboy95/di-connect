@@ -9,6 +9,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.andrerinas.openheadunit.DiConnectViews
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
+import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +55,85 @@ class NightShiftArtworkTest {
         val shortened = NightShiftDashboard.fittedNightShiftString(long,text,148f,22f)
         assertTrue(shortened.endsWith("…"))
         assertTrue(text.measureText(shortened) <= 148f)
+    }
+
+    @Test fun onlyRealMusicDrawsAndStaysClearOfTheMapAndFactoryMarkers() {
+        for ((w,h) in listOf(1920 to 720, 960 to 360)) {
+            fun frame(media: NightShiftDashboard.Media?) = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                .apply {
+                    eraseColor(provider)
+                    NightShiftDashboard(app).draw(Canvas(this),w.toFloat(),h.toFloat(),
+                        "64","300 m","Harbour Road",hasArrow=false,media=media) { }
+                }
+            val base = frame(null)
+            val blank = frame(NightShiftDashboard.Media("   ",null,null))
+            val actual = frame(NightShiftDashboard.Media("Sample track","Sample artist",null))
+            try {
+                assertTrue(base.sameAs(blank))
+                fun same(left: Float, top: Float, right: Float, bottom: Float) {
+                    for (y in (top*h).toInt() until (bottom*h).toInt())
+                        for (x in (left*w).toInt() until (right*w).toInt())
+                            assertEquals(base.getPixel(x,y),actual.getPixel(x,y))
+                }
+                same(.22f,.16f,.65f,.94f)
+                same(.938f,.749f,.999f,.888f) // fixed right-side circular telltale
+                same(.748f,.914f,.797f,.995f) // lower state indicator
+                same(.70f,.35f,.98f,.71f) // next turn
+                assertTrue(!base.sameAs(actual))
+            } finally { base.recycle(); blank.recycle(); actual.recycle() }
+        }
+    }
+
+    @Test fun gatesActualMusicAtTheClusterViewAndCapturesBothStates() {
+        val saved = AirPlayPersistence.loadGwmMusicCard(app)
+        val savedDirections = ClusterThemeStore.directionsCard(app)
+        try {
+            ClusterThemeStore.setDirectionsCard(app,true)
+            for ((w,h) in listOf(1920 to 720, 960 to 360)) {
+                val cover = Bitmap.createBitmap(30,30,Bitmap.Config.ARGB_8888).apply {
+                    eraseColor(Color.rgb(50,87,109))
+                }
+                val received = ClusterMusicState.Snapshot(
+                    CarPlayNowPlaying(title="Sample track", artist="Sample artist", playing=true), cover)
+                fun frame(enabled: Boolean, media: ClusterMusicState.Snapshot): Bitmap {
+                    AirPlayPersistence.saveGwmMusicCard(app,enabled)
+                    return Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply {
+                        val canvas = Canvas(this)
+                        ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),theme.projectionWindow)
+                        ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO).apply {
+                            layout(0,0,w,h)
+                            setMapWindow(theme.projectionWindow)
+                            setSnapshot(GwmVehicleData.Snapshot(64f,"D",null,null,null,SystemClock.elapsedRealtime()))
+                            setGuidance(ClusterTurnGuidance(3,0,300,"Harbour Road"))
+                            setPreviewMusic(media) // Inject the same snapshot consumed from the attached media observer.
+                            draw(canvas)
+                        }
+                    }
+                }
+                val inactive = frame(true,ClusterMusicState.Snapshot())
+                val disabled = frame(false,received)
+                val active = frame(true,received)
+                try {
+                    assertTrue(inactive.sameAs(disabled))
+                    assertFalse(inactive.sameAs(active))
+                    var changes = 0
+                    for (y in 0 until h) for (x in 0 until w) if (inactive.getPixel(x,y)!=active.getPixel(x,y)) {
+                        assertTrue(x>=w*.73f && x<w*.93f && y>=h*.75f && y<h*.89f)
+                        changes++
+                    }
+                    assertTrue(changes>100)
+                    val dir = File("build/reports/gwm-cluster/night-shift").apply { mkdirs() }
+                    listOf("no-track" to inactive,"with-track" to active).forEach { (key,image) ->
+                        File(dir,"night-shift-$w-$key.png").outputStream().use {
+                            assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it))
+                        }
+                    }
+                } finally { inactive.recycle(); disabled.recycle(); active.recycle(); cover.recycle() }
+            }
+        } finally {
+            AirPlayPersistence.saveGwmMusicCard(app,saved)
+            ClusterThemeStore.setDirectionsCard(app,savedDirections)
+        }
     }
 
     @Test fun authoredAspectAndNativeMapFixtureAreCaptured() {

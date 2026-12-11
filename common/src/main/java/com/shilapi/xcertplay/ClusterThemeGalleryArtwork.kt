@@ -19,6 +19,9 @@ internal object ClusterThemeGalleryArtwork {
             ClusterThemes.NIGHT_SHIFT -> R.drawable.gallery_concept_night_shift
             ClusterThemes.ONE_DRIVE -> R.drawable.gallery_concept_one_drive
             ClusterThemes.BASALT_ATLAS -> R.drawable.gallery_concept_basalt_atlas
+            ClusterThemes.HYPER_DRIVE -> R.drawable.gallery_concept_hyper_drive
+            ClusterThemes.OBSIDIAN_BLADE -> R.drawable.gallery_concept_obsidian_blade
+            ClusterThemes.SPECTRAL_GLASS -> R.drawable.gallery_concept_spectral_glass
             ClusterThemes.ROADBOOK -> R.drawable.gallery_concept_roadbook
             else -> null
         }
