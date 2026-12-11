@@ -9,7 +9,7 @@ import argparse
 import hashlib
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 REFERENCE_SHA = "3371dca4ae8c605681f8fae6e546c008db3371dccc90516d367dc7e8042861db"
 CROP = (0, 66, 1086, 354)
@@ -29,6 +29,10 @@ ISLANDS = (
      (199,272),(181,266),(154,263),(109,260),(14,260)),
 )
 
+def feather(distance, span):
+    f = min(1, max(0, distance / span))
+    return f * f * (3 - 2 * f)
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("approved_original", type=Path)
@@ -39,12 +43,22 @@ def main():
     with Image.open(args.approved_original) as im:
         im = im.convert("RGB").crop(CROP)
     mask_scale = 3
-    matte = Image.new("L", (im.width * mask_scale, im.height * mask_scale))
-    pen = ImageDraw.Draw(matte)
-    for polygon in ISLANDS:
-        pen.polygon([(x*mask_scale,(y-CROP[1])*mask_scale) for x,y in polygon], fill=238)
-    # BOX downsamples the silhouette without ringing into the excluded live regions.
-    matte = matte.resize(im.size,Image.Resampling.BOX)
+    matte = Image.new("L", im.size)
+    for polygon, axis, start, end, fade in zip(ISLANDS,
+            (0, 0, 1, 0), (65, 47, 81, 14), (1022, 1039, 339, 265), (34, 32, 9, 12)):
+        island = Image.new("L", (im.width * mask_scale, im.height * mask_scale))
+        ImageDraw.Draw(island).polygon([(x*mask_scale,(y-CROP[1])*mask_scale)
+            for x,y in polygon], fill=238)
+        # Keep the exact source colour, but blend the ends into the continuous fallback bevel.
+        island = island.resize(im.size,Image.Resampling.BOX)
+        box = island.getbbox()
+        if box is not None:
+            for y in range(box[1], box[3]):
+                for x in range(box[0], box[2]):
+                    pos = x if axis == 0 else y + CROP[1]
+                    strength = feather(min(pos-start,end-pos), fade)
+                    island.putpixel((x,y), round(island.getpixel((x,y)) * strength))
+        matte = ImageChops.lighter(matte,island)
     assert 0 < sum(a > 0 for a in matte.getdata()) < im.width * im.height * .10
     transparent = Image.new("RGBA", im.size, (0,0,0,0))
     # Zero outside the explicit islands (including behind transparency): do not retain

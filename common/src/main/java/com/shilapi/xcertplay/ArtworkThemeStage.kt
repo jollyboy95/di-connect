@@ -35,6 +35,7 @@ internal class ArtworkThemeStage(val width: Float, val height: Float) {
 internal class ArtworkThemeOverlay(resources: Resources, drawable: Int, target: RectF) {
     private val bitmap = BitmapFactory.decodeResource(resources,drawable,
         BitmapFactory.Options().apply { inScaled = false })
+    val available: Boolean get() = bitmap != null
     private val destination = RectF(target)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     fun draw(canvas: Canvas) {

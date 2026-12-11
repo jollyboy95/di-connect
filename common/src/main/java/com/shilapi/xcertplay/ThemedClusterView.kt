@@ -2179,7 +2179,8 @@ internal class ThemedClusterView(
     }
 
     private fun roadbookJourney(next: ClusterTurnGuidance): Triple<String?,String?,String?> {
-        val (duration,distance,clock) = nineJourney(next)
+        val (duration,distance,estimatedClock) = nineJourney(next)
+        val clock = estimatedClock ?: next.arrivalText
         val locale = Locale.getDefault()
         if (locale.language != "en") return Triple(duration,distance,clock)
         val remaining = next.remainingMeters?.takeIf { it > 0 }?.let {
@@ -2202,9 +2203,11 @@ internal class ThemedClusterView(
     private fun drawRoadbookReadings(canvas: Canvas, w: Float, h: Float, sx: Float, sy: Float,
         showMusic: Boolean, showGuidance: Boolean) {
         val speed = currentRoadSpeed()
-        roadbookText(canvas, speed, .126f * w, .802f * h, .188f * h,
+        // Keep the live reading in the concept's lower-left recess, beneath the fixed H7
+        // indicator row seen in the parked photograph. This does not move factory content.
+        roadbookText(canvas, speed, .126f * w, .924f * h, .126f * h,
             width = .103f * w, align = Paint.Align.RIGHT, tabular = true)
-        roadbookText(canvas, "km/h", .137f * w, .782f * h, .062f * h, theme.secondary,
+        roadbookText(canvas, "km/h", .137f * w, .905f * h, .050f * h, theme.secondary,
             width = .059f * w)
 
         val x = .747f * w
@@ -2220,7 +2223,9 @@ internal class ThemedClusterView(
                         else context.getString(R.string.settings_gwm_hud_arrival)
                     roadbookText(canvas, eta, x, .139f * h, .048f * h, theme.secondary, width = right - x)
                 }
-                val split = if (clock != null) headline.lastIndexOf(' ') else -1
+                // Only split an actual meridiem suffix. Keep an unusual provider label together.
+                val split = if (clock != null && (headline.endsWith(" am",ignoreCase=true) ||
+                    headline.endsWith(" pm",ignoreCase=true))) headline.lastIndexOf(' ') else -1
                 val digits = if (split > 0) headline.substring(0, split) else headline
                 val period = if (split > 0) headline.substring(split + 1).lowercase(Locale.getDefault()) else ""
                 val mainSize = if (clock != null) .164f * h else .116f * h
@@ -2251,14 +2256,17 @@ internal class ThemedClusterView(
                     }
                 }
             }
-            if (next.icon != 0 && next.distanceMeters >= 0) {
-                val icon = .075f * h
-                val iconBox = RectF(x, .491f * h, x + icon, .491f * h + icon)
-                val phoneSymbol = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
-                if (phoneSymbol != null) canvas.drawBitmap(phoneSymbol,null,iconBox,art)
-                else nineArrow(canvas,next,iconBox,theme.accent)
-                val detail = listOf(distanceLabel(next.distanceMeters), nineRoad(next)).filter { it.isNotBlank() }
-                    .joinToString("  ·  ")
+            // A missing distance never means "Now". Draw available details independently while
+            // preserving the reference's fixed icon and text positions.
+            val icon = .075f * h
+            val iconBox = RectF(x, .491f * h, x + icon, .491f * h + icon)
+            val phoneSymbol = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            if (phoneSymbol != null) canvas.drawBitmap(phoneSymbol,null,iconBox,art)
+            else if (next.icon != 0) nineArrow(canvas,next,iconBox,theme.accent)
+            val distanceToTurn = next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
+            val road = nineRoad(next).takeIf { it.isNotBlank() }
+            val detail = listOfNotNull(distanceToTurn,road).joinToString("  ·  ")
+            if (detail.isNotEmpty()) {
                 val detailX = x + icon + .009f * w
                 roadbookText(canvas, detail, detailX, .545f * h, .046f * h, width = right - detailX)
             }

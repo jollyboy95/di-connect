@@ -10,6 +10,8 @@ data class ClusterTurnGuidance(
     val arrivalEpochSeconds: Long? = null,
     val remainingSeconds: Long? = null,
     val remainingMeters: Long? = null,
+    /** Optional formatted arrival time supplied directly by the navigation provider. */
+    val arrivalText: String? = null,
 ) {
     companion object {
         internal fun from(frame: BydClusterFrame): ClusterTurnGuidance {

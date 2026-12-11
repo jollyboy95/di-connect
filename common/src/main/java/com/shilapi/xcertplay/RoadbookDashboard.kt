@@ -165,6 +165,11 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
     private val warmReflection = LinearGradient(0f,y(.041f),0f,y(.943f),
         intArrayOf(0xffe6d8c7.toInt(),0xffad9b87.toInt(),0xff645143.toInt(),0xff392c24.toInt()),
         floatArrayOf(0f,.34f,.76f,1f),Shader.TileMode.CLAMP)
+    // Where the source reflection is present, keep a recessed edge instead of a second glint.
+    private val authoredReflectionSeat = LinearGradient(0f,y(.041f),0f,y(.943f),
+        intArrayOf(0xffe6d8c7.toInt(),0xff7c6855.toInt(),0xff625140.toInt(),
+            0xff46382e.toInt(),0xff392c24.toInt()),
+        floatArrayOf(0f,.20f,.37f,.77f,1f),Shader.TileMode.CLAMP)
     private val recessedMetal = LinearGradient(0f,y(.045f),0f,y(.940f),
         intArrayOf(0xad514535.toInt(),0xac221c18.toInt(),0xd5090808.toInt(),0x00171312),
         floatArrayOf(0f,.28f,.78f,1f),Shader.TileMode.CLAMP)
@@ -204,7 +209,7 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         canvas.drawPath(surface,paint)
         val held = canvas.save()
         canvas.clipPath(surface)
-        // Layer 3; directional material passes, narrow polished edges and dark seating.
+        // Directional material passes, polished edges and dark seating within layer 2.
         paint.shader = shoulderFinish
         canvas.drawPath(shoulder,paint)
         paint.shader = shoulderLight
@@ -217,7 +222,7 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         paint.shader = recessedMetal
         paint.strokeWidth = y(.009f)
         canvas.drawPath(shoulderRecess,paint)
-        paint.shader = warmReflection
+        paint.shader = if (approvedTrim?.available == true) authoredReflectionSeat else warmReflection
         paint.strokeWidth = y(.0036f)
         canvas.drawPath(shoulderGlint,paint)
         paint.shader = shelfReflection

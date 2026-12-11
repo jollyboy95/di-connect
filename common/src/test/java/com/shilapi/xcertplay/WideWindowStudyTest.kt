@@ -134,6 +134,106 @@ class WideWindowStudyTest {
         }
     }
 
+    @Test fun roadbookPreservesProviderArrivalAndIndependentTurnDetails() {
+        val app = RuntimeEnvironment.getApplication()
+        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
+        val w = 960
+        val h = 360
+        val view = ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO).apply {
+            layout(0,0,w,h)
+            setMapWindow(theme.projectionWindow)
+        }
+        val arrow = Bitmap.createBitmap(8,8,Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.MAGENTA)
+        }
+        val before = ClusterThemeStore.directionsCard(app)
+        val blank = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+        val roadOnly = blank.copy(Bitmap.Config.ARGB_8888,true)
+        val provided = blank.copy(Bitmap.Config.ARGB_8888,true)
+        val disabled = blank.copy(Bitmap.Config.ARGB_8888,true)
+        try {
+            ClusterThemeStore.setDirectionsCard(app,true)
+            view.draw(Canvas(blank))
+            // Rendering a partial update must not invent a distance or a direction.
+            view.setGuidance(ClusterTurnGuidance(0,0,-1,"Harbour Road"))
+            view.draw(Canvas(roadOnly))
+            assertTrue((729..905).any { x ->
+                (179..198).any { y -> blank.getPixel(x,y) != roadOnly.getPixel(x,y) }
+            })
+            assertEquals(blank.getPixel(724,185),roadOnly.getPixel(724,185))
+
+            val guidance = DiConnectPlayViews.guidance(DiConnectViews.Guidance(
+                3,0,350,"Harbour Road",remainingMeters=-1,remainingSeconds=-1,arrivalText="16:52"))
+            assertEquals("16:52",guidance?.arrivalText)
+            assertTrue(guidance?.remainingSeconds == null)
+            view.setGuidance(guidance)
+            view.setTurnImage(arrow)
+            view.draw(Canvas(provided))
+            assertEquals(Color.MAGENTA,provided.getPixel(724,185))
+            assertTrue((725..900).any { x ->
+                (65..113).any { y -> blank.getPixel(x,y) != provided.getPixel(x,y) }
+            })
+
+            ClusterThemeStore.setDirectionsCard(app,false)
+            view.draw(Canvas(disabled))
+            assertTrue("Roadbook must honour the disabled Navigation Card",blank.sameAs(disabled))
+        } finally {
+            ClusterThemeStore.setDirectionsCard(app,before)
+            view.setTurnImage(null)
+            for (bitmap in listOf(arrow,blank,roadOnly,provided,disabled)) bitmap.recycle()
+        }
+    }
+
+    @Test fun roadbookNativeThreeDigitSpeedForFactoryClearanceReview() {
+        val app = RuntimeEnvironment.getApplication()
+        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
+        val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
+        for ((w,h) in listOf(1920 to 720,960 to 360)) {
+            fun capture(speed: Float?): Bitmap {
+                val panel = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(panel)
+                ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),theme.projectionWindow)
+                ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO).apply {
+                    layout(0,0,w,h)
+                    setMapWindow(theme.projectionWindow)
+                    if (speed != null) setSnapshot(GwmVehicleData.Snapshot(
+                        speed,"D",null,null,null,SystemClock.elapsedRealtime()))
+                    draw(canvas)
+                }
+                return panel
+            }
+            // Synthetic stress case only. The H7 photograph is not part of this test or archive.
+            val populated = capture(188f)
+            val missing = capture(null)
+            val difference = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+            try {
+                var changed = 0
+                var firstY = h
+                var lastY = 0
+                for (y in 0 until h) for (x in 0 until (.20f*w).toInt()) {
+                    if (populated.getPixel(x,y) != missing.getPixel(x,y)) {
+                        // Opaque highlight identifies the measured app speed footprint for review.
+                        difference.setPixel(x,y,Color.MAGENTA)
+                        firstY = minOf(firstY,y)
+                        lastY = maxOf(lastY,y)
+                        changed++
+                    }
+                }
+                assertTrue("Three-digit render must change real speed-glyph pixels",changed > 100)
+                assertTrue("Speed painted above the new lower-recess band: $firstY",
+                    firstY >= (.823f*h).toInt())
+                assertTrue("Speed painted into the bottom trim: $lastY",lastY < (.938f*h).toInt())
+                for ((name,bitmap) in listOf("synthetic-188" to populated,"speed-glyph-delta" to difference)) {
+                    File(output,"roadbook-native-$name-$w.png").outputStream().use {
+                        assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))
+                    }
+                }
+            } finally {
+                for (bitmap in listOf(populated,missing,difference)) bitmap.recycle()
+            }
+        }
+    }
+
     @Test fun roadbookLayersRemainIndependentAtNativePanelSize() {
         val app = RuntimeEnvironment.getApplication()
         val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
@@ -674,7 +774,7 @@ class WideWindowStudyTest {
                 }
                 unchanged(unmatched,route,0f,0f,1f,1f)
                 // Compare against the same neutral chrome without readings.
-                unchanged(active,empty,.015f,if (id == ClusterThemes.ROADBOOK) .834f else .77f,.215f,.96f)
+                unchanged(active,empty,.015f,if (id == ClusterThemes.ROADBOOK) .936f else .77f,.215f,.96f)
                 unchanged(active,empty,.448f,.885f,.577f,.96f)
                 val (dockX,dockY) = when (id) {
                     ClusterThemes.PANORAMA_GT -> .241f to .753f

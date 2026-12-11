@@ -23,3 +23,9 @@ See the full [competitor and branch audit](COMPETITOR-AUDIT.md) and [progress re
 3. HUD and dashboard: separate left HUD turn/metres from A + ETA; test a numbered neutral roundabout fallback. Preview themes from the real renderer; keep existing IDs and test adaptive three-across gallery before expanding the catalogue.
 4. Local trip summaries, read-only typed offline voice, and app-only routines after data validation, consent/retention and audio performance checks.
 5. Investigate [DashArc-inspired phone UX](https://dasharc.app/en/features/byd-app-on-your-phone) and [automation design](https://dasharc.app/en/features/byd-automations). Read-only, explicit consent, separate threat model, scoped/revocable identity. No public ADB or remote shell. Cameras, sentry, valet and remote vehicle actions remain deferred without separately verified OEM support and authorization.
+
+## Current visual priority: Roadbook Grand Tour
+
+1. Prove the [artwork-first reference](ARTWORK-FIRST-THEMES.md) with actual native and matching-aspect app captures; compare stationary shapes and typography separately from sample route and vehicle data.
+2. Review existing H7 evidence for indicative factory overlay regions, then validate legibility, map marker, route and genuine attribution on the parked H7 when a suitable compatible candidate is ready. Emulator output cannot establish physical factory overlay clearance.
+3. Apply the verified approach to other approved artwork only after Roadbook. Preserve the existing H7 integration, projector, controls, authentication, theme selections and warnings; do not add new concepts.

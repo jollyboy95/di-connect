@@ -62,6 +62,7 @@ internal object DiConnectPlayViews {
                 ?.let { s -> System.currentTimeMillis() / 1000 + s },
             remainingSeconds = it.remainingSeconds.takeIf { s -> s >= 0 }?.toLong(),
             remainingMeters = it.remainingMeters.takeIf { m -> m >= 0 }?.toLong(),
+            arrivalText = it.arrivalText?.trim()?.takeIf { text -> text.isNotEmpty() },
         )
     }
 

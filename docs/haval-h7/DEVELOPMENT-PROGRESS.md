@@ -262,3 +262,17 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
 
 - The authorised Roadbook-only updater test r29740785 is live (publisher f6f6b471b16a, workflow 48719752143). This development change carries forward its full-height shell and pixel-aligned provider credit opening, without carrying over any publisher workflow changes.
 - The contour is foreground only. Exact native fixtures verify no exterior map strip, unchanged centre route and sample credit pixels, and separate speed, turn/ETA and media. On-vehicle Google Maps positioning, attribution and fixed telltales still need a parked H7 check; no physical validation is being claimed. The general development-only theme switch experiments are not in this live update.
+
+## 11 December: artwork-first Roadbook reference
+
+- Roadbook-only updater test r29740785 is available. The H7 photo showed lower-right map spill, inaccurate materials/readouts and factory indicators competing with app text. It did not validate visual fidelity.
+- Development-only 6c52bc0 adds the single stretched artboard, static source trim and licensed Roadbook typography. Android compile/package/signer/no-identity checks passed when last checked; native capture and visual comparison are separate requirements.
+- The next development revision keeps a provider-supplied formatted ETA even when duration is missing. Road and turn details use independent real-data slots and the Navigation Card preference is retained. Verify the source-only check and actual captures before advancing the visual gate.
+- Refer to [Artwork-first themes](ARTWORK-FIRST-THEMES.md). No other dashboard rebuild or release until the reference demonstrates its static appearance, legible OEM overlays and compatibility with the live map.
+
+- Roadbook artwork-first 6c52bc0: development-only checks 48730740810 passed, including
+  native renderer, compile, tests, lint and unchanged app identity. Captures at approved
+  case aspect and both H7 profiles show better source trim, but a duplicated divider
+  reflection and blunt rim ends still need refinement. The next pass feathers those
+  ends, darkens the redundant highlight and adds a synthetic three-digit clearance
+  capture for the lowered live speed position. Live H7/provider checks still pending.

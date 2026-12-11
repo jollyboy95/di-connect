@@ -63,3 +63,19 @@ designs when their artwork passes the visual review, not inherit this one.
 - Turn image uses the phone's symbol where present, otherwise the existing declared
   manoeuvre mapping is drawn in the theme. A navigation-only state remains useful when the
   phone has not provided trip totals. Media progress and timing appear only for available data.
+
+- The cluster now carries through the provider's formatted arrival time when it sends
+  no numeric duration. Unavailable duration, range or turn distance remain absent;
+  available manoeuvre/road text use their fixed slots. The existing Android Auto
+  mapper does not forward an incomplete or unknown manoeuvre. Roadbook does not
+  bypass that safety filter or guess a direction from the road name.
+
+The first exact artwork renderer reduced the isolated static RGB error materially, but the
+native capture still showed blunt reflected edges and a bright repeated highlight in the
+middle/lower divider. Fade source strips only at their endpoints; when the source is
+available, put the divider reflection over a darker vector seat. Keep vector fallback
+and the established live-map opening. This pass also places the speed reading lower in
+the existing recess to reduce the clash seen with the fixed H7 indicator row. Both speed
+and units are still live. The simulated three-digit glyph mask is not an OEM clearance
+claim; the right-side trip stack, genuine provider credit and all signals still require
+validation on a parked H7 before release.
