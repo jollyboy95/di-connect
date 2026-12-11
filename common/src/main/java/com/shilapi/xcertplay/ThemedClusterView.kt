@@ -2153,7 +2153,7 @@ internal class ThemedClusterView(
 
         val speed = currentRoadSpeed()
         studioText(canvas, speed, .121f * w, .865f * h, .159f * h,
-            weight = 510, width = .083f * w, align = Paint.Align.RIGHT)
+            weight = 470, width = .083f * w, align = Paint.Align.RIGHT)
         studioText(canvas, "km/h", .131f * w, .844f * h, .053f * h, theme.secondary,
             weight = 440, width = .059f * w)
 
@@ -2173,17 +2173,17 @@ internal class ThemedClusterView(
                 val split = if (clock != null) headline.lastIndexOf(' ') else -1
                 val digits = if (split > 0) headline.substring(0, split) else headline
                 val period = if (split > 0) headline.substring(split + 1) else ""
-                val mainSize = if (clock != null) .146f * h else .116f * h
+                val mainSize = if (clock != null) .142f * h else .116f * h
                 val periodSize = .076f * h
                 val gap = if (period.isEmpty()) 0f else .026f * h
                 type(periodSize, theme.text, 440)
                 val suffixWidth = text.measureText(period)
-                type(mainSize, theme.text, 430)
+                type(mainSize, theme.text, 410)
                 val mainWidth = text.measureText(digits)
                 val ratio = ((right - x) / (mainWidth + gap + suffixWidth).coerceAtLeast(1f))
                     .coerceAtMost(1f)
                 studioText(canvas, digits, x, .302f * h, mainSize * ratio,
-                    weight = 430, width = right - x)
+                    weight = 410, width = right - x)
                 if (period.isNotEmpty()) studioText(canvas, period, x + (mainWidth + gap) * ratio,
                     .296f * h, periodSize * ratio, weight = 440, width = suffixWidth * ratio + 1f)
                 if (remaining.isNotEmpty()) {
@@ -2217,7 +2217,7 @@ internal class ThemedClusterView(
             canvas.drawLine(x, .595f * h, right, .595f * h, line)
             val media = RectF(.696f * w, .619f * h, right, .930f * h)
             noteMusic(media)
-            val art = minOf(.232f * h, .083f * w)
+            val art = minOf(.29f * h, .082f * w)
             studioAlbum(canvas, RectF(media.left, media.top, media.left + art, media.top + art), .026f * h)
             val start = media.left + art + .017f * w
             music.info.title?.takeIf { it.isNotBlank() }?.let {

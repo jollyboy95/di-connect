@@ -84,20 +84,20 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         close()
     }
     private val finish = LinearGradient(x(.69f),y(.12f),x(.91f),y(.94f),
-        intArrayOf(0xff302b26.toInt(),0xff191816.toInt(),0xff090a0b.toInt(),0xff181511.toInt()),
+        intArrayOf(0xff23201e.toInt(),0xff151414.toInt(),0xff090a0b.toInt(),0xff171411.toInt()),
         floatArrayOf(0f,.26f,.74f,1f),Shader.TileMode.CLAMP)
     private val shelfShadow = RadialGradient(x(.16f),y(.77f),y(.26f),
-        intArrayOf(0xff322a22.toInt(),0xff161413.toInt(),0x00181411),
+        intArrayOf(0xff221d18.toInt(),0xff11100f.toInt(),0x00181411),
         floatArrayOf(0f,.57f,1f),Shader.TileMode.CLAMP)
     private val shoulderFinish = LinearGradient(x(.644f),y(.35f),x(.713f),y(.49f),
-        intArrayOf(0xff201914.toInt(),0xff725a43.toInt(),0xffd1ba98.toInt(),
-            0xfff2daba.toInt(),0xff8b755f.toInt(),0xff342b24.toInt()),
+        intArrayOf(0xff201914.toInt(),0xff725a43.toInt(),0xffab9478.toInt(),
+            0xffccb394.toInt(),0xff786350.toInt(),0xff302822.toInt()),
         floatArrayOf(0f,.21f,.42f,.51f,.68f,1f),Shader.TileMode.CLAMP)
-    private val shoulderLight = RadialGradient(x(.71f),y(.092f),y(.65f),
-        intArrayOf(0xb8fff0d4.toInt(),0x22e7c49a,0x00251c15),
+    private val shoulderLight = RadialGradient(x(.71f),y(.092f),y(.48f),
+        intArrayOf(0xc7fff0d4.toInt(),0x32e7c49a,0x00251c15),
         floatArrayOf(0f,.36f,1f),Shader.TileMode.CLAMP)
     private val shelfFinish = LinearGradient(0f,y(.649f),0f,y(.936f),
-        intArrayOf(0xfff0d9b5.toInt(),0xff7c6754.toInt(),0xff453329.toInt(),0xff120f0e.toInt()),
+        intArrayOf(0xffd9bf9b.toInt(),0xff8d7760.toInt(),0xff3b2c22.toInt(),0xff120f0e.toInt()),
         floatArrayOf(0f,.23f,.65f,1f),Shader.TileMode.CLAMP)
     private val outerSilver = LinearGradient(x(.06f),0f,x(.72f),h,
         intArrayOf(0xff6b6a71.toInt(),0xffd4d2d8.toInt(),0xff342f2b.toInt(),0xff9d9091.toInt()),
@@ -133,7 +133,7 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         paint.strokeWidth = y(.012f)
         canvas.drawPath(case,paint)
         paint.shader = outerSilver
-        paint.strokeWidth = y(.004f)
+        paint.strokeWidth = y(.0055f)
         canvas.drawPath(case,paint)
         paint.shader = innerWarm
         paint.strokeWidth = y(.0046f)

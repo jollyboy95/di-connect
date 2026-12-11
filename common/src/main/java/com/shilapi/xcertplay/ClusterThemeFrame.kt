@@ -178,7 +178,7 @@ internal object ClusterThemePreview {
      * A fictional harbour map in a low-contrast palette. The road hierarchy and map window
      * resemble a projection without imitating either provider's UI or inventing a provider card.
      */
-    private fun drawMap(canvas: Canvas, width: Float, height: Float, window: DiConnectViews.MapWindow) {
+    internal fun drawMap(canvas: Canvas, width: Float, height: Float, window: DiConnectViews.MapWindow) {
         val exact = window.pixels(width.toInt(),height.toInt())
         val left = exact.left.toFloat()
         val right = exact.right.toFloat()

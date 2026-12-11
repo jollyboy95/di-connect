@@ -25,6 +25,45 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [33], manifest = Config.NONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WideWindowStudyTest {
+    @Test fun roadbookNativeCaptureAtApprovedCaseAspect() {
+        val app = RuntimeEnvironment.getApplication()
+        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
+        // The approved artwork's case is 1086x288 excluding its title and margins.
+        // Give the real renderer enough outer space for the 1086x288 case, then
+        // export only that case without stretching or drawing over a screenshot.
+        val w = 1109
+        val h = 304
+        val panel = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+        val cover = Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(54,82,104))
+        }
+        val canvas = Canvas(panel)
+        try {
+            ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),DiConnectViews.MapWindow.FULL)
+            ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true).apply {
+                layout(0,0,w,h)
+                setSnapshot(GwmVehicleData.Snapshot(72f,"D",null,null,null,SystemClock.elapsedRealtime()))
+                setGuidance(ClusterTurnGuidance(3,0,350,"Harbour Road",
+                    remainingSeconds=2520L,remainingMeters=38000L,arrivalEpochSeconds=1_800_012_000L))
+                setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Demo Track",
+                    artist="Sample Artist", durationMillis=260_000L,elapsedMillis=156_000L),cover))
+                draw(canvas)
+            }
+            val shell = Bitmap.createBitmap(panel,11,4,1086,288)
+            val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
+            try {
+                File(output,"roadbook-native-approved-aspect-simulated.png").outputStream().use {
+                    assertTrue(shell.compress(Bitmap.CompressFormat.PNG,100,it))
+                }
+            } finally {
+                shell.recycle()
+            }
+        } finally {
+            panel.recycle()
+            cover.recycle()
+        }
+    }
+
     @Test fun roadbookLayersRemainIndependentAtNativePanelSize() {
         val app = RuntimeEnvironment.getApplication()
         val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
@@ -491,7 +530,7 @@ class WideWindowStudyTest {
                     ClusterThemes.PANORAMA_GT -> .241f to .753f
                     ClusterThemes.RALLY_WORKS -> .734f to .673f
                     ClusterThemes.MATERIAL_MOTION -> .249f to .845f
-                    ClusterThemes.ROADBOOK -> .753f to .653f
+                    ClusterThemes.ROADBOOK -> .724f to .653f // inside the source album, not its test accent
                     ClusterThemes.SILVERGLASS -> .097f to .405f
                     ClusterThemes.ONE_DRIVE -> .752f to .676f
                     else -> .792f to .822f
