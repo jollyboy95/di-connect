@@ -26,6 +26,13 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
     private fun Path.bevelCurve(a: Float,b: Float,cx: Float,d: Float,e: Float,f: Float) =
         c(bevelX(a,b),b,bevelX(cx,d),d,bevelX(e,f),f)
 
+    // Lift the speed ledge to the traced horizon, leaving its lower-rail join fixed.
+    private fun shelfY(py: Float) = py - maxOf(0f,.936f-py)*.095f
+    private fun Path.shelfMove(px: Float, py: Float) = m(px,shelfY(py))
+    private fun Path.shelfLine(px: Float, py: Float) = l(px,shelfY(py))
+    private fun Path.shelfCurve(a: Float,b: Float,cx: Float,d: Float,e: Float,f: Float) =
+        c(a,shelfY(b),cx,shelfY(d),e,shelfY(f))
+
     // Measured against the gallery artwork's dashboard silhouette, not its title or margins.
     private fun rim(inset: Float) = Path().apply {
         val dx = inset * h / w
@@ -48,10 +55,10 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         bevelCurve(.707f,.050f,.697f,.091f,.690f,.146f)
         bevelCurve(.674f,.270f,.658f,.559f,.640f,.775f)
         bevelCurve(.633f,.869f,.628f,.926f,.609f,.937f)
-        l(.246f,.936f)
-        c(.237f,.934f,.227f,.862f,.207f,.774f)
-        c(.188f,.687f,.172f,.656f,.124f,.652f)
-        l(.018f,.652f)
+        shelfLine(.246f,.936f)
+        shelfCurve(.237f,.934f,.227f,.862f,.207f,.774f)
+        shelfCurve(.188f,.687f,.172f,.656f,.124f,.652f)
+        shelfLine(.018f,.652f)
         close()
     }
 
@@ -81,13 +88,13 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         close()
     }
     private val shelfLip = Path().apply {
-        m(.018f,.653f)
-        l(.124f,.653f)
-        c(.172f,.657f,.188f,.688f,.207f,.775f)
-        c(.227f,.863f,.237f,.935f,.246f,.936f)
-        c(.235f,.942f,.222f,.869f,.201f,.783f)
-        c(.185f,.705f,.168f,.672f,.124f,.668f)
-        l(.018f,.666f)
+        shelfMove(.018f,.653f)
+        shelfLine(.124f,.653f)
+        shelfCurve(.172f,.657f,.188f,.688f,.207f,.775f)
+        shelfCurve(.227f,.863f,.237f,.935f,.246f,.936f)
+        shelfCurve(.235f,.942f,.222f,.869f,.201f,.783f)
+        shelfCurve(.185f,.705f,.168f,.672f,.124f,.668f)
+        shelfLine(.018f,.666f)
         close()
     }
     private val shoulderGlint = Path().apply {
@@ -103,10 +110,10 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         bevelCurve(.643f,.885f,.631f,.933f,.616f,.938f)
     }
     private val shelfGlint = Path().apply {
-        m(.023f,.659f)
-        l(.124f,.659f)
-        c(.172f,.662f,.188f,.694f,.207f,.781f)
-        c(.225f,.865f,.236f,.929f,.243f,.934f)
+        shelfMove(.023f,.659f)
+        shelfLine(.124f,.659f)
+        shelfCurve(.172f,.662f,.188f,.694f,.207f,.781f)
+        shelfCurve(.225f,.865f,.236f,.929f,.243f,.934f)
     }
     private val lowerRail = Path().apply {
         m(.025f,.929f)
@@ -117,6 +124,12 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         l(.071f,.961f)
         c(.044f,.961f,.030f,.948f,.025f,.929f)
         close()
+    }
+    private val lowerRailGlint = Path().apply {
+        m(.025f,.932f)
+        c(.040f,.949f,.088f,.954f,.152f,.953f)
+        l(.921f,.953f)
+        c(.955f,.953f,.972f,.943f,.981f,.917f)
     }
     private val finish = LinearGradient(x(.69f),y(.12f),x(.91f),y(.94f),
         intArrayOf(0xff23201e.toInt(),0xff151414.toInt(),0xff090a0b.toInt(),0xff171411.toInt()),
@@ -149,6 +162,10 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
     private val outerSilver = LinearGradient(x(.06f),0f,x(.72f),h,
         intArrayOf(0xff6b6a71.toInt(),0xffd4d2d8.toInt(),0xff342f2b.toInt(),0xff9d9091.toInt()),
         floatArrayOf(0f,.17f,.67f,1f),Shader.TileMode.CLAMP)
+    private val lowerSilver = LinearGradient(x(.024f),0f,x(.981f),0f,
+        intArrayOf(0xff544944.toInt(),0xffecdcc0.toInt(),0xffdec3a0.toInt(),
+            0xff8e7661.toInt(),0xfff0dfcb.toInt(),0xff61524a.toInt()),
+        floatArrayOf(0f,.13f,.39f,.70f,.96f,1f),Shader.TileMode.CLAMP)
     private val innerWarm = LinearGradient(x(.16f),0f,x(.37f),h,
         intArrayOf(0xffab9476.toInt(),0xff5b4a3a.toInt(),0xff302620.toInt(),0xffd1b08c.toInt()),
         floatArrayOf(0f,.25f,.58f,1f),Shader.TileMode.CLAMP)
@@ -193,6 +210,9 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         paint.shader = outerSilver
         paint.strokeWidth = y(.0070f)
         canvas.drawPath(case,paint)
+        paint.shader = lowerSilver
+        paint.strokeWidth = y(.0037f)
+        canvas.drawPath(lowerRailGlint,paint)
         paint.shader = innerWarm
         paint.strokeWidth = y(.0046f)
         canvas.drawPath(seating,paint)

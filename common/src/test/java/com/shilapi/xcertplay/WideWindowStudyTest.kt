@@ -88,8 +88,11 @@ class WideWindowStudyTest {
                 mark.textAlign = Paint.Align.RIGHT
                 canvas.drawText("Sample map",.987f*w,.992f*h,mark)
                 val rendered = provider.copy(Bitmap.Config.ARGB_8888,true)
+                val withoutDirections = provider.copy(Bitmap.Config.ARGB_8888,true)
+                val priorDirections = ClusterThemeStore.directionsCard(app)
                 try {
-                    ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO).apply {
+                    ClusterThemeStore.setDirectionsCard(app,false)
+                    val view = ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO).apply {
                         layout(0,0,w,h)
                         setMapWindow(theme.projectionWindow)
                         setSnapshot(GwmVehicleData.Snapshot(72f,"D",null,null,null,SystemClock.elapsedRealtime()))
@@ -97,8 +100,18 @@ class WideWindowStudyTest {
                             remainingSeconds=2520L,remainingMeters=38000L,arrivalEpochSeconds=1_800_012_000L))
                         setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Demo Track",
                             artist="Sample Artist",durationMillis=260_000L,elapsedMillis=156_000L),null))
-                        draw(Canvas(rendered))
+                        draw(Canvas(withoutDirections))
                     }
+                    ClusterThemeStore.setDirectionsCard(app,true)
+                    view.draw(Canvas(rendered))
+                    val fit = RoadbookDashboard.fit(w.toFloat(),h.toFloat())
+                    val changedEtaPixels = ((fit.top+.105f*fit.height).toInt()
+                        until (fit.top+.323f*fit.height).toInt()).sumOf { y ->
+                        ((.747f*w).toInt() until (.967f*w).toInt()).count { x ->
+                            withoutDirections.getPixel(x,y) != rendered.getPixel(x,y)
+                        }
+                    }
+                    assertTrue("The native screenshot must exercise enabled live guidance", changedEtaPixels > 40)
                     for ((left,top,right,bottom) in listOf(
                         floatArrayOf(.456f,.760f,.484f,.802f),floatArrayOf(.90f,.965f,.999f,.999f)
                     )) {
@@ -111,6 +124,8 @@ class WideWindowStudyTest {
                         assertTrue(rendered.compress(Bitmap.CompressFormat.PNG,100,it))
                     }
                 } finally {
+                    ClusterThemeStore.setDirectionsCard(app,priorDirections)
+                    withoutDirections.recycle()
                     rendered.recycle()
                 }
             } finally {
@@ -665,7 +680,7 @@ class WideWindowStudyTest {
                     val fit = RoadbookDashboard.fit(w.toFloat(),h.toFloat())
                     fun caseY(y: Float) = (fit.top + fit.height * y) / h
                     unchanged(turnOnly, empty, .746f, caseY(.072f), .972f, caseY(.473f))
-                    unchanged(active, turnOnly, .707f, caseY(.476f), .972f, caseY(.929f))
+                    unchanged(active, turnOnly, .685f, caseY(.476f), .972f, caseY(.929f))
                     unchanged(active, backdrop, .26f, .16f, .60f, .899f) // centre route
                     unchanged(active, backdrop, .77f, .959f, .995f, .998f) // outer provider edge, not a physical attribution claim
                     assertNotEquals(pixel(backdrop,.065f,.827f), pixel(active,.065f,.827f)) // approved contour cuts the speed shelf

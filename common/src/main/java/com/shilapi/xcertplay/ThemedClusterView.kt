@@ -2166,9 +2166,9 @@ internal class ThemedClusterView(
     private fun drawRoadbookReadings(canvas: Canvas, w: Float, h: Float, top: Float,
         showMusic: Boolean, showGuidance: Boolean) {
         val speed = currentRoadSpeed()
-        studioText(canvas, speed, .126f * w, .875f * h, .205f * h,
-            weight = 400, width = .103f * w, align = Paint.Align.RIGHT)
-        studioText(canvas, "km/h", .137f * w, .850f * h, .070f * h, theme.secondary,
+        studioText(canvas, speed, .126f * w, .855f * h, .205f * h,
+            weight = 425, width = .103f * w, align = Paint.Align.RIGHT)
+        studioText(canvas, "km/h", .137f * w, .832f * h, .070f * h, theme.secondary,
             weight = 400, width = .059f * w)
 
         val x = .747f * w
@@ -2201,7 +2201,7 @@ internal class ThemedClusterView(
                 if (period.isNotEmpty()) studioText(canvas, period, x + (mainWidth + gap) * ratio,
                     .296f * h, periodSize * ratio, weight = 400, width = suffixWidth * ratio + 1f)
                 if (remaining.isNotEmpty()) {
-                    line.color = 0xff50443a.toInt()
+                    line.color = 0xff6b5c51.toInt()
                     line.strokeWidth = .0023f * h
                     canvas.drawLine(.721f * w, .376f * h, right, .376f * h, line)
                     val splitX = x + (right - x) * .59f
@@ -2226,22 +2226,22 @@ internal class ThemedClusterView(
         }
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
             line.shader = null
-            line.color = 0xff605143.toInt()
+            line.color = 0xff786758.toInt()
             line.strokeWidth = .003f * h
-            canvas.drawLine(.708f * w, .579f * h, right, .579f * h, line)
-            val media = RectF(.696f * w, .601f * h, right, .930f * h)
+            canvas.drawLine(.708f * w, .565f * h, right, .565f * h, line)
+            val media = RectF(.687f * w, .583f * h, right, .930f * h)
             noteMusic(RectF(media).apply { offset(0f,top) })
             val art = minOf(.29f * h, .082f * w)
             studioAlbum(canvas, RectF(media.left, media.top, media.left + art, media.top + art), .026f * h)
             val start = media.left + art + .017f * w
             music.info.title?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .688f * h, .068f * h, weight = 400, width = right - start)
+                studioText(canvas, it, start, .673f * h, .068f * h, weight = 400, width = right - start)
             }
             music.info.artist?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .753f * h, .052f * h, theme.secondary, weight = 400, width = right - start)
+                studioText(canvas, it, start, .735f * h, .052f * h, theme.secondary, weight = 400, width = right - start)
             }
             progress()?.let { played ->
-                val y = .843f * h
+                val y = .825f * h
                 val timeSize = .041f * h
                 val duration = music.info.durationMillis
                 val timing = duration?.takeIf { it > 0L }?.let {
