@@ -2152,9 +2152,9 @@ internal class ThemedClusterView(
         roadbookShell?.draw(canvas)
 
         val speed = currentRoadSpeed()
-        studioText(canvas, speed, .121f * w, .865f * h, .159f * h,
-            weight = 470, width = .083f * w, align = Paint.Align.RIGHT)
-        studioText(canvas, "km/h", .131f * w, .844f * h, .053f * h, theme.secondary,
+        studioText(canvas, speed, .134f * w, .863f * h, .189f * h,
+            weight = 450, width = .103f * w, align = Paint.Align.RIGHT)
+        studioText(canvas, "km/h", .144f * w, .844f * h, .064f * h, theme.secondary,
             weight = 440, width = .059f * w)
 
         val x = .747f * w
@@ -2188,8 +2188,8 @@ internal class ThemedClusterView(
                     .296f * h, periodSize * ratio, weight = 440, width = suffixWidth * ratio + 1f)
                 if (remaining.isNotEmpty()) {
                     line.color = 0xff50443a.toInt()
-                    line.strokeWidth = .0016f * h
-                    canvas.drawLine(x, .376f * h, right, .376f * h, line)
+                    line.strokeWidth = .0023f * h
+                    canvas.drawLine(.721f * w, .376f * h, right, .376f * h, line)
                     val splitX = x + (right - x) * .59f
                     studioText(canvas, remaining.first(), x, .448f * h, .05f * h, theme.secondary,
                         width = if (remaining.size == 1) right - x else splitX - x - .015f * h)
@@ -2214,21 +2214,21 @@ internal class ThemedClusterView(
             line.shader = null
             line.color = 0xff605143.toInt()
             line.strokeWidth = .003f * h
-            canvas.drawLine(x, .595f * h, right, .595f * h, line)
-            val media = RectF(.696f * w, .619f * h, right, .930f * h)
+            canvas.drawLine(.708f * w, .579f * h, right, .579f * h, line)
+            val media = RectF(.696f * w, .601f * h, right, .930f * h)
             noteMusic(media)
             val art = minOf(.29f * h, .082f * w)
             studioAlbum(canvas, RectF(media.left, media.top, media.left + art, media.top + art), .026f * h)
             val start = media.left + art + .017f * w
             music.info.title?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .699f * h, .054f * h, weight = 480, width = right - start)
+                studioText(canvas, it, start, .688f * h, .062f * h, weight = 480, width = right - start)
             }
             music.info.artist?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .765f * h, .042f * h, theme.secondary, width = right - start)
+                studioText(canvas, it, start, .753f * h, .049f * h, theme.secondary, width = right - start)
             }
             progress()?.let { played ->
                 val y = .843f * h
-                val timeSize = .029f * h
+                val timeSize = .033f * h
                 val duration = music.info.durationMillis
                 val timing = duration?.takeIf { it > 0L }?.let {
                     fun clock(millis: Long): String {

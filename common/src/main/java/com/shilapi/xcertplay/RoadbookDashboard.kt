@@ -83,6 +83,28 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         l(.018f,.675f)
         close()
     }
+    private val shoulderGlint = Path().apply {
+        m(.722f,.042f)
+        c(.707f,.054f,.699f,.095f,.692f,.150f)
+        c(.677f,.273f,.661f,.561f,.643f,.777f)
+        c(.636f,.872f,.630f,.930f,.613f,.937f)
+    }
+    private val shelfGlint = Path().apply {
+        m(.023f,.659f)
+        l(.124f,.659f)
+        c(.172f,.662f,.188f,.694f,.207f,.781f)
+        c(.225f,.865f,.236f,.929f,.243f,.934f)
+    }
+    private val lowerRail = Path().apply {
+        m(.025f,.929f)
+        c(.038f,.939f,.084f,.947f,.157f,.946f)
+        l(.921f,.946f)
+        c(.955f,.946f,.970f,.940f,.982f,.914f)
+        c(.972f,.940f,.958f,.961f,.922f,.961f)
+        l(.071f,.961f)
+        c(.044f,.961f,.030f,.948f,.025f,.929f)
+        close()
+    }
     private val finish = LinearGradient(x(.69f),y(.12f),x(.91f),y(.94f),
         intArrayOf(0xff23201e.toInt(),0xff151414.toInt(),0xff090a0b.toInt(),0xff171411.toInt()),
         floatArrayOf(0f,.26f,.74f,1f),Shader.TileMode.CLAMP)
@@ -99,6 +121,15 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
     private val shelfFinish = LinearGradient(0f,y(.649f),0f,y(.936f),
         intArrayOf(0xffd9bf9b.toInt(),0xff8d7760.toInt(),0xff3b2c22.toInt(),0xff120f0e.toInt()),
         floatArrayOf(0f,.23f,.65f,1f),Shader.TileMode.CLAMP)
+    private val railFinish = LinearGradient(0f,y(.929f),0f,y(.961f),
+        intArrayOf(0xff171311.toInt(),0xff2c221b.toInt(),0xffbea17f.toInt(),0xff534438.toInt()),
+        floatArrayOf(0f,.53f,.76f,1f),Shader.TileMode.CLAMP)
+    private val warmReflection = LinearGradient(0f,y(.041f),0f,y(.943f),
+        intArrayOf(0xffefdcc0.toInt(),0xffb6a086.toInt(),0xff645143.toInt(),0xff392c24.toInt()),
+        floatArrayOf(0f,.34f,.76f,1f),Shader.TileMode.CLAMP)
+    private val shelfReflection = LinearGradient(x(.018f),y(.659f),x(.244f),y(.894f),
+        intArrayOf(0xffbba68b.toInt(),0xffede0c7.toInt(),0xff6e5746.toInt(),0xff332720.toInt()),
+        floatArrayOf(0f,.48f,.76f,1f),Shader.TileMode.CLAMP)
     private val outerSilver = LinearGradient(x(.06f),0f,x(.72f),h,
         intArrayOf(0xff6b6a71.toInt(),0xffd4d2d8.toInt(),0xff342f2b.toInt(),0xff9d9091.toInt()),
         floatArrayOf(0f,.17f,.67f,1f),Shader.TileMode.CLAMP)
@@ -127,7 +158,15 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         canvas.drawPath(shoulder,paint)
         paint.shader = shelfFinish
         canvas.drawPath(shelfLip,paint)
+        paint.shader = railFinish
+        canvas.drawPath(lowerRail,paint)
         paint.style = Paint.Style.STROKE
+        paint.shader = warmReflection
+        paint.strokeWidth = y(.0036f)
+        canvas.drawPath(shoulderGlint,paint)
+        paint.shader = shelfReflection
+        paint.strokeWidth = y(.0037f)
+        canvas.drawPath(shelfGlint,paint)
         paint.shader = null
         paint.color = 0xff202024.toInt()
         paint.strokeWidth = y(.012f)
