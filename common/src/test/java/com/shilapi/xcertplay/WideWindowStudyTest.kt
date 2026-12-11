@@ -39,7 +39,7 @@ class WideWindowStudyTest {
         }
         val canvas = Canvas(panel)
         try {
-            ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),DiConnectViews.MapWindow.FULL)
+            ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),theme.projectionWindow)
             ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true).apply {
                 layout(0,0,w,h)
                 setSnapshot(GwmVehicleData.Snapshot(72f,"D",null,null,null,SystemClock.elapsedRealtime()))
@@ -74,7 +74,7 @@ class WideWindowStudyTest {
                 val canvas = Canvas(provider)
                 // Test fixture only. Use the same sample backdrop as the gallery-sized app capture,
                 // then add obvious synthetic visibility targets without reading vehicle or map data.
-                ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),DiConnectViews.MapWindow.FULL)
+                ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),theme.projectionWindow)
                 val point = (.47f * w).toInt() to (.78f * h).toInt()
                 val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(203,241,255) }
                 canvas.drawPath(Path().apply {
@@ -86,7 +86,7 @@ class WideWindowStudyTest {
                 },mark)
                 mark.textSize = .021f*h
                 mark.textAlign = Paint.Align.RIGHT
-                canvas.drawText("Sample map",.987f*w,.992f*h,mark)
+                canvas.drawText("Sample map",.580f*w,.800f*h,mark)
                 val rendered = provider.copy(Bitmap.Config.ARGB_8888,true)
                 val withoutDirections = provider.copy(Bitmap.Config.ARGB_8888,true)
                 val priorDirections = ClusterThemeStore.directionsCard(app)
@@ -112,7 +112,7 @@ class WideWindowStudyTest {
                     }
                     assertTrue("The native screenshot must exercise enabled live guidance", changedEtaPixels > 40)
                     for ((left,top,right,bottom) in listOf(
-                        floatArrayOf(.456f,.760f,.484f,.802f),floatArrayOf(.90f,.965f,.999f,.999f)
+                        floatArrayOf(.456f,.760f,.484f,.802f),floatArrayOf(.505f,.779f,.586f,.806f)
                     )) {
                         for (y in (h*top).toInt() until (h*bottom).toInt())
                             for (x in (w*left).toInt() until (w*right).toInt())
@@ -138,16 +138,34 @@ class WideWindowStudyTest {
         val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.ROADBOOK))
         val output = File("build/reports/gwm-cluster/wide-map-study").apply { mkdirs() }
         for ((w, h) in listOf(1920 to 720, 960 to 360)) {
-            assertEquals(DiConnectViews.MapWindow.FULL, theme.projectionWindow)
-            assertEquals(w to h, theme.projectionWindow.contentSize(w,h))
+            val window = theme.projectionWindow
+            val bounds = window.pixels(w,h)
+            assertTrue(window.valid && !window.full)
+            assertTrue(bounds.right in (.74f*w).toInt()..(.76f*w).toInt())
+            val safe = requireNotNull(window.safeContent)
+            assertTrue(safe.valid)
+            val rect = android.graphics.RectF(
+                bounds.left + bounds.width * safe.left / 100f,
+                bounds.top + bounds.height * safe.top / 100f,
+                bounds.right - bounds.width * safe.right / 100f,
+                bounds.bottom - bounds.height * safe.bottom / 100f)
+            val opening = android.graphics.Region().apply {
+                setPath(RoadbookDashboard(w.toFloat(),h.toFloat()).opening,
+                    android.graphics.Region(0,0,w,h))
+            }
+            for (y in rect.top.toInt() until rect.bottom.toInt()) {
+                assertTrue("Safe map content must fit under the sweep",
+                    opening.contains(rect.left.toInt(),y) && opening.contains(rect.right.toInt(),y))
+            }
             val mapLayer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val chromeLayer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val fitted = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             try {
                 // A uniform test layer, not an imitation of the real provider map.
                 val providerPixel = Color.rgb(25, 76, 105)
-                // Even behind the shelf and the information panel, the provider is uncut.
-                Canvas(mapLayer).drawColor(providerPixel)
+                // Draw just the requested rectangular map, with no simulated signal beyond its bounds.
+                Canvas(mapLayer).drawRect(android.graphics.Rect(bounds.left,bounds.top,bounds.right,bounds.bottom),
+                    Paint().apply { color = providerPixel })
                 ThemedClusterView(app, theme, ClusterConnection.ANDROID_AUTO).apply {
                     layout(0, 0, w, h)
                     setMapWindow(theme.projectionWindow)
@@ -159,24 +177,24 @@ class WideWindowStudyTest {
                 }
                 fun at(bitmap: Bitmap, x: Float, y: Float) =
                     bitmap.getPixel((x * w).toInt(), (y * h).toInt())
-                for ((x, y) in listOf(.42f to .48f, .60f to .85f, .33f to .070f, .95f to .970f)) {
+                for ((x, y) in listOf(.42f to .48f, .60f to .85f, .33f to .070f, .56f to .800f)) {
                     assertEquals(providerPixel, at(mapLayer, x, y))
                     assertEquals(Color.TRANSPARENT, at(chromeLayer, x, y))
                     assertEquals(providerPixel, at(fitted, x, y))
                 }
                 // Neither the top nor the bottom should reveal a horizontal strip of map.
-                for ((x,y) in listOf(.42f to .006f,.42f to .985f,.08f to .985f,.82f to .985f)) {
+                for ((x,y) in listOf(.42f to .006f,.42f to .985f,.08f to .985f,.82f to .985f,.95f to .985f)) {
                     assertEquals(255, Color.alpha(at(chromeLayer,x,y)))
                     assertNotEquals(providerPixel,at(fitted,x,y))
                 }
                 val shelfX = .058f
                 val shelfY = .843f
                 assertEquals(providerPixel, at(mapLayer, shelfX, shelfY))
-                assertEquals(providerPixel, at(mapLayer, .88f, .50f))
+                assertEquals(Color.TRANSPARENT, at(mapLayer, .88f, .50f))
                 assertEquals(255, Color.alpha(at(chromeLayer, .88f, .50f)))
                 assertEquals(255, Color.alpha(at(chromeLayer, shelfX, shelfY)))
                 assertEquals(at(chromeLayer, shelfX, shelfY), at(fitted, shelfX, shelfY))
-                for ((name, bitmap) in listOf("provider-full" to mapLayer,
+                for ((name, bitmap) in listOf("provider-window" to mapLayer,
                     "chrome-transparent" to chromeLayer, "combined" to fitted)) {
                     File(output, "roadbook-layer-$name-$w.png").outputStream().use {
                         assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
@@ -520,7 +538,7 @@ class WideWindowStudyTest {
                 ClusterThemes.SILVERGLASS to "silverglass", ClusterThemes.ONE_DRIVE to "one-drive")) {
                 val theme = ClusterThemes.byId(id)!!
                 val aperture = theme.projectionWindow
-                assertTrue(aperture.valid && (aperture.full == (id == ClusterThemes.ROADBOOK)))
+                assertTrue(aperture.valid && !aperture.full)
                 assertTrue(theme.availableFor(ClusterConnection.ANDROID_AUTO))
                 assertTrue(!theme.availableFor(ClusterConnection.CARPLAY))
                 val bounds = aperture.pixels(w,h)
@@ -592,7 +610,7 @@ class WideWindowStudyTest {
                         differentAt?.let { "${bounds.left + it % bounds.width},${bounds.top + it / bounds.width}" },
                         differentAt == null)
                     if (id == ClusterThemes.ROADBOOK) {
-                        // The route and exterior provider remain untouched by the foreground fit.
+                        // The protected centre route stays untouched inside the resized provider.
                         unchanged(frame, backdrop, .26f, .16f, .60f, .899f)
                         unchanged(frame, backdrop, .26f, .050f, .60f, .087f)
                     } else if (shape != null) {
@@ -601,7 +619,7 @@ class WideWindowStudyTest {
                 }
                 unchanged(unmatched,route,0f,0f,1f,1f)
                 // Compare against the same neutral chrome without readings.
-                unchanged(active,empty,.015f,if (id == ClusterThemes.ROADBOOK) .874f else .77f,.215f,.96f)
+                unchanged(active,empty,.015f,if (id == ClusterThemes.ROADBOOK) .834f else .77f,.215f,.96f)
                 unchanged(active,empty,.448f,.885f,.577f,.96f)
                 val (dockX,dockY) = when (id) {
                     ClusterThemes.PANORAMA_GT -> .241f to .753f
@@ -625,7 +643,7 @@ class WideWindowStudyTest {
                     unchanged(turnOnly, empty, .746f, .072f, .972f, .473f)
                     unchanged(active, turnOnly, .685f, .476f, .972f, .929f)
                     unchanged(active, backdrop, .26f, .16f, .60f, .899f) // centre route
-                    unchanged(active, backdrop, .90f, .965f, .995f, .998f) // outer provider edge, not a physical attribution claim
+                    assertEquals(Color.rgb(8,8,9),pixel(active,.95f,.980f)) // no exposed outside provider slot
                     assertNotEquals(pixel(backdrop,.065f,.827f), pixel(active,.065f,.827f)) // approved contour cuts the speed shelf
                     assertTrue((.225f*h).toInt().until((.415f*h).toInt()).any { y ->
                         (.755f*w).toInt().until((.972f*w).toInt()).any { x ->

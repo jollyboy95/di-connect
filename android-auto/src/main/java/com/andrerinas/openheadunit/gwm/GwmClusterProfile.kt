@@ -5,6 +5,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
 import com.andrerinas.openheadunit.App
+import com.andrerinas.openheadunit.DiConnectViews
 import com.andrerinas.openheadunit.hud.ClusterMapConfig
 
 /**
@@ -77,14 +78,16 @@ internal object GwmClusterProfile {
             w = contentW
             h = contentH
         }
-        return profile(w, h, ClusterMapConfig.Detail.of(settings.clusterMapDetail), 0, 0, declaredExperiment)
+        return profile(w, h, ClusterMapConfig.Detail.of(settings.clusterMapDetail), 0, 0, declaredExperiment, window.safeContent)
     }
 
     /**
      * @param panelWidth size of the selected cluster display, or 0 when it is not present yet
      * (then the H7's 8:3 panel is assumed).
      */
-    fun profile(panelWidth: Int, panelHeight: Int, detail: ClusterMapConfig.Detail, markerX: Int, markerY: Int, experiment: GwmMapExperiments.Mode = GwmMapExperiments.Mode.CURRENT): ClusterMapConfig.Profile {
+    fun profile(panelWidth: Int, panelHeight: Int, detail: ClusterMapConfig.Detail, markerX: Int, markerY: Int,
+        experiment: GwmMapExperiments.Mode = GwmMapExperiments.Mode.CURRENT,
+        safeContent: DiConnectViews.MapWindow.SafeContent? = null): ClusterMapConfig.Profile {
         val size = if (experiment == GwmMapExperiments.Mode.STOCK_STREAM) ClusterMapConfig.Size.LARGE else ClusterMapConfig.Size.NORMAL
         val pw = if (panelWidth > 0 && panelHeight > 0) panelWidth else ClusterMapConfig.PANEL_WIDTH
         val ph = if (panelWidth > 0 && panelHeight > 0) panelHeight else ClusterMapConfig.PANEL_HEIGHT
@@ -106,15 +109,17 @@ internal object GwmClusterProfile {
             contentHeight = contentHeight,
             density = if (experiment == GwmMapExperiments.Mode.STOCK_STREAM || experiment == GwmMapExperiments.Mode.STOCK_DPI) 160 else detail.dpi,
             contentInsets = GwmMapExperiments.insets(experiment, contentWidth, contentHeight,
-                insets(contentWidth, contentHeight, markerX, markerY)),
+                insets(contentWidth, contentHeight, markerX, markerY, safeContent)),
         )
     }
 
-    fun insets(contentWidth: Int, contentHeight: Int, markerX: Int, markerY: Int): ClusterMapConfig.Insets {
+    fun insets(contentWidth: Int, contentHeight: Int, markerX: Int, markerY: Int,
+        safeContent: DiConnectViews.MapWindow.SafeContent? = null): ClusterMapConfig.Insets {
         val dx = markerX.coerceIn(ClusterMapConfig.HORIZONTAL_STEPS) * STEP
         val dy = markerY.coerceIn(ClusterMapConfig.VERTICAL_STEPS) * STEP
-        val (left, right) = shift(SAFE_LEFT, SAFE_RIGHT, dx)
-        val (top, bottom) = shift(SAFE_TOP, SAFE_BOTTOM, dy)
+        val safe = safeContent?.takeIf { it.valid }
+        val (left, right) = shift(safe?.left ?: SAFE_LEFT, safe?.right ?: SAFE_RIGHT, dx)
+        val (top, bottom) = shift(safe?.top ?: SAFE_TOP, safe?.bottom ?: SAFE_BOTTOM, dy)
         return ClusterMapConfig.Insets(
             top = contentHeight * top / 100,
             bottom = contentHeight * bottom / 100,

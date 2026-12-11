@@ -67,6 +67,19 @@ class GwmClusterProfileTest {
         assertTrue(720 - i.bottom <= (720 * 0.76).toInt())
     }
 
+    @Test fun `a theme can use its own inset hints without changing the default profile`() {
+        val safe = com.andrerinas.openheadunit.DiConnectViews.MapWindow.SafeContent(34, 28, 22, 16)
+        val p = GwmClusterProfile.profile(1428, 669, ClusterMapConfig.Detail.NORMAL, 0, 0,
+            safeContent = safe)
+        val insets = p.contentInsets
+        assertEquals(p.contentWidth * 34 / 100, insets.left)
+        assertEquals(p.contentWidth * 22 / 100, insets.right)
+        assertEquals(p.contentHeight * 28 / 100, insets.top)
+        assertEquals(p.contentHeight * 16 / 100, insets.bottom)
+        assertEquals(p.contentWidth * 6 / 100,
+            GwmClusterProfile.profile(1428, 669, ClusterMapConfig.Detail.NORMAL, 0, 0).contentInsets.right)
+    }
+
     @Test fun `marker steps move the safe area without shrinking it`() {
         val (left, right) = GwmClusterProfile.shift(31, 25, 10)
         assertEquals(41, left)

@@ -67,13 +67,19 @@ object DiConnectViews {
 
     /** Where the cluster map goes, as fractions of its panel (0–1 is the whole panel). */
     data class MapWindow(val left: Float, val right: Float, val top: Float = 0f, val bottom: Float = 1f,
-                         val contour: Contour = Contour.RECTANGULAR) {
+                         val contour: Contour = Contour.RECTANGULAR,
+                         val safeContent: SafeContent? = null) {
         enum class Contour { RECTANGULAR, JUNCTION }
+        /** Optional existing projection inset hints, in whole percent of this map window. */
+        data class SafeContent(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+            val valid: Boolean get() = listOf(left,top,right,bottom).all { it in 0..90 } &&
+                left + right <= 90 && top + bottom <= 90
+        }
         val width: Float get() = right - left
         val height: Float get() = bottom - top
         val full: Boolean get() = this == FULL
         val valid: Boolean get() = width in .2f..1f && height in .5f..1f &&
-            left >= 0f && right <= 1f && top >= 0f && bottom <= 1f
+            left >= 0f && right <= 1f && top >= 0f && bottom <= 1f && safeContent?.valid != false
         // Use one rounding rule for declared content, attached texture, and overlay bounds.
         data class Pixels(val left: Int, val top: Int, val width: Int, val height: Int) {
             val right: Int get() = left + width

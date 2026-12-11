@@ -2141,7 +2141,7 @@ internal class ThemedClusterView(
     private var roadbookShell: RoadbookDashboard? = null
     private var roadbookSize = 0L
 
-    /** The provider stays full-screen; the sculpted shell is entirely in the foreground. */
+    /** The full-screen shell sits in front of Roadbook’s dedicated smaller live map. */
     private fun drawRoadbook(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         if (!preview && attachedMapWindow != theme.projectionWindow) return
         val size = width.toLong().shl(32) or height.toLong()
@@ -2155,10 +2155,12 @@ internal class ThemedClusterView(
 
     private fun drawRoadbookReadings(canvas: Canvas, w: Float, h: Float,
         showMusic: Boolean, showGuidance: Boolean) {
+        // Fit positions to the full H7 bezel, but don't stretch the artwork's lettering with it.
+        val opticalH = minOf(h,w / 3.15f)
         val speed = currentRoadSpeed()
-        studioText(canvas, speed, .126f * w, .855f * h, .205f * h,
-            weight = 425, width = .103f * w, align = Paint.Align.RIGHT)
-        studioText(canvas, "km/h", .137f * w, .832f * h, .070f * h, theme.secondary,
+        studioText(canvas, speed, .126f * w, .802f * h, .188f * opticalH,
+            weight = 400, width = .103f * w, align = Paint.Align.RIGHT)
+        studioText(canvas, "km/h", .137f * w, .782f * h, .062f * opticalH, theme.secondary,
             weight = 400, width = .059f * w)
 
         val x = .747f * w
@@ -2172,14 +2174,14 @@ internal class ThemedClusterView(
                 if (clock != null) {
                     val eta = if (Locale.getDefault().language == "en") "ETA"
                         else context.getString(R.string.settings_gwm_hud_arrival)
-                    studioText(canvas, eta, x, .139f * h, .048f * h, theme.secondary, weight = 400, width = right - x)
+                    studioText(canvas, eta, x, .139f * h, .048f * opticalH, theme.secondary, weight = 400, width = right - x)
                 }
                 val split = if (clock != null) headline.lastIndexOf(' ') else -1
                 val digits = if (split > 0) headline.substring(0, split) else headline
-                val period = if (split > 0) headline.substring(split + 1) else ""
-                val mainSize = if (clock != null) .164f * h else .116f * h
-                val periodSize = .083f * h
-                val gap = if (period.isEmpty()) 0f else .026f * h
+                val period = if (split > 0) headline.substring(split + 1).lowercase(Locale.getDefault()) else ""
+                val mainSize = if (clock != null) .164f * opticalH else .116f * opticalH
+                val periodSize = .083f * opticalH
+                val gap = if (period.isEmpty()) 0f else .026f * opticalH
                 type(periodSize, theme.text, 400)
                 val suffixWidth = text.measureText(period)
                 type(mainSize, theme.text, 400)
@@ -2195,23 +2197,23 @@ internal class ThemedClusterView(
                     line.strokeWidth = .0023f * h
                     canvas.drawLine(.721f * w, .376f * h, right, .376f * h, line)
                     val splitX = x + (right - x) * .59f
-                    studioText(canvas, remaining.first(), x, .448f * h, .061f * h, theme.secondary, weight = 400,
+                    studioText(canvas, remaining.first(), x, .448f * h, .061f * opticalH, theme.secondary, weight = 400,
                         width = if (remaining.size == 1) right - x else splitX - x - .015f * h)
                     remaining.getOrNull(1)?.let {
                         canvas.drawLine(splitX, .409f * h, splitX, .451f * h, line)
                         val start = splitX + .032f * h
-                        studioText(canvas, it, start, .448f * h, .061f * h, theme.secondary, weight = 400,
+                        studioText(canvas, it, start, .448f * h, .061f * opticalH, theme.secondary, weight = 400,
                             width = right - start)
                     }
                 }
             }
             if (next.icon != 0 && next.distanceMeters >= 0) {
-                val icon = .075f * h
+                val icon = .075f * opticalH
                 nineArrow(canvas, next, RectF(x, .491f * h, x + icon, .491f * h + icon), theme.accent)
                 val detail = listOf(distanceLabel(next.distanceMeters), nineRoad(next)).filter { it.isNotBlank() }
                     .joinToString("  ·  ")
                 val detailX = x + icon + .009f * w
-                studioText(canvas, detail, detailX, .545f * h, .044f * h, width = right - detailX)
+                studioText(canvas, detail, detailX, .545f * h, .046f * opticalH, weight = 400, width = right - detailX)
             }
         }
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
@@ -2225,14 +2227,14 @@ internal class ThemedClusterView(
             studioAlbum(canvas, RectF(media.left, media.top, media.left + art, media.top + art), .026f * h)
             val start = media.left + art + .017f * w
             music.info.title?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .673f * h, .068f * h, weight = 400, width = right - start)
+                studioText(canvas, it, start, .673f * h, .068f * opticalH, weight = 400, width = right - start)
             }
             music.info.artist?.takeIf { it.isNotBlank() }?.let {
-                studioText(canvas, it, start, .735f * h, .052f * h, theme.secondary, weight = 400, width = right - start)
+                studioText(canvas, it, start, .735f * h, .052f * opticalH, theme.secondary, weight = 400, width = right - start)
             }
             progress()?.let { played ->
                 val y = .825f * h
-                val timeSize = .041f * h
+                val timeSize = .043f * opticalH
                 val duration = music.info.durationMillis
                 val timing = duration?.takeIf { it > 0L }?.let {
                     fun clock(millis: Long): String {
@@ -2245,14 +2247,14 @@ internal class ThemedClusterView(
                 val timeWidth = timing?.let { text.measureText(it) + .022f * h } ?: 0f
                 val showTiming = timing != null && right - start - timeWidth >= .098f * h
                 val trackRight = if (showTiming) right - timeWidth else right
-                line.strokeWidth = .008f * h
+                line.strokeWidth = .008f * opticalH
                 line.color = withAlpha(theme.text, 67)
                 canvas.drawLine(start, y, trackRight, y, line)
                 line.color = theme.accent
                 val end = start + (trackRight - start) * played
                 canvas.drawLine(start, y, end, y, line)
                 fill.color = theme.text
-                canvas.drawCircle(end, y, .014f * h, fill)
+                canvas.drawCircle(end, y, .014f * opticalH, fill)
                 if (showTiming && timing != null) studioText(canvas, timing, right, y + .009f * h,
                     timeSize, theme.secondary, weight = 400, width = timeWidth, align = Paint.Align.RIGHT)
             }

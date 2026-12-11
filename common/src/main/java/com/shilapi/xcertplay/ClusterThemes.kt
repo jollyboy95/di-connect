@@ -103,7 +103,10 @@ internal data class ClusterTheme(
         val MATERIAL_MOTION_WINDOW = DiConnectViews.MapWindow(0f, .69f, .13f, .77f)
         val ONE_DRIVE_WINDOW = DiConnectViews.MapWindow(0f, .475f, .12f, .855f)
         val SILVERGLASS_WINDOW = DiConnectViews.MapWindow(.395f, 1f, .19f, .78f)
-        val ROADBOOK_WINDOW = DiConnectViews.MapWindow.FULL
+        // Cover the upper end of the sweep, but keep the provider off the instrument panel.
+        // The provider's existing inset hints keep important map content inside the clear opening.
+        val ROADBOOK_WINDOW = DiConnectViews.MapWindow(.005f, .749f, .020f, .950f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 34, top = 28, right = 22, bottom = 16))
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
         val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)
     }
