@@ -78,9 +78,9 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         l(.124f,.653f)
         c(.172f,.657f,.188f,.688f,.207f,.775f)
         c(.227f,.863f,.237f,.935f,.246f,.936f)
-        c(.229f,.943f,.217f,.865f,.199f,.787f)
-        c(.182f,.711f,.166f,.681f,.124f,.678f)
-        l(.018f,.675f)
+        c(.235f,.942f,.222f,.869f,.201f,.783f)
+        c(.185f,.705f,.168f,.672f,.124f,.668f)
+        l(.018f,.666f)
         close()
     }
     private val shoulderGlint = Path().apply {
@@ -172,7 +172,7 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         paint.strokeWidth = y(.012f)
         canvas.drawPath(case,paint)
         paint.shader = outerSilver
-        paint.strokeWidth = y(.0055f)
+        paint.strokeWidth = y(.0070f)
         canvas.drawPath(case,paint)
         paint.shader = innerWarm
         paint.strokeWidth = y(.0046f)

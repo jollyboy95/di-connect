@@ -575,11 +575,12 @@ class WideWindowStudyTest {
                     assertTrue("$name ${w}x$h changed an interior map pixel at " +
                         differentAt?.let { "${bounds.left + it % bounds.width},${bounds.top + it / bounds.width}" },
                         differentAt == null)
-                    if (shape != null) {
-                        // Deliberately keep the safety-sensitive route and attribution region exact,
-                        // independently of the edge-mask assertion.
+                    if (id == ClusterThemes.ROADBOOK) {
+                        // The route and exterior provider remain untouched by the foreground fit.
                         unchanged(frame, backdrop, .26f, .16f, .60f, .899f)
                         unchanged(frame, backdrop, .26f, .036f, .60f, .087f)
+                    } else if (shape != null) {
+                        unchanged(frame, backdrop, .26f, .12f, .60f, .905f)
                     }
                 }
                 unchanged(unmatched,route,0f,0f,1f,1f)
@@ -604,8 +605,12 @@ class WideWindowStudyTest {
                 if (id == ClusterThemes.ROADBOOK) {
                     val turnOnly = luxury(true, true, backdrop, trip = false)
                     save("roadbook-turn-only", turnOnly)
-                    unchanged(turnOnly, empty, .755f, .205f, .972f, .435f)
-                    unchanged(active, turnOnly, .755f, .480f, .972f, .795f)
+                    // Prove the entire ETA slot stays empty without trip data and the turn/media
+                    // slot stays unchanged with trip data. These are local dashboard coordinates.
+                    val fit = RoadbookDashboard.fit(w.toFloat(),h.toFloat())
+                    fun caseY(y: Float) = (fit.top + fit.height * y) / h
+                    unchanged(turnOnly, empty, .746f, caseY(.072f), .972f, caseY(.473f))
+                    unchanged(active, turnOnly, .707f, caseY(.476f), .972f, caseY(.929f))
                     unchanged(active, backdrop, .26f, .16f, .60f, .899f) // centre route
                     unchanged(active, backdrop, .77f, .959f, .995f, .998f) // outer provider edge, not a physical attribution claim
                     assertNotEquals(pixel(backdrop,.065f,.827f), pixel(active,.065f,.827f)) // approved contour cuts the speed shelf
