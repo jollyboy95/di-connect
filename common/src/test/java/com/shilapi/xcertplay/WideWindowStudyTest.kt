@@ -104,9 +104,8 @@ class WideWindowStudyTest {
                     }
                     ClusterThemeStore.setDirectionsCard(app,true)
                     view.draw(Canvas(rendered))
-                    val fit = RoadbookDashboard.fit(w.toFloat(),h.toFloat())
-                    val changedEtaPixels = ((fit.top+.105f*fit.height).toInt()
-                        until (fit.top+.323f*fit.height).toInt()).sumOf { y ->
+                    val changedEtaPixels = ((.105f*h).toInt()
+                        until (.323f*h).toInt()).sumOf { y ->
                         ((.747f*w).toInt() until (.967f*w).toInt()).count { x ->
                             withoutDirections.getPixel(x,y) != rendered.getPixel(x,y)
                         }
@@ -164,6 +163,11 @@ class WideWindowStudyTest {
                     assertEquals(providerPixel, at(mapLayer, x, y))
                     assertEquals(Color.TRANSPARENT, at(chromeLayer, x, y))
                     assertEquals(providerPixel, at(fitted, x, y))
+                }
+                // Neither the top nor the bottom should reveal a horizontal strip of map.
+                for ((x,y) in listOf(.42f to .006f,.42f to .985f,.08f to .985f,.82f to .985f)) {
+                    assertEquals(255, Color.alpha(at(chromeLayer,x,y)))
+                    assertNotEquals(providerPixel,at(fitted,x,y))
                 }
                 val shelfX = .058f
                 val shelfY = .843f
@@ -514,7 +518,7 @@ class WideWindowStudyTest {
                 if (id == ClusterThemes.ROADBOOK) {
                     val opening = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
                     Canvas(opening).apply {
-                        clipPath(RoadbookDashboard.fit(w.toFloat(),h.toFloat()).opening(w.toFloat()))
+                        clipPath(RoadbookDashboard(w.toFloat(),h.toFloat()).opening)
                         drawColor(Color.WHITE)
                     }
                     try {
@@ -533,8 +537,8 @@ class WideWindowStudyTest {
                                 }
                             }
                             unchanged(frame,backdrop,.26f,.16f,.60f,.899f)
-                            unchanged(frame,backdrop,.26f,.036f,.60f,.087f)
-                            unchanged(frame,backdrop,.77f,.959f,.995f,.998f)
+                            unchanged(frame,backdrop,.26f,.050f,.60f,.087f)
+                            unchanged(frame,backdrop,.90f,.965f,.995f,.998f)
                         }
                     } finally {
                         opening.recycle()
@@ -562,10 +566,8 @@ class WideWindowStudyTest {
                 if (id == ClusterThemes.ROADBOOK) {
                     val turnOnly = luxury(true, true, backdrop, trip = false)
                     save("roadbook-turn-only", turnOnly)
-                    val fit = RoadbookDashboard.fit(w.toFloat(),h.toFloat())
-                    fun caseY(y: Float) = (fit.top + fit.height*y) / h
-                    unchanged(turnOnly, empty, .746f, caseY(.072f), .972f, caseY(.473f))
-                    unchanged(active, turnOnly, .685f, caseY(.476f), .972f, caseY(.929f))
+                    unchanged(turnOnly, empty, .746f, .072f, .972f, .473f)
+                    unchanged(active, turnOnly, .685f, .476f, .972f, .929f)
                     assertTrue((.225f*h).toInt().until((.415f*h).toInt()).any { y ->
                         (.755f*w).toInt().until((.972f*w).toInt()).any { x ->
                             active.getPixel(x,y) != turnOnly.getPixel(x,y)
