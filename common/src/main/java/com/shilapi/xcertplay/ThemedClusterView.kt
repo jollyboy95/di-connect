@@ -2254,12 +2254,12 @@ internal class ThemedClusterView(
                     // Their horizontal positions and the authored frame stay unchanged.
                     line.color = 0xff6b5c51.toInt()
                     line.strokeWidth = .0023f * h
-                    canvas.drawLine(.721f * w, .337f * h, right, .337f * h, line)
+                    canvas.drawLine(.721f * w, .317f * h, right, .317f * h, line)
                     val splitX = x + (right - x) * .59f
                     roadbookMetric(canvas, remaining.first(), x, .368f * h, .061f * h,
                         width = if (remaining.size == 1) right - x else splitX - x - .015f * h)
                     remaining.getOrNull(1)?.let {
-                        canvas.drawLine(splitX, .345f * h, splitX, .374f * h, line)
+                        canvas.drawLine(splitX, .329f * h, splitX, .370f * h, line)
                         val start = splitX + .032f * h
                         roadbookMetric(canvas, it, start, .368f * h, .061f * h,
                             width = right - start)
@@ -2280,8 +2280,14 @@ internal class ThemedClusterView(
                 val detailX = x + icon + .009f * w
                 // Leave the H7 status indicator's screen-space area free of app turn text.
                 val detailRight = .890f * w
-                roadbookText(canvas, detail, detailX, .545f * h, .046f * h,
-                    width = detailRight - detailX)
+                val available = detailRight - detailX
+                val detailSize = .046f * h
+                roadbookType(detailSize,theme.text)
+                // Ordinary street names stay whole; very long names still use the established ellipsis.
+                val fitScale = (available / text.measureText(detail).coerceAtLeast(1f))
+                    .coerceIn(.90f,1f)
+                roadbookText(canvas, detail, detailX, .545f * h, detailSize * fitScale,
+                    width = available)
             }
         }
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {

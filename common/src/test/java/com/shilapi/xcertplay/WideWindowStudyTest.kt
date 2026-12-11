@@ -221,6 +221,12 @@ class WideWindowStudyTest {
                         delta(.893f,.377f,.934f,.548f))
                     assertTrue("Keep real duration readable above the reserved area",
                         delta(.885f,.341f,.972f,.374f)>24)
+                    // Near the right edge, only the separator belongs in this narrow space
+                    // between headline and metrics. It must not run through the metric glyphs.
+                    assertTrue("Keep the ETA separator in the gap above journey metrics",
+                        delta(.936f,.314f,.970f,.321f)>10)
+                    assertEquals("No decorative line across the values at the edge",0,
+                        delta(.833f,.329f,.854f,.342f))
                     assertTrue("Retain turn detail to the left of the reserved area",
                         delta(.779f,.507f,.889f,.548f)>24)
                     File(output,"roadbook-native-long-turn-$w.png").outputStream().use {
