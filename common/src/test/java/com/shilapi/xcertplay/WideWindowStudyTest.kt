@@ -192,7 +192,7 @@ class WideWindowStudyTest {
         try {
             ClusterThemeStore.setDirectionsCard(app,true)
             for ((w,h) in listOf(1920 to 720,960 to 360)) {
-                fun capture(details: Boolean): Bitmap {
+                fun capture(details: Boolean, street: String = "Harbour Reserve Scenic Drive and Lookout"): Bitmap {
                     val panel = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
                     val canvas = Canvas(panel)
                     ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),theme.projectionWindow)
@@ -200,7 +200,7 @@ class WideWindowStudyTest {
                         layout(0,0,w,h)
                         setMapWindow(theme.projectionWindow)
                         setGuidance(if (details) ClusterTurnGuidance(3,0,350,
-                            "Harbour Reserve Scenic Drive and Lookout",
+                            street,
                             remainingSeconds=7020L,remainingMeters=38000L,arrivalText="16:52")
                         else ClusterTurnGuidance(0,0,-1,"",arrivalText="16:52"))
                         draw(canvas)
@@ -209,6 +209,8 @@ class WideWindowStudyTest {
                 }
                 val route = capture(true)
                 val eta = capture(false)
+                val ordinary = capture(true,"Harbour Road")
+                val alternate = capture(true,"Harbour Rock")
                 try {
                     fun delta(l: Float,t: Float,r: Float,b: Float) =
                         ((t*h).toInt() until (b*h).toInt()).sumOf { y ->
@@ -229,12 +231,21 @@ class WideWindowStudyTest {
                         delta(.833f,.329f,.854f,.342f))
                     assertTrue("Retain turn detail to the left of the reserved area",
                         delta(.779f,.507f,.889f,.548f)>24)
+                    // If the text were still ellipsised after "Harbour Ro", these would look identical.
+                    assertTrue("Ordinary street name must retain its distinguishing suffix",
+                        ((.505f*h).toInt() until (.550f*h).toInt()).any { y ->
+                            ((.78f*w).toInt() until (.892f*w).toInt()).any { x ->
+                                ordinary.getPixel(x,y) != alternate.getPixel(x,y)
+                            }
+                        })
                     File(output,"roadbook-native-long-turn-$w.png").outputStream().use {
                         assertTrue(route.compress(Bitmap.CompressFormat.PNG,100,it))
                     }
                 } finally {
                     route.recycle()
                     eta.recycle()
+                    ordinary.recycle()
+                    alternate.recycle()
                 }
             }
         } finally {

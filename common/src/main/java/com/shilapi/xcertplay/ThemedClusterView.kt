@@ -2275,9 +2275,9 @@ internal class ThemedClusterView(
             else if (next.icon != 0) nineArrow(canvas,next,iconBox,theme.accent)
             val distanceToTurn = next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
             val road = nineRoad(next).takeIf { it.isNotBlank() }
-            val detail = listOfNotNull(distanceToTurn,road).joinToString("  ·  ")
+            val detail = listOfNotNull(distanceToTurn,road).joinToString(" · ")
             if (detail.isNotEmpty()) {
-                val detailX = x + icon + .009f * w
+                val detailX = x + icon + .004f * w
                 // Leave the H7 status indicator's screen-space area free of app turn text.
                 val detailRight = .890f * w
                 val available = detailRight - detailX
