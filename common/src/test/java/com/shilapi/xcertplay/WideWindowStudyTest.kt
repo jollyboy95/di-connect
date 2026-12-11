@@ -8,6 +8,7 @@ import android.graphics.Rect
 import com.andrerinas.openheadunit.DiConnectViews
 import android.graphics.Path
 import android.os.SystemClock
+import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
 import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import java.io.File
@@ -150,7 +151,7 @@ class WideWindowStudyTest {
                 bounds.right - bounds.width * safe.right / 100f,
                 bounds.bottom - bounds.height * safe.bottom / 100f)
             val opening = android.graphics.Region().apply {
-                setPath(RoadbookDashboard(w.toFloat(),h.toFloat()).opening,
+                setPath(RoadbookDashboard.openingOnDisplay(w.toFloat(),h.toFloat()),
                     android.graphics.Region(0,0,w,h))
             }
             for (y in rect.top.toInt() until rect.bottom.toInt()) {
@@ -205,6 +206,60 @@ class WideWindowStudyTest {
                 chromeLayer.recycle()
                 fitted.recycle()
             }
+        }
+    }
+
+    @Test fun roadbookTypefaceIsPackagedAndDrawsCoreLiveLabels() {
+        val app = RuntimeEnvironment.getApplication()
+        val face = requireNotNull(androidx.core.content.res.ResourcesCompat.getFont(
+            app,R.font.roadbook_inter_display_regular))
+        val type = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = face
+            textSize = 44f
+            fontFeatureSettings = "'tnum'"
+        }
+        assertTrue(type.measureText("10:42 pm") > 0f)
+        assertEquals(type.measureText("111"),type.measureText("888"),.05f)
+        assertTrue(type.measureText("38 km left") > 0f)
+    }
+
+    @Test fun roadbookApprovedTrimAssetContainsOnlyStationaryDetails() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val inset = android.graphics.BitmapFactory.Options().apply { inScaled = false }
+        val trim = requireNotNull(android.graphics.BitmapFactory.decodeResource(
+            resources,R.drawable.roadbook_reference_trim,inset))
+        try {
+            assertEquals(1086,trim.width)
+            assertEquals(288,trim.height)
+            val pixels = IntArray(trim.width*trim.height)
+            trim.getPixels(pixels,0,trim.width,0,0,trim.width,trim.height)
+            val ink = pixels.count { Color.alpha(it) > 0 }
+            assertTrue("A decorative trim must never carry the whole concept bitmap",
+                ink in 1..(pixels.size / 10))
+            val protected = listOf(Rect(44,206,190,265),Rect(300,24,650,264),
+                Rect(804,28,1060,156),Rect(744,174,1063,263))
+            for (box in protected)
+                for (y in box.top until box.bottom)
+                    for (x in box.left until box.right)
+                        assertEquals("Source speed, map, trip and media must be absent at $x,$y",
+                            Color.TRANSPARENT,pixels[y*trim.width+x])
+        } finally {
+            trim.recycle()
+        }
+    }
+
+    @Test fun roadbookArtboardStretchesWithoutReflowingItsContour() {
+        val w = RoadbookDashboard.DESIGN_WIDTH
+        val h = RoadbookDashboard.DESIGN_HEIGHT
+        val reference = RoadbookDashboard.openingOnDisplay(w,h)
+        fun bounds(path: Path) = android.graphics.RectF().also { path.computeBounds(it,true) }
+        val ref = bounds(reference)
+        for ((pw,ph) in listOf(1920f to 720f,960f to 360f,1440f to 720f)) {
+            val actual = bounds(RoadbookDashboard.openingOnDisplay(pw,ph))
+            assertEquals(ref.left/w, actual.left/pw,.0001f)
+            assertEquals(ref.right/w, actual.right/pw,.0001f)
+            assertEquals(ref.top/h, actual.top/ph,.0001f)
+            assertEquals(ref.bottom/h, actual.bottom/ph,.0001f)
         }
     }
 
@@ -582,7 +637,7 @@ class WideWindowStudyTest {
                     Canvas(mask).apply {
                         val layer = save()
                         clipPath(if (id == ClusterThemes.ROADBOOK)
-                            RoadbookDashboard(w.toFloat(),h.toFloat()).opening
+                            RoadbookDashboard.openingOnDisplay(w.toFloat(),h.toFloat())
                             else aperture.visualPath(w,h))
                         drawColor(Color.WHITE)
                         restoreToCount(layer)

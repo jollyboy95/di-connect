@@ -12,8 +12,6 @@ import android.graphics.Shader
 /** Decorative surface only. It never sets a provider viewport or clips its TextureView. */
 internal class RoadbookDashboard(private val w: Float, private val h: Float) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    // Base edge finish in optical rather than panel height so the H7 doesn't inflate the chrome.
-    private val opticalH = minOf(h,w / 3.15f)
     private fun x(v: Float) = v * w
     private fun y(v: Float) = v * h
     private fun Path.m(px: Float, py: Float) = moveTo(x(px), y(py))
@@ -193,7 +191,7 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         floatArrayOf(0f,.25f,.58f,1f),Shader.TileMode.CLAMP)
     private val grain = BitmapShader(brushedGrain,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
 
-    fun draw(canvas: Canvas) {
+    fun draw(canvas: Canvas, approvedTrim: ArtworkThemeOverlay? = null) {
         // Layer 2; the shorter rectangular provider window lies behind the contoured shell.
         paint.style = Paint.Style.FILL
         paint.color = 0xff080809.toInt()
@@ -217,40 +215,52 @@ internal class RoadbookDashboard(private val w: Float, private val h: Float) {
         canvas.drawPath(lowerRail,paint)
         paint.style = Paint.Style.STROKE
         paint.shader = recessedMetal
-        paint.strokeWidth = opticalH * (.009f)
+        paint.strokeWidth = y(.009f)
         canvas.drawPath(shoulderRecess,paint)
         paint.shader = warmReflection
-        paint.strokeWidth = opticalH * (.0036f)
+        paint.strokeWidth = y(.0036f)
         canvas.drawPath(shoulderGlint,paint)
         paint.shader = shelfReflection
-        paint.strokeWidth = opticalH * (.0037f)
+        paint.strokeWidth = y(.0037f)
         canvas.drawPath(shelfGlint,paint)
         paint.shader = null
         paint.color = 0xff202024.toInt()
-        paint.strokeWidth = opticalH * (.012f)
+        paint.strokeWidth = y(.012f)
         canvas.drawPath(case,paint)
         paint.shader = outerSilver
-        paint.strokeWidth = opticalH * (.0070f)
+        paint.strokeWidth = y(.0070f)
         canvas.drawPath(case,paint)
         paint.shader = lowerSilver
-        paint.strokeWidth = opticalH * (.0037f)
+        paint.strokeWidth = y(.0037f)
         canvas.drawPath(lowerRailGlint,paint)
         paint.shader = innerWarm
-        paint.strokeWidth = opticalH * (.0046f)
+        paint.strokeWidth = y(.0046f)
         canvas.drawPath(seating,paint)
         // The upper lip catches a cool reflection; its inset gasket stays warm and recessed.
         // Both passes remain inside the shell, so the map and its attribution pixels can't change.
         paint.shader = upperSeatFinish
-        paint.strokeWidth = opticalH * (.0095f)
+        paint.strokeWidth = y(.0095f)
         canvas.drawPath(upperSeat,paint)
         paint.shader = upperSilver
-        paint.strokeWidth = opticalH * (.0038f)
+        paint.strokeWidth = y(.0038f)
         canvas.drawPath(upperRail,paint)
         paint.shader = null
+        // Only the manually isolated stationary source highlights; never paint map or data pixels.
+        approvedTrim?.draw(canvas)
         canvas.restoreToCount(held)
     }
 
     companion object {
+        // One canonical artboard, including the trim. Its visible reference crop is 1086 × 288.
+        const val DESIGN_WIDTH = 1109f
+        const val DESIGN_HEIGHT = 304f
+        val STAGE = ArtworkThemeStage(DESIGN_WIDTH,DESIGN_HEIGHT)
+
+        fun openingOnDisplay(width: Float, height: Float): Path =
+            RoadbookDashboard(DESIGN_WIDTH,DESIGN_HEIGHT).opening.apply {
+                transform(STAGE.transform(width,height))
+            }
+
         private val brushedGrain by lazy {
             val n = 96
             val pixels = IntArray(n*n) { i ->
