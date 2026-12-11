@@ -831,6 +831,18 @@ class WideWindowStudyTest {
                     } finally {
                         opening.recycle()
                     }
+                } else if (id == ClusterThemes.MATERIAL_MOTION) {
+                    // Only the declared safe provider rectangle is invariant. Original S-shaped
+                    // glass spans the oversized window; approved clock and music sit above it.
+                    val hints = requireNotNull(aperture.safeContent)
+                    val left = aperture.left + aperture.width * hints.left / 100f
+                    val right = aperture.right - aperture.width * hints.right / 100f
+                    val top = aperture.top + aperture.height * hints.top / 100f
+                    val bottom = aperture.bottom - aperture.height * hints.bottom / 100f
+                    for (frame in listOf(active,empty)) {
+                        unchanged(frame,backdrop,left,top,right,bottom)
+                        unchanged(frame,backdrop,.14f,.25f,.53f,.49f)
+                    }
                 } else {
                     for (frame in listOf(active,empty)) {
                         frame.getPixels(observed,0,bounds.width,bounds.left,bounds.top,bounds.width,bounds.height)
@@ -845,7 +857,7 @@ class WideWindowStudyTest {
                 val (dockX,dockY) = when (id) {
                     ClusterThemes.PANORAMA_GT -> .241f to .753f
                     ClusterThemes.RALLY_WORKS -> .734f to .673f
-                    ClusterThemes.MATERIAL_MOTION -> .249f to .845f
+                    ClusterThemes.MATERIAL_MOTION -> .066f to .645f
                     ClusterThemes.ROADBOOK -> .724f to .653f
                     else -> .792f to .822f
                 }

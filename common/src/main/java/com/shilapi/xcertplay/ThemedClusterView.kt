@@ -186,6 +186,16 @@ internal class ThemedClusterView(
                     ClusterThemeStore.directionsCard(context))
                 return
             }
+            ClusterTheme.Layout.ONE_DRIVE -> {
+                drawOneDrive(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.BASALT_ATLAS -> {
+                drawBasaltAtlas(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
             ClusterTheme.Layout.ROADBOOK -> {
                 drawRoadbook(canvas, w, h, showMusic, preview || NavDemo.active ||
                     ClusterThemeStore.directionsCard(context))
@@ -2065,77 +2075,32 @@ internal class ThemedClusterView(
         }
     }
 
-    private fun drawMaterialMotion(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
-        val map = theme.projectionWindow
-        if (!preview && attachedMapWindow != map) return
-        val px = map.pixels(width,height)
-        val edge = px.right.toFloat()
-        val top = px.top.toFloat()
-        val bottom = px.bottom.toFloat()
-        fill.shader = LinearGradient(0f,0f,0f,h,0xff263831.toInt(),0xff0d1716.toInt(),Shader.TileMode.CLAMP)
-        canvas.drawRect(0f,0f,w,top,fill)
-        canvas.drawRect(0f,bottom,w,h,fill)
-        canvas.drawRect(edge,top,w,bottom,fill)
-        fill.shader = null
+    private val darkMaterialDashboard by lazy { DarkMaterialDashboard(context) }
 
-        val rightBay = Path().apply {
-            moveTo(.791f*w,.14f*h)
-            quadTo(.809f*w,.112f*h,.874f*w,.112f*h)
-            lineTo(.966f*w,.112f*h)
-            quadTo(.989f*w,.119f*h,.989f*w,.184f*h)
-            lineTo(.989f*w,.817f*h)
-            quadTo(.989f*w,.884f*h,.965f*w,.899f*h)
-            lineTo(.693f*w,.899f*h)
-            cubicTo(.735f*w,.818f*h,.697f*w,.415f*h,.791f*w,.14f*h)
-            close()
-        }
-        val clip = canvas.save()
-        canvas.clipRect(edge,0f,w,h)
-        fill.shader = LinearGradient(.75f*w,.16f*h,.97f*w,.9f*h,
-            intArrayOf(0xff365548.toInt(),0xff142a23.toInt(),0xff10211e.toInt()),
-            floatArrayOf(0f,.48f,1f),Shader.TileMode.CLAMP)
-        canvas.drawPath(rightBay,fill)
-        fill.shader = null
-        line.shader = null
-        line.color = 0xff587769.toInt()
-        line.strokeWidth = .0027f*h
-        canvas.drawPath(rightBay,line)
-        studioText(canvas,currentRoadSpeed(),.865f*w,.43f*h,.215f*h,
-            weight=800,width=.177f*w,align=Paint.Align.CENTER)
-        studioText(canvas,"km/h",.865f*w,.475f*h,.039f*h,
-            theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
-
-        val next = guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
-        if (next != null) {
-            val card = RectF(.752f*w,.514f*h,.973f*w,.697f*h)
-            fill.shader = LinearGradient(card.left,card.top,card.right,card.bottom,
-                0xff426256.toInt(),0xff263c33.toInt(),Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(card,.051f*h,.051f*h,fill)
-            fill.shader = null
-            val sx=.765f*w
-            val sy=.548f*h
-            val arrow=.075f*h
-            nineArrow(canvas,next,RectF(sx,sy,sx+arrow,sy+arrow),theme.accent)
-            val tx=sx+arrow+.011f*w
-            val room=.963f*w-tx
-            studioText(canvas,distanceLabel(next.distanceMeters),tx,.607f*h,.062f*h,
-                weight=700,width=room)
-            val road=nineRoad(next)
-            if (road.isNotBlank()) studioText(canvas,road,tx,.659f*h,.032f*h,
-                theme.secondary,width=room)
-            journeyLine(next)?.let { summary ->
-                studioText(canvas,summary,.865f*w,.766f*h,.031f*h,theme.secondary,width=.202f*w,
-                    align=Paint.Align.CENTER)
-            }
-        }
-        canvas.restoreToCount(clip)
-
-        // Separate media surface below the map, clear of the stock low-left and centred READY.
-        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
-            val box = RectF(.227f*w,.794f*h,.436f*w,.938f*h)
-            fill.color = 0xff23342e.toInt()
-            canvas.drawRoundRect(box,.036f*h,.036f*h,fill)
-            studioMusic(canvas,RectF(.238f*w,.81f*h,.424f*w,.918f*h),large=false,wave=false)
+    private fun drawMaterialMotion(canvas: Canvas, w: Float, h: Float, showMusic: Boolean,
+        showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val next = guidance?.takeIf { showGuidance }
+        val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled || NavDemo.active } else null
+        val trip = next?.let(::nineJourney)
+        val eta = trip?.third ?: next?.arrivalText?.takeIf { it.isNotBlank() }
+        val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
+        val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
+        val hasMusic = title != null || artist != null
+        val cover = if (hasMusic) music.artwork?.takeUnless { it.isRecycled } else null
+        if (hasMusic) noteMusic(RectF(31f*w/1086f,151f*h/286f,297f*w/1086f,215f*h/286f))
+        darkMaterialDashboard.draw(canvas, w, h, currentRoadSpeed(),
+            distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
+            road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
+            hasArrow = next != null && (supplied != null || next.icon != 0),
+            eta = eta,
+            etaLabel = if (Locale.getDefault().language == "en") "ETA"
+                else context.getString(R.string.settings_gwm_hud_arrival),
+            trip = listOfNotNull(trip?.first,trip?.second).joinToString("  •  "),
+            media = if (hasMusic) DarkMaterialDashboard.Media(title,artist,cover,progress()) else null) { box ->
+            if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
+            else if (next != null && next.icon != 0)
+                nineArrow(canvas,next,box,Color.rgb(204,236,215))
         }
     }
 
@@ -2286,6 +2251,160 @@ internal class ThemedClusterView(
             hasArrow = next != null && (supplied != null || next.icon != 0)) { box ->
             if (supplied != null) canvas.drawBitmap(supplied, null, box, art)
             else if (next != null && next.icon != 0) nineArrow(canvas, next, box, theme.text)
+        }
+    }
+
+    private val oneDriveShell by lazy { OneDriveDashboard() }
+    private val oneDriveReflection by lazy {
+        ArtworkThemeOverlay(resources, R.drawable.one_drive_approved_reflections,
+            RectF(0f, 0f, OneDriveDashboard.WIDTH, OneDriveDashboard.HEIGHT))
+    }
+    private val oneDriveTypeface by lazy {
+        runCatching { ResourcesCompat.getFont(context, R.font.one_drive_urbanist) }.getOrNull()
+            ?: Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    private val oneDriveFaces = mutableMapOf<Int, Typeface>()
+
+    private fun oneDriveType(size: Float, colour: Int, align: Paint.Align,
+        weight: Int, numeric: Boolean) {
+        type(size, colour, weight, align)
+        text.typeface = oneDriveFaces.getOrPut(weight) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P)
+                Typeface.create(oneDriveTypeface, weight, false)
+            else Typeface.create(oneDriveTypeface, if (weight >= 650) Typeface.BOLD else Typeface.NORMAL)
+        }
+        text.fontFeatureSettings = if (numeric) "'tnum'" else null
+    }
+
+    private fun oneDriveText(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
+        width: Float, colour: Int = theme.text, align: Paint.Align = Paint.Align.LEFT,
+        weight: Int = 500, numeric: Boolean = false, shrinkToFit: Boolean = false) {
+        oneDriveType(size, colour, align, weight, numeric)
+        if (shrinkToFit) {
+            text.textSize = size * (width / text.measureText(value).coerceAtLeast(1f)).coerceAtMost(1f)
+        }
+        canvas.drawText(if (shrinkToFit) value else fit(value, width), x, y, text)
+        text.fontFeatureSettings = null
+    }
+
+    /** The authored bays scale together; the navigational map remains the phone's surface. */
+    private fun drawOneDrive(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        OneDriveDashboard.STAGE.draw(canvas, w, h,
+            decorate = { oneDriveShell.draw(canvas, oneDriveReflection) },
+            live = { sx, sy -> drawOneDriveReadings(canvas, sx, sy, showMusic, showGuidance) })
+    }
+
+    private fun drawOneDriveReadings(canvas: Canvas, sx: Float, sy: Float,
+        showMusic: Boolean, showGuidance: Boolean) {
+        val clock = OneDriveDashboard.clockChip()
+        fill.shader = null
+        fill.color = 0xd7161b32.toInt()
+        canvas.drawRoundRect(clock, 17f, 17f, fill)
+        oneDriveText(canvas, android.text.format.DateFormat.getTimeFormat(context).format(Date()),
+            clock.left + 13f, 49f, 22f, clock.width() - 22f, weight = 650, numeric = true)
+        snapshot?.outsideTempC?.takeIf { it.isFinite() }?.let {
+            oneDriveText(canvas, "${it.roundToInt()}°C", 1038f, 46f, 19f, 90f,
+                align = Paint.Align.RIGHT, numeric = true)
+        }
+        val speed = currentRoadSpeed()
+        oneDriveText(canvas, speed, 884f, 142f, 111f, 180f,
+            align = Paint.Align.CENTER, weight = 760, numeric = true, shrinkToFit = true)
+        if (speed != "—") oneDriveText(canvas, "km/h", 884f, 174f, 25f, 108f,
+            align = Paint.Align.CENTER)
+
+        val next = guidance?.takeIf { showGuidance }
+        if (next != null) {
+            val phoneTurn = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            val turnBox = RectF(581f, 51f, 631f, 96f)
+            if (phoneTurn != null) canvas.drawBitmap(phoneTurn, null, turnBox, art)
+            else if (next.icon != 0) nineArrow(canvas, next, turnBox, theme.text)
+            val distanceToTurn = next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
+            distanceToTurn?.let {
+                oneDriveText(canvas, it, 573f, 120f, 32f, 125f, weight = 750, numeric = true)
+            }
+            val road = nineRoad(next).takeIf { it.isNotBlank() }
+            road?.let {
+                // Use available words rather than deriving a manoeuvre from the street name.
+                oneDriveType(18f, theme.secondary, Paint.Align.LEFT, 500, false)
+                val split = it.indices.lastOrNull { i ->
+                    it[i].isWhitespace() && i > 0 && text.measureText(it.substring(0,i)) <= 117f
+                }
+                if (text.measureText(it) <= 117f || split == null) {
+                    oneDriveText(canvas, it, 563f, 148f, 18f, 117f, theme.secondary)
+                } else {
+                    oneDriveText(canvas, it.substring(0,split), 563f, 148f, 18f, 117f, theme.secondary)
+                    oneDriveText(canvas, it.substring(split + 1).trimStart(), 557f, 170f, 18f, 115f, theme.secondary)
+                }
+            }
+
+            val (duration, distance, clockText) = nineJourney(next)
+            val arrival = clockText ?: next.arrivalText?.takeIf { it.isNotBlank() }
+            val trip = listOfNotNull(duration, distance).joinToString("  ·  ")
+            if (arrival != null || trip.isNotEmpty()) {
+                line.shader = null
+                line.color = 0xff65679b.toInt()
+                line.strokeWidth = 1f
+                canvas.drawLine(536f, 199f, 668f, 199f, line)
+            }
+            arrival?.let {
+                val eta = if (Locale.getDefault().language == "en") "ETA"
+                    else context.getString(R.string.settings_gwm_hud_arrival)
+                oneDriveText(canvas, eta, 537f, 220f, 16f, 107f, theme.secondary)
+                oneDriveText(canvas, it, 534f, 248f, 27f, 118f, theme.accent, weight = 750,
+                    numeric = true, shrinkToFit = true)
+            }
+            if (trip.isNotEmpty()) oneDriveText(canvas, trip, 527f, 272f, 16f, 125f,
+                theme.secondary, numeric = true, shrinkToFit = true)
+        }
+
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            val bay = RectF(741f, 217f, 986f, 283f)
+            noteMusic(RectF(bay.left * sx, bay.top * sy, bay.right * sx, bay.bottom * sy))
+            studioAlbum(canvas, RectF(746f, 217f, 810f, 281f), 11f)
+            music.info.title?.takeIf { it.isNotBlank() }?.let {
+                oneDriveText(canvas, it, 829f, 239f, 22f, 133f, weight = 680)
+            }
+            music.info.artist?.takeIf { it.isNotBlank() }?.let {
+                oneDriveText(canvas, it, 829f, 263f, 18f, 133f, theme.secondary)
+            }
+            // Present known playback state only. No pretend previous/next buttons.
+            if (music.info.playing) {
+                fill.color = theme.text
+                canvas.drawRoundRect(RectF(979f, 232f, 983f, 248f), 1f, 1f, fill)
+                canvas.drawRoundRect(RectF(986f, 232f, 990f, 248f), 1f, 1f, fill)
+            }
+            progress()?.let { portion ->
+                line.shader = null
+                line.strokeWidth = 2f
+                line.color = withAlpha(theme.text, 64)
+                canvas.drawLine(829f, 276f, 960f, 276f, line)
+                line.color = theme.accent
+                canvas.drawLine(829f, 276f, 829f + 131f * portion, 276f, line)
+            }
+        }
+    }
+
+
+    private val basaltAtlasDashboard by lazy { BasaltAtlasDashboard(context) }
+
+    private fun drawBasaltAtlas(canvas: Canvas, w: Float, h: Float, showMusic: Boolean,
+        showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val next = guidance?.takeIf { showGuidance }
+        val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled || NavDemo.active } else null
+        val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
+        val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
+        val hasMusic = title != null || artist != null
+        val cover = if (hasMusic) music.artwork?.takeUnless { it.isRecycled } else null
+        if (hasMusic) noteMusic(RectF(871f*w/1024f,146f*h/322f,964f*w/1024f,281f*h/322f))
+        basaltAtlasDashboard.draw(canvas, w, h, currentRoadSpeed(),
+            distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
+            road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
+            hasArrow = next != null && (supplied != null || next.icon != 0),
+            media = if (hasMusic) BasaltAtlasDashboard.Media(title,artist,cover,progress()) else null) { box ->
+            if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
+            else if (next != null && next.icon != 0) nineArrow(canvas,next,box,theme.accent)
         }
     }
 
