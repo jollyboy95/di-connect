@@ -31,28 +31,49 @@ internal object GwmClusterProfile {
      * The map window declared to the phone for this connection. The map view follows it until the
      * next connection, so a theme change mid-session never puts a full map in a half window.
      */
-    @Volatile var declaredWindow: com.andrerinas.openheadunit.DiConnectViews.MapWindow =
-        com.andrerinas.openheadunit.DiConnectViews.MapWindow.FULL
-        private set
+    private data class DeclaredMap(
+        val window: DiConnectViews.MapWindow = DiConnectViews.MapWindow.FULL,
+        val mode: GwmMapExperiments.Mode = GwmMapExperiments.Mode.CURRENT,
+        val size: ClusterMapConfig.Size = ClusterMapConfig.Size.NORMAL,
+    )
 
-    @Volatile var declaredExperiment = GwmMapExperiments.Mode.CURRENT
-        private set
+    // Decoder geometry, provider safe insets and window belong to the same declaration.
+    @Volatile private var declaredMap = DeclaredMap()
+    val declaredWindow: DiConnectViews.MapWindow get() = declaredMap.window
+    val declaredExperiment: GwmMapExperiments.Mode get() = declaredMap.mode
+
+    internal fun mapSize(window: DiConnectViews.MapWindow, framing: GwmSettings.MapFraming,
+        mode: GwmMapExperiments.Mode): ClusterMapConfig.Size {
+        if (mode == GwmMapExperiments.Mode.STOCK_STREAM) return ClusterMapConfig.Size.LARGE
+        if (mode != GwmMapExperiments.Mode.CURRENT) return ClusterMapConfig.Size.NORMAL
+        val close = when (framing) {
+            GwmSettings.MapFraming.CLOSER -> true
+            GwmSettings.MapFraming.WIDER -> false
+            // Only authored, fitted openings specify protected content; older full/split
+            // windows retain their original aspect-based sizing when following the theme.
+            GwmSettings.MapFraming.BY_THEME -> !window.full && window.safeContent?.valid == true
+        }
+        return if (close) ClusterMapConfig.Size.LARGE else ClusterMapConfig.Size.NORMAL
+    }
 
     /** The profile declared to the phone this connection, for the selected cluster display. */
     fun forSession(context: Context): ClusterMapConfig.Profile {
-        declaredExperiment = GwmMapExperiments.mode(context)
+        val mode = GwmMapExperiments.mode(context)
+        val gwm = GwmSettings(context)
         val window = runCatching { com.andrerinas.openheadunit.DiConnectViews.clusterMapWindow?.invoke(context) }
             .getOrNull()?.takeIf { it.valid }
             ?: com.andrerinas.openheadunit.DiConnectViews.MapWindow.FULL
-        val changed = window != declaredWindow
-        declaredWindow = window
+        val size = mapSize(window, gwm.mapFraming, mode)
+        val next = DeclaredMap(window, mode, size)
+        val changed = next != declaredMap
+        declaredMap = next
         // The cluster window can already be up (it is after a restart, before the phone asks for
         // the services): rebuild it so the map view takes the new window and crop.
         if (changed) {
             val app = context.applicationContext
             android.os.Handler(android.os.Looper.getMainLooper()).post { GwmOutputs.refresh(app) }
         }
-        val id = GwmSettings(context).clusterDisplayId
+        val id = gwm.clusterDisplayId
         val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1)
             (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)?.getDisplay(id) else null
         return forDisplay(context, display)
@@ -71,14 +92,15 @@ internal object GwmClusterProfile {
             h = size.y
         }
         // A split theme's map is drawn for its window, not the whole panel.
-        val window = declaredWindow
+        val session = declaredMap
+        val window = session.window
         if (!window.full) {
             if (w <= 0 || h <= 0) { w = ClusterMapConfig.PANEL_WIDTH; h = ClusterMapConfig.PANEL_HEIGHT }
             val (contentW, contentH) = window.contentSize(w, h)
             w = contentW
             h = contentH
         }
-        return profile(w, h, ClusterMapConfig.Detail.of(settings.clusterMapDetail), 0, 0, declaredExperiment, window.safeContent)
+        return profile(w, h, ClusterMapConfig.Detail.of(settings.clusterMapDetail), 0, 0, session.mode, window.safeContent, session.size)
     }
 
     /**
@@ -87,8 +109,9 @@ internal object GwmClusterProfile {
      */
     fun profile(panelWidth: Int, panelHeight: Int, detail: ClusterMapConfig.Detail, markerX: Int, markerY: Int,
         experiment: GwmMapExperiments.Mode = GwmMapExperiments.Mode.CURRENT,
-        safeContent: DiConnectViews.MapWindow.SafeContent? = null): ClusterMapConfig.Profile {
-        val size = if (experiment == GwmMapExperiments.Mode.STOCK_STREAM) ClusterMapConfig.Size.LARGE else ClusterMapConfig.Size.NORMAL
+        safeContent: DiConnectViews.MapWindow.SafeContent? = null,
+        requestedSize: ClusterMapConfig.Size = ClusterMapConfig.Size.NORMAL): ClusterMapConfig.Profile {
+        val size = if (experiment == GwmMapExperiments.Mode.STOCK_STREAM) ClusterMapConfig.Size.LARGE else requestedSize
         val pw = if (panelWidth > 0 && panelHeight > 0) panelWidth else ClusterMapConfig.PANEL_WIDTH
         val ph = if (panelWidth > 0 && panelHeight > 0) panelHeight else ClusterMapConfig.PANEL_HEIGHT
         // Keep the panel's shape inside the 16:9 codec frame; anything taller than 16:9 is

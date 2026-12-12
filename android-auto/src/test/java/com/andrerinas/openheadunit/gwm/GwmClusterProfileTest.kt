@@ -75,6 +75,41 @@ class GwmClusterProfileTest {
         assertEquals(0 to 12, GwmClusterProfile.shift(6, 6, -50))
     }
 
+    @Test fun `closer gives authored themes a smaller logical canvas with the same safe area`() {
+        val safe=com.andrerinas.openheadunit.DiConnectViews.MapWindow.SafeContent(left=23,top=11,right=24,bottom=13)
+        val newer=com.andrerinas.openheadunit.DiConnectViews.MapWindow(.205f,.810f,.032f,.937f,safeContent=safe)
+        val older=com.andrerinas.openheadunit.DiConnectViews.MapWindow(.25f,.75f)
+        val mode=GwmMapExperiments.Mode.CURRENT
+        assertEquals(ClusterMapConfig.Size.NORMAL,
+            GwmClusterProfile.mapSize(older,GwmSettings.MapFraming.BY_THEME,mode))
+        assertEquals(ClusterMapConfig.Size.LARGE,
+            GwmClusterProfile.mapSize(newer,GwmSettings.MapFraming.BY_THEME,mode))
+        assertEquals(ClusterMapConfig.Size.NORMAL,
+            GwmClusterProfile.mapSize(newer,GwmSettings.MapFraming.WIDER,mode))
+        assertEquals(ClusterMapConfig.Size.LARGE,
+            GwmClusterProfile.mapSize(older,GwmSettings.MapFraming.CLOSER,mode))
+        for ((pw,ph) in listOf(1920 to 720,960 to 360,1327 to 491)) {
+            val (w,h)=newer.contentSize(pw,ph)
+            fun profile(size:ClusterMapConfig.Size)=GwmClusterProfile.profile(
+                w,h,ClusterMapConfig.Detail.LARGE,0,0,safeContent=safe,requestedSize=size)
+            val wide=profile(ClusterMapConfig.Size.NORMAL)
+            val close=profile(ClusterMapConfig.Size.LARGE)
+            assertEquals(1280,close.codecWidth)
+            assertEquals(720,close.codecHeight)
+            assertEquals(wide.density,close.density)
+            assertTrue(close.contentWidth < wide.contentWidth && close.contentHeight < wide.contentHeight)
+            assertEquals(wide.contentWidth.toFloat()/wide.contentHeight,
+                close.contentWidth.toFloat()/close.contentHeight,.005f)
+            assertEquals(wide.contentInsets.left.toFloat()/wide.contentWidth,
+                close.contentInsets.left.toFloat()/close.contentWidth,.003f)
+            assertEquals(wide.contentInsets.bottom.toFloat()/wide.contentHeight,
+                close.contentInsets.bottom.toFloat()/close.contentHeight,.003f)
+            val matrix=ClusterMapConfig.cropMatrix(close,w,h)
+            assertEquals(w.toFloat(),close.contentWidth*matrix[0]*w/close.codecWidth,.01f)
+            assertEquals(h.toFloat(),close.contentHeight*matrix[1]*h/close.codecHeight,.01f)
+        }
+    }
+
     @Test fun `the crop shows exactly the drawn content`() {
         val p = profile(1920, 720)
         val m = ClusterMapConfig.cropMatrix(p, 1920, 720)

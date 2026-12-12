@@ -59,6 +59,26 @@ class DiConnectSharedSettingsTest {
         assertTrue(gwm.clusterEnabled)
     }
 
+    @Test fun closerFramingIsOptInAndDoesNotTouchOtherPreferences() {
+        val gwm = GwmSettings(context)
+        assertEquals(GwmSettings.MapFraming.WIDER,gwm.mapFraming)
+        assertTrue(gwm.musicCard)
+        val mainSettings = com.andrerinas.openheadunit.utils.Settings(context)
+        val originalDetail = mainSettings.clusterMapDetail
+        val originalSize = mainSettings.clusterMapSize
+        gwm.mapFraming = GwmSettings.MapFraming.BY_THEME
+        assertEquals(GwmSettings.MapFraming.BY_THEME,GwmSettings(context).mapFraming)
+        gwm.mapFraming = GwmSettings.MapFraming.CLOSER
+        assertEquals(GwmSettings.MapFraming.CLOSER,GwmSettings(context).mapFraming)
+        assertEquals(originalDetail,mainSettings.clusterMapDetail)
+        assertEquals(originalSize,mainSettings.clusterMapSize)
+        assertFalse(GwmSettings(context).navCard)
+        assertTrue(GwmSettings(context).musicCard)
+        context.getSharedPreferences(GwmSettings.PREFS, Context.MODE_PRIVATE)
+            .edit().putInt("cluster-map-framing",999).commit()
+        assertEquals(GwmSettings.MapFraming.WIDER,GwmSettings(context).mapFraming)
+    }
+
     @Test fun theDirectionsCardIsAndroidAutoOnly() {
         GwmSettings(context).navCard = true
         assertTrue(dplay.getBoolean("di_connect_aa_nav_card", false))
