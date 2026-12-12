@@ -52,6 +52,11 @@ internal class GwmSettings(context: Context) {
         get() = com.andrerinas.openheadunit.DiConnectSettings.bool(app, com.andrerinas.openheadunit.DiConnectSettings.GWM_MUSIC_CARD, true)
         set(value) = com.andrerinas.openheadunit.DiConnectSettings.setBool(app, com.andrerinas.openheadunit.DiConnectSettings.GWM_MUSIC_CARD, value)
 
+    /** Optional label/marker density only. Existing manual selection remains intact. */
+    var autoMapLabels: Boolean
+        get() = prefs.getBoolean("cluster-map-auto-labels", false)
+        set(value) = prefs.edit().putBoolean("cluster-map-auto-labels", value).apply()
+
     var vehicleStrip: Boolean
         get() = prefs.getBoolean("vehicle-strip", true)
         set(value) = prefs.edit().putBoolean("vehicle-strip", value).apply()

@@ -75,6 +75,23 @@ class GwmClusterProfileTest {
         assertEquals(0 to 12, GwmClusterProfile.shift(6, 6, -50))
     }
 
+    @Test fun `auto compensates a small theme viewport without changing video geometry`() {
+        val safe=com.andrerinas.openheadunit.DiConnectViews.MapWindow.SafeContent(15,12,18,14)
+        for ((w,h) in listOf(1920 to 720,960 to 720,1119 to 649,720 to 430)) {
+            val manual=GwmClusterProfile.profile(w,h,ClusterMapConfig.Detail.SMALL,0,0,safeContent=safe)
+            val automatic=GwmClusterProfile.profile(w,h,ClusterMapConfig.Detail.SMALL,0,0,safeContent=safe,autoLabels=true)
+            val expected=if (w==1920) 160 else 213
+            assertEquals(expected,automatic.density)
+            assertEquals(manual.copy(density=expected),automatic)
+            assertEquals(1920,automatic.codecWidth)
+            assertEquals(120,manual.density)
+        }
+        val experimental=GwmClusterProfile.profile(900,720,ClusterMapConfig.Detail.SMALL,0,0,
+            GwmMapExperiments.Mode.STOCK_STREAM,safe,autoLabels=true)
+        assertEquals(160,experimental.density)
+        assertEquals(1280,experimental.codecWidth)
+    }
+
     @Test fun `the crop shows exactly the drawn content`() {
         val p = profile(1920, 720)
         val m = ClusterMapConfig.cropMatrix(p, 1920, 720)

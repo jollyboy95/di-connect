@@ -134,13 +134,16 @@ class GwmSettingsActivity : BaseActivity() {
             toggle(R.string.aa_gwm_music_card, null, gwm.musicCard) { gwm.musicCard = it; GwmOutputs.refresh(this) }
             toggle(R.string.aa_gwm_vehicle_strip, null, gwm.vehicleStrip) { gwm.vehicleStrip = it; GwmOutputs.refresh(this) }
         }
-        val details = arrayOf(
+        val manualDetails = arrayOf(
             getString(R.string.aa_cluster_map_detail_small), getString(R.string.aa_cluster_map_detail_normal),
             getString(R.string.aa_cluster_map_detail_large), getString(R.string.aa_cluster_map_detail_extra_large),
         )
-        val detail = ClusterMapConfig.Detail.of(appSettings.clusterMapDetail).value.coerceIn(0, details.size - 1)
-        choice(getString(R.string.aa_gwm_map_detail), details, detail, getString(R.string.aa_gwm_map_detail_note)) {
-            appSettings.clusterMapDetail = it
+        val detail = if (gwm.autoMapLabels) manualDetails.size
+            else ClusterMapConfig.Detail.of(appSettings.clusterMapDetail).value
+        val details = manualDetails + getString(R.string.aa_gwm_map_detail_auto)
+        choice(getString(R.string.aa_gwm_map_detail), details, detail, getString(R.string.aa_gwm_map_detail_auto_note)) {
+            gwm.autoMapLabels = it == manualDetails.size
+            if (!gwm.autoMapLabels) appSettings.clusterMapDetail = it
         }
         note(getString(R.string.aa_gwm_cluster_note))
     }

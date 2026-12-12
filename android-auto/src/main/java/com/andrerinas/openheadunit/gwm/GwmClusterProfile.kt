@@ -78,7 +78,8 @@ internal object GwmClusterProfile {
             w = contentW
             h = contentH
         }
-        return profile(w, h, ClusterMapConfig.Detail.of(settings.clusterMapDetail), 0, 0, declaredExperiment, window.safeContent)
+        return profile(w, h, ClusterMapConfig.Detail.of(settings.clusterMapDetail), 0, 0,
+            declaredExperiment, window.safeContent, autoLabels = GwmSettings(context).autoMapLabels)
     }
 
     /**
@@ -87,7 +88,8 @@ internal object GwmClusterProfile {
      */
     fun profile(panelWidth: Int, panelHeight: Int, detail: ClusterMapConfig.Detail, markerX: Int, markerY: Int,
         experiment: GwmMapExperiments.Mode = GwmMapExperiments.Mode.CURRENT,
-        safeContent: DiConnectViews.MapWindow.SafeContent? = null): ClusterMapConfig.Profile {
+        safeContent: DiConnectViews.MapWindow.SafeContent? = null,
+        autoLabels: Boolean = false): ClusterMapConfig.Profile {
         val size = if (experiment == GwmMapExperiments.Mode.STOCK_STREAM) ClusterMapConfig.Size.LARGE else ClusterMapConfig.Size.NORMAL
         val pw = if (panelWidth > 0 && panelHeight > 0) panelWidth else ClusterMapConfig.PANEL_WIDTH
         val ph = if (panelWidth > 0 && panelHeight > 0) panelHeight else ClusterMapConfig.PANEL_HEIGHT
@@ -107,10 +109,28 @@ internal object GwmClusterProfile {
             heightMargin = size.codecHeight - contentHeight,
             contentWidth = contentWidth,
             contentHeight = contentHeight,
-            density = if (experiment == GwmMapExperiments.Mode.STOCK_STREAM || experiment == GwmMapExperiments.Mode.STOCK_DPI) 160 else detail.dpi,
+            density = when {
+                experiment == GwmMapExperiments.Mode.STOCK_STREAM || experiment == GwmMapExperiments.Mode.STOCK_DPI -> 160
+                autoLabels && experiment == GwmMapExperiments.Mode.CURRENT ->
+                    autoLabelDetail(pw,ph,contentWidth,contentHeight).dpi
+                else -> detail.dpi
+            },
             contentInsets = GwmMapExperiments.insets(experiment, contentWidth, contentHeight,
                 insets(contentWidth, contentHeight, markerX, markerY, safeContent)),
         )
+    }
+
+    /**
+     * A physically smaller theme window can shrink the phone's whole drawing.
+     * Compensate with just one density step on windows that reduce the stream
+     * below 80%; avoid the extra-large label mode automatically to limit clutter.
+     * Never use the density choice to select buffer dimensions or trim map content.
+     */
+    internal fun autoLabelDetail(windowWidth:Int,windowHeight:Int,contentWidth:Int,contentHeight:Int): ClusterMapConfig.Detail {
+        if (minOf(windowWidth,windowHeight,contentWidth,contentHeight) <= 0)
+            return ClusterMapConfig.Detail.NORMAL
+        val scale = minOf(windowWidth.toFloat()/contentWidth,windowHeight.toFloat()/contentHeight)
+        return if(scale < .80f) ClusterMapConfig.Detail.LARGE else ClusterMapConfig.Detail.NORMAL
     }
 
     fun insets(contentWidth: Int, contentHeight: Int, markerX: Int, markerY: Int,

@@ -59,6 +59,22 @@ class DiConnectSharedSettingsTest {
         assertTrue(gwm.clusterEnabled)
     }
 
+    @Test fun automaticLabelsAreOptInAndPreserveTheManualPreference() {
+        val gwm=GwmSettings(context)
+        val settings=com.andrerinas.openheadunit.utils.Settings(context)
+        assertFalse(gwm.autoMapLabels)
+        settings.clusterMapDetail=3
+        val resolution=settings.clusterMapSize
+        gwm.autoMapLabels=true
+        assertTrue(GwmSettings(context).autoMapLabels)
+        assertEquals(3,settings.clusterMapDetail)
+        assertEquals(resolution,settings.clusterMapSize)
+        assertTrue(gwm.musicCard)
+        gwm.autoMapLabels=false
+        assertFalse(GwmSettings(context).autoMapLabels)
+        assertEquals(3,settings.clusterMapDetail)
+    }
+
     @Test fun theDirectionsCardIsAndroidAutoOnly() {
         GwmSettings(context).navCard = true
         assertTrue(dplay.getBoolean("di_connect_aa_nav_card", false))
