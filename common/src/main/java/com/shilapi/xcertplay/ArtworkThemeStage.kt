@@ -31,6 +31,17 @@ internal class ArtworkThemeStage(val width: Float, val height: Float) {
     }
 }
 
+/** The classic dials use one physical scale on both axes. Apply that to one authored
+ * instrument, not its surrounding asymmetric trim or the provider map. */
+internal inline fun Canvas.withUniformInstrumentScale(sx:Float,sy:Float,cx:Float,cy:Float,draw:()->Unit) {
+    val unit=minOf(sx,sy)
+    val save=save()
+    try {
+        scale(unit/sx,unit/sy,cx,cy)
+        draw()
+    } finally { restoreToCount(save) }
+}
+
 /** An authored transparent decorative asset. Decode once per theme view, not per frame. */
 internal class ArtworkThemeOverlay(resources: Resources, drawable: Int, target: RectF) {
     private val bitmap = BitmapFactory.decodeResource(resources,drawable,

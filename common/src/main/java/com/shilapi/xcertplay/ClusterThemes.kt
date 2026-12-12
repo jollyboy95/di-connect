@@ -53,7 +53,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS, HYPER_DRIVE, OBSIDIAN_BLADE, SPECTRAL_GLASS, TOURING_CHRONO }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS, HYPER_DRIVE, OBSIDIAN_BLADE, SPECTRAL_GLASS, TOURING_CHRONO, NOCTURNE_GREEN, NOCTURNE_LAVENDER }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -81,6 +81,9 @@ internal data class ClusterTheme(
         Layout.OBSIDIAN_BLADE -> OBSIDIAN_BLADE_WINDOW
         Layout.SPECTRAL_GLASS -> SPECTRAL_GLASS_WINDOW
         Layout.TOURING_CHRONO -> TOURING_CHRONO_WINDOW
+        Layout.NOCTURNE_GREEN -> NOCTURNE_GREEN_WINDOW
+        Layout.NOCTURNE_LAVENDER -> NOCTURNE_LAVENDER_WINDOW
+        Layout.OPAL_TOURER -> OPAL_TOURER_WINDOW
         Layout.ROADBOOK -> ROADBOOK_WINDOW
         Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
         Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW
@@ -88,7 +91,7 @@ internal data class ClusterTheme(
     }
 
     val requiresAttachedMap: Boolean get() = when (layout) {
-        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.NIGHT_SHIFT, Layout.ONE_DRIVE, Layout.BASALT_ATLAS, Layout.HYPER_DRIVE, Layout.OBSIDIAN_BLADE, Layout.SPECTRAL_GLASS, Layout.TOURING_CHRONO -> true
+        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.NIGHT_SHIFT, Layout.ONE_DRIVE, Layout.BASALT_ATLAS, Layout.HYPER_DRIVE, Layout.OBSIDIAN_BLADE, Layout.SPECTRAL_GLASS, Layout.TOURING_CHRONO, Layout.NOCTURNE_GREEN, Layout.NOCTURNE_LAVENDER -> true
         else -> false
     }
 
@@ -125,11 +128,18 @@ internal data class ClusterTheme(
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 23, top = 11, right = 24, bottom = 13))
         val TOURING_CHRONO_WINDOW = DiConnectViews.MapWindow(.329f, 1f, .037f, .970f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 13, top = 7, right = 23, bottom = 7))
+        val NOCTURNE_GREEN_WINDOW = DiConnectViews.MapWindow(.009f, .698f, .073f, .923f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 25, top = 8, right = 29, bottom = 8))
+        val NOCTURNE_LAVENDER_WINDOW = DiConnectViews.MapWindow(.008f, .721f, .094f, .913f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 34, top = 8, right = 15, bottom = 7))
+        val OPAL_TOURER_WINDOW = DiConnectViews.MapWindow(.251f, .818f, .130f, .846f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 16, top = 8, right = 17, bottom = 9))
         val ROADBOOK_WINDOW = DiConnectViews.MapWindow(.005f, .749f, .020f, .950f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 34, top = 28, right = 22, bottom = 16))
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(.009f, .992f, .102f, .680f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 6, top = 15, right = 15, bottom = 15))
-        val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)
+        val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(.006f, .658f, .167f, .828f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 10, top = 11, right = 24, bottom = 13))
     }
 }
 
@@ -153,6 +163,8 @@ internal object ClusterThemes {
     const val OBSIDIAN_BLADE = "obsidian-blade"
     const val SPECTRAL_GLASS = "spectral-glass"
     const val TOURING_CHRONO = "touring-chrono"
+    const val NOCTURNE_GREEN = "nocturne-gt-racing-green"
+    const val NOCTURNE_LAVENDER = "nocturne-gt-smoked-lavender"
     const val ROADBOOK = "roadbook"
 
     /** The themes built into the app. */
@@ -212,6 +224,14 @@ internal object ClusterThemes {
             layout = ClusterTheme.Layout.TOURING_CHRONO, text = Color.rgb(245,242,237),
             secondary = Color.rgb(219,215,208), accent = Color.rgb(250,188,95),
             surface = Color.rgb(13,15,19)),
+        ClusterTheme(NOCTURNE_GREEN, "Nocturne GT · Racing Green", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.NOCTURNE_GREEN, text = Color.rgb(243,249,243),
+            secondary = Color.rgb(221,234,224), accent = Color.rgb(166,230,188),
+            surface = Color.rgb(13,26,22)),
+        ClusterTheme(NOCTURNE_LAVENDER, "Nocturne GT · Smoked Lavender", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.NOCTURNE_LAVENDER, text = Color.rgb(247,242,253),
+            secondary = Color.rgb(221,212,234), accent = Color.rgb(221,189,248),
+            surface = Color.rgb(22,19,36)),
         ClusterTheme(ROADBOOK, "Roadbook", ThemeCategory.CONCEPT,
             layout = ClusterTheme.Layout.ROADBOOK, text = Color.rgb(252, 245, 231),
             secondary = Color.rgb(205, 193, 174), accent = Color.rgb(231, 198, 151),
@@ -550,6 +570,7 @@ internal object ClusterThemeStore {
  */
 internal object ClusterThemeFamilies {
     private val families = mapOf(
+        "nocturne-gt" to listOf(ClusterThemes.NOCTURNE_GREEN, ClusterThemes.NOCTURNE_LAVENDER),
         "orbit" to listOf("orbit", "halo", "sunset-orbit"),
         "ribbon" to listOf("ribbon", "neon-ribbon", "silver-ribbon", "studio-vaporwave"),
         "deck" to listOf("horizon", "coastline", "eucalypt-tour", "candy-deck", "studio-pop-play"),

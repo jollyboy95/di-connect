@@ -36,12 +36,14 @@ internal class PanoramaGtDashboard(context: Context) {
     private val warm=Color.rgb(243,218,168)
 
     fun draw(canvas:Canvas,width:Float,height:Float,speed:String,distance:String?,road:String?,
-        hasArrow:Boolean,fuel:Int?,range:Int?,media:Media?,fuelSymbol:()->Unit,arrow:(RectF)->Unit) {
+        hasArrow:Boolean,fuel:Int?,range:Int?,media:Media?,odometer:String?=null,fuelSymbol:()->Unit,arrow:(RectF)->Unit) {
         if(!chrome.available) return
-        STAGE.draw(canvas,width,height,decorate={chrome.draw(canvas)},live={_,_->
+        STAGE.draw(canvas,width,height,decorate={chrome.draw(canvas)},live={sx,sy->
             // Keep the OEM lower centre READY territory and upper lamp/gear rail clear.
-            label(canvas,speed,514f,268f,77f,169f,Paint.Align.CENTER,pale,650,true,true)
-            label(canvas,"km/h",513f,279f,17f,85f,Paint.Align.CENTER,pale,500,true)
+            canvas.withUniformInstrumentScale(sx,sy,514f,268f) {
+                label(canvas,speed,514f,268f,77f,169f,Paint.Align.CENTER,pale,650,true,true)
+                label(canvas,"km/h",513f,283f,17f,85f,Paint.Align.CENTER,pale,500,true)
+            }
             if (hasArrow) arrow(arrowBox)
             val cue=listOfNotNull(distance,road).joinToString("  ·  ")
             if(cue.isNotBlank()) label(canvas,cue,725f,222f,14f,221f,Paint.Align.LEFT,pale,520)
@@ -56,6 +58,7 @@ internal class PanoramaGtDashboard(context: Context) {
                 label(canvas,"$range km",891f,270f,23f,112f,Paint.Align.CENTER,pale,620)
             }
             if(media!=null) drawMedia(canvas,media)
+            odometer?.let { label(canvas,it,269f,288f,14f,150f,Paint.Align.LEFT,muted,530) }
         })
     }
 

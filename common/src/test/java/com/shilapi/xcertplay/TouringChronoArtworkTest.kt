@@ -43,6 +43,21 @@ class TouringChronoArtworkTest {
         assertNotNull(ResourcesCompat.getFont(app,R.font.touring_chrono_rajdhani))
     }
 
+    @Test fun preservesRoundDialWithoutChangingTheAuthoredOrProviderAspect() {
+        val stage=TouringChronoDashboard.STAGE
+        assertEquals(1f to 1f,TouringChronoDashboard.dialFit(stage.width,stage.height))
+        for ((w,h) in listOf(1920f to 720f,960f to 360f,2048f to 612f,1921f to 721f)) {
+            val (sx,sy)=TouringChronoDashboard.dialFit(w,h)
+            assertTrue(sx<=1f && sy<=1f)
+            assertEquals(w/stage.width*sx,h/stage.height*sy,.0001f)
+            val old=stage.transform(w,h)
+            val portal=android.graphics.RectF(500f,80f,820f,255f)
+            val expected=android.graphics.RectF(portal)
+            old.mapRect(portal)
+            assertEquals(expected.width()*w/stage.width,portal.width(),.01f)
+        }
+    }
+
     @Test fun actualInstrumentSweepsAndReservedRegionsRemainOwnLayer() {
         val base=Color.rgb(38,64,81)
         val mark=Color.rgb(235,166,107)

@@ -45,7 +45,7 @@ internal class ObsidianBladeDashboard(context: Context) {
     private val subtext = Color.rgb(226,223,219)
 
     fun draw(canvas: Canvas, width: Float, height: Float, speed: String, distance: String?,
-        road: String?, hasArrow: Boolean, arrow: (RectF) -> Unit) {
+        road: String?, hasArrow: Boolean, readings: StandardClusterVehicleReadouts? = null, arrow: (RectF) -> Unit) {
         if (!chrome.available) return
         STAGE.draw(canvas,width,height,decorate = { chrome.draw(canvas) },live = { _, _ ->
             if (hasArrow || distance != null || road != null) {
@@ -77,8 +77,20 @@ internal class ObsidianBladeDashboard(context: Context) {
             }
             text.fontFeatureSettings = null
             label(canvas,"km/h",889f,196f,20f,71f,Paint.Align.CENTER,subtext)
+            readings?.odometer?.let { vehicleLabel(canvas,it,893f,219f) }
+            readings?.fuel?.let { vehicleLabel(canvas,it,893f,236f) }
+            readings?.range?.let { vehicleLabel(canvas,it,893f,253f) }
             // The lower red blade is decorative. Gear and READY remain true OEM overlays.
         })
+    }
+
+    private fun vehicleLabel(canvas: Canvas, value: String, x: Float, baseline: Float) {
+        text.typeface = labelTypeface
+        text.textSize = 14f
+        text.textAlign = Paint.Align.CENTER
+        text.color = subtext
+        text.textSize *= (124f / text.measureText(value).coerceAtLeast(1f)).coerceAtMost(1f)
+        canvas.drawText(value,x,baseline,text)
     }
 
     private fun label(canvas: Canvas,value: String,x: Float,y: Float,size: Float,width: Float,

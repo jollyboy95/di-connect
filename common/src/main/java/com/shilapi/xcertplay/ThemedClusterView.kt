@@ -216,6 +216,11 @@ internal class ThemedClusterView(
                     ClusterThemeStore.directionsCard(context))
                 return
             }
+            ClusterTheme.Layout.NOCTURNE_GREEN, ClusterTheme.Layout.NOCTURNE_LAVENDER -> {
+                drawNocturneGt(canvas,w,h,showMusic,preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
             ClusterTheme.Layout.ROADBOOK -> {
                 drawRoadbook(canvas, w, h, showMusic, preview || NavDemo.active ||
                     ClusterThemeStore.directionsCard(context))
@@ -1926,6 +1931,7 @@ internal class ThemedClusterView(
             distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
             road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
             hasArrow = next != null && (supplied != null || next.icon != 0),
+            odometer = StandardClusterVehicleReadouts.from(snapshot).odometer,
             fuel = snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.roundToInt(),
             range = snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.roundToInt(),
             media = if (hasMusic) PanoramaGtDashboard.Media(title,artist,cover,progress(),music.info.durationMillis)
@@ -1936,138 +1942,148 @@ internal class ThemedClusterView(
         }
     }
 
+    private val rallyArtworkShell by lazy { RallyArtworkDashboard() }
+    private val rallyArtworkReflection by lazy {
+        ArtworkThemeOverlay(resources,R.drawable.rally_works_approved_reflections,
+            RectF(0f,0f,RallyArtworkDashboard.WIDTH,RallyArtworkDashboard.HEIGHT))
+    }
+    private val rallyArtworkFace by lazy {
+        runCatching { ResourcesCompat.getFont(context,R.font.rally_works_oxanium) }.getOrNull()
+            ?: Typeface.create("sans-serif",Typeface.BOLD)
+    }
+    private val rallyArtworkHeavy by lazy {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P)
+            Typeface.create(rallyArtworkFace, 780, false) else Typeface.create(rallyArtworkFace,Typeface.BOLD)
+    }
+
+    private fun rallyArtworkText(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
+        width: Float, colour: Int = theme.text, align: Paint.Align = Paint.Align.LEFT,
+        fast: Boolean = false, complete: Boolean = false) {
+        type(size,colour,if (fast) 780 else 500,align)
+        text.typeface = if (fast) rallyArtworkHeavy else rallyArtworkFace
+        if (fast) text.textSkewX = -.18f
+        text.fontFeatureSettings = if (complete) "'tnum'" else null
+        if (complete) {
+            text.textSize = size * (width / text.measureText(value).coerceAtLeast(1f)).coerceAtMost(1f)
+        }
+        canvas.drawText(if (complete) value else fit(value,width),x,y,text)
+        text.fontFeatureSettings = null
+        text.textSkewX = 0f
+    }
+
     private fun drawRallyWorks(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
-        val map = theme.projectionWindow
-        if (!preview && attachedMapWindow != map) return
-        val start = map.pixels(width,height).right.toFloat()
-        fill.shader = LinearGradient(start,0f,w,h,0xff222829.toInt(),0xff0b1115.toInt(),Shader.TileMode.CLAMP)
-        canvas.drawRect(start,0f,w,h,fill)
-        val shoulder = Path().apply {
-            moveTo(.753f*w,.176f*h); lineTo(.988f*w,.176f*h)
-            lineTo(.988f*w,.791f*h); lineTo(.663f*w,.791f*h); close()
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        RallyArtworkDashboard.STAGE.draw(canvas,w,h,
+            decorate = { rallyArtworkShell.draw(canvas,rallyArtworkReflection) },
+            live = { sx, sy -> drawRallyArtworkReadings(canvas,sx,sy,showMusic,showGuidance) })
+    }
+
+    private fun drawRallyArtworkReadings(canvas: Canvas, sx: Float, sy: Float,
+        showMusic: Boolean, showGuidance: Boolean) {
+        val speed = currentRoadSpeed()
+        rallyArtworkText(canvas,speed,799f,165f,113f,147f,theme.text,Paint.Align.CENTER,
+            fast = true,complete = true)
+        if (speed != "—") rallyArtworkText(canvas,"km/h",794f,196f,27f,120f,
+            theme.secondary,Paint.Align.CENTER,fast = true)
+
+        // Use the actual current already used by Rally Works. It is converted to
+        // approximate signed kW, never represented as battery state of charge.
+        val power = kwNow()?.takeIf { it.isFinite() }
+        power?.let {
+            rallyArtworkText(canvas,GwmAndroidAutoClusterView.formatKw(it),655f,235f,17f,108f,
+                theme.secondary,fast = true,complete = true)
         }
-        fill.shader = LinearGradient(.67f*w,.20f*h,.99f*w,.80f*h,0xff41413b.toInt(),0xff0e1519.toInt(),Shader.TileMode.CLAMP)
-        canvas.drawPath(shoulder,fill)
+        val fullScale = if (power == null) 0f
+            else (kotlin.math.abs(power)/GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW).coerceIn(0f,1f)
         fill.shader = null
-        line.shader = null; line.color=0xffa39172.toInt(); line.strokeWidth=.003f*h
-        canvas.drawPath(shoulder,line)
-        repeat(3) { i ->
-            val left=(.84f+i*.034f)*w
-            fill.color=when(i) { 0 -> 0xffbc543b.toInt(); 1 -> 0xff9b643c.toInt(); else -> 0xffbdae89.toInt() }
-            val marking = Path().apply {
-                moveTo(left,.09f*h);lineTo(left+.027f*w,.09f*h)
-                lineTo(left+.012f*w,.157f*h);lineTo(left-.015f*w,.157f*h);close()
+        for (i in 0..7) {
+            val x = 771f + i*21f
+            val active = power != null && fullScale >= (i + .5f)/8f
+            fill.color = when {
+                !active -> 0xff3c301d.toInt()
+                power != null && power < 0f -> 0xff8fcdb3.toInt()
+                else -> 0xffe9ac46.toInt()
             }
-            canvas.drawPath(marking,fill)
+            canvas.drawPath(Path().apply {
+                moveTo(x,220f); lineTo(x+18f,220f)
+                lineTo(x+10f,235f); lineTo(x-8f,235f); close()
+            },fill)
         }
-        studioText(canvas,currentRoadSpeed(),.822f*w,.476f*h,.216f*h,weight=800,width=.18f*w,align=Paint.Align.CENTER)
-        studioText(canvas,"km/h",.822f*w,.511f*h,.038f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
-        kwNow()?.takeIf { it.isFinite() }?.let { power ->
-            val magnitude=(kotlin.math.abs(power)/GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW).coerceIn(0f,1f)
-            repeat(8) { i ->
-                fill.color=if ((i+.5f)/8f<=magnitude)
-                    (if(power<0f) 0xff86c9b3.toInt() else theme.accent) else 0xff4a4c45.toInt()
-                val y=(.50f-i*.031f)*h
-                canvas.drawRoundRect(.935f*w,y,.971f*w,y+.02f*h,.005f*h,.005f*h,fill)
+
+        // Keep the original footer slots clear around real gear, READY, speed sign, and
+        // other factory data. Known fuel/range stay live; unknown EV SoC is not fabricated.
+        snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let {
+            rallyArtworkText(canvas,"${it.roundToInt()}% fuel",214f,277f,20f,115f,
+                theme.secondary,complete = true)
+        }
+        snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let {
+            rallyArtworkText(canvas,"RANGE ${it.roundToInt()} km",352f,277f,21f,98f,
+                complete = true)
+        }
+
+        StandardClusterVehicleReadouts.from(snapshot).odometer?.let {
+            rallyArtworkText(canvas,it,214f,292f,14f,186f,theme.secondary,complete=true)
+        }
+
+        guidance?.takeIf { showGuidance }?.let { next ->
+            // Keep the real optional turn info in the empty part of the top rail.
+            // No overlay on the route, marker, or upper-centred factory lights.
+            val phoneTurn = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            val arrow = RectF(22f,16f,46f,37f)
+            if (phoneTurn != null) canvas.drawBitmap(phoneTurn,null,arrow,art)
+            else if (next.icon != 0) nineArrow(canvas,next,arrow,theme.accent)
+            val distance = next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
+            val road = nineRoad(next).takeIf { it.isNotBlank() }
+            val guidanceLabel = listOfNotNull(distance,road).joinToString("  ·  ")
+            if (guidanceLabel.isNotEmpty()) {
+                rallyArtworkText(canvas,guidanceLabel,55f,32f,16f,259f,theme.secondary)
             }
-            studioText(canvas,GwmAndroidAutoClusterView.formatKw(power),.713f*w,.594f*h,
-                .045f*h,theme.secondary,width=.105f*w)
         }
-        val next=guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
-        if (next != null) {
-            val left=.828f*w
-            val y=.552f*h
-            val size=.053f*h
-            nineArrow(canvas,next,RectF(left,y,left+size,y+size),theme.accent)
-            studioText(canvas,distanceLabel(next.distanceMeters),left+size+.009f*w,.591f*h,.036f*h,
-                width=.115f*w,weight=700)
-        }
+
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
-            studioMusic(canvas,RectF(.724f*w,.64f*h,.97f*w,.755f*h),large=false,wave=false)
-        }
-        tripStatus().takeIf { it.isNotEmpty() }?.let {
-            studioText(canvas,it,.972f*w,.876f*h,.034f*h,theme.secondary,width=.29f*w,align=Paint.Align.RIGHT)
+            val dock = RectF(822f,252f,949f,298f)
+            noteMusic(RectF(dock.left*sx,dock.top*sy,dock.right*sx,dock.bottom*sy))
+            studioAlbum(canvas,RectF(823f,254f,860f,291f),4f)
+            music.info.title?.takeIf { it.isNotBlank() }?.let {
+                rallyArtworkText(canvas,it,870f,269f,13f,78f)
+            }
+            music.info.artist?.takeIf { it.isNotBlank() }?.let {
+                rallyArtworkText(canvas,it,870f,284f,12f,78f,theme.secondary)
+            }
+            progress()?.let {
+                line.shader = null
+                line.strokeWidth = 1.6f
+                line.color = 0xff575044.toInt()
+                canvas.drawLine(871f,292f,948f,292f,line)
+                line.color = theme.accent
+                canvas.drawLine(871f,292f,871f+77f*it,292f,line)
+            }
         }
     }
 
-    private fun drawOpalTourer(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
-        val map = theme.projectionWindow
-        if (!preview && attachedMapWindow != map) return
-        val bounds = map.pixels(width,height)
-        fill.shader = LinearGradient(0f,0f,0f,h,
-            intArrayOf(0xff34312d.toInt(),0xff141617.toInt(),0xff0b1012.toInt()),
-            floatArrayOf(0f,.49f,1f),Shader.TileMode.CLAMP)
-        canvas.drawRect(0f,0f,bounds.left.toFloat(),h,fill)
-        canvas.drawRect(bounds.right.toFloat(),0f,w,h,fill)
-        fill.shader = null
+    private val opalTourerDashboard by lazy { OpalTourerDashboard(context) }
 
-        val left = .124f*w
-        val right = .876f*w
-        val y = .475f*h
-        val radius = minOf(.112f*w,.307f*h)
-        fun metalRing(x: Float) {
-            fill.shader = LinearGradient(x-radius,y-radius,x+radius,y+radius,
-                intArrayOf(0xff998777.toInt(),0xff2b2623.toInt(),0xffbbb094.toInt(),0xff594b3e.toInt(),0xffb4a486.toInt()),
-                floatArrayOf(0f,.25f,.48f,.75f,1f),Shader.TileMode.CLAMP)
-            canvas.drawCircle(x,y,radius,fill)
-            fill.shader = LinearGradient(x,y-radius,x,y+radius,0xff232b32.toInt(),0xff0a0e11.toInt(),Shader.TileMode.CLAMP)
-            canvas.drawCircle(x,y,radius*.894f,fill)
-            fill.shader = null
-            line.shader = null; line.strokeWidth = .003f*h; line.color = 0xffd3c2a3.toInt()
-            canvas.drawCircle(x,y,radius*.903f,line)
-            line.color = 0xff565048.toInt()
-            canvas.drawCircle(x,y,radius*.952f,line)
-        }
-        metalRing(left)
-        metalRing(right)
-        val arcStart = 140f
-        val sweep = 260f
-        fun xx(degrees: Float, ratio: Float) = cos(Math.toRadians(degrees.toDouble())).toFloat()*radius*ratio
-        fun yy(degrees: Float, ratio: Float) = sin(Math.toRadians(degrees.toDouble())).toFloat()*radius*ratio
-        for (i in 0..36) {
-            val angle = arcStart + sweep * i / 36f
-            val main = i % 6 == 0
-            val inner = if (main) .71f else .782f
-            line.color = if (main) theme.secondary else 0xff7f7667.toInt()
-            line.strokeWidth = (if (main) .003f else .0015f)*h
-            canvas.drawLine(left+xx(angle,.83f),y+yy(angle,.83f),left+xx(angle,inner),y+yy(angle,inner),line)
-            if (main) {
-                studioText(canvas,(i*5).toString(),left+xx(angle,.61f),y+yy(angle,.61f)+.008f*h,
-                    .028f*h,theme.secondary,align=Paint.Align.CENTER,width=.038f*w)
-            }
-        }
-        snapshot?.speedKph?.takeIf { it.isFinite() && it >= 0f }?.let { speed ->
-            val angle = arcStart + sweep * (speed/180f).coerceAtMost(1f)
-            line.color = theme.accent; line.strokeWidth = .006f*h
-            canvas.drawLine(left+xx(angle,.50f),y+yy(angle,.50f),left+xx(angle,.89f),y+yy(angle,.89f),line)
-        }
-        studioText(canvas,currentRoadSpeed(),left,.516f*h,.155f*h,weight=700,width=.177f*w,align=Paint.Align.CENTER)
-        studioText(canvas,"km/h",left,.561f*h,.036f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
-
-        snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { fuel ->
-            val r = radius*.739f
-            line.color = 0xff465048.toInt(); line.strokeWidth = .010f*h
-            canvas.drawArc(right-r,y-r,right+r,y+r,195f,150f,false,line)
-            if (fuel > 0f) {
-                line.color = theme.charge
-                canvas.drawArc(right-r,y-r,right+r,y+r,195f,150f*fuel/100f,false,line)
-            }
-            studioText(canvas,"${fuel.roundToInt()}% fuel",right,.458f*h,.046f*h,
-                theme.text,weight=700,width=.14f*w,align=Paint.Align.CENTER)
-        }
-        snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { range ->
-            studioText(canvas,"${range.roundToInt()} km",right,.55f*h,.039f*h,
-                theme.secondary,width=.15f*w,align=Paint.Align.CENTER)
-        }
-        guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }?.let { next ->
-            val x = .818f*w
-            val a = .042f*h
-            nineArrow(canvas,next,RectF(x,.595f*h,x+a,.595f*h+a),theme.accent)
-            studioText(canvas,distanceLabel(next.distanceMeters),x+a+.009f*w,.634f*h,.03f*h,
-                weight=700,width=.102f*w)
-        }
-        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
-            studioMusic(canvas,RectF(.777f*w,.786f*h,.972f*w,.913f*h),large=false,wave=false)
+    private fun drawOpalTourer(canvas: Canvas, w: Float, h: Float, showMusic: Boolean,
+        showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val next = guidance?.takeIf { showGuidance }
+        val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled || NavDemo.active } else null
+        val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
+        val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
+        val hasMusic = title != null || artist != null
+        val cover = if (hasMusic) music.artwork?.takeUnless { it.isRecycled } else null
+        if (hasMusic) noteMusic(RectF(826f*w/1024f,243f*h/331f,953f*w/1024f,280f*h/331f))
+        opalTourerDashboard.draw(canvas,w,h,
+            speed = snapshot?.speedKph?.takeIf { it.isFinite() && it >= 0f },
+            odometer = StandardClusterVehicleReadouts.from(snapshot).odometer,
+            fuel = snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f },
+            range = snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.roundToInt(),
+            distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
+            road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
+            hasArrow = next != null && (supplied != null || next.icon != 0),
+            media = if (hasMusic) OpalTourerDashboard.Media(title,artist,cover,progress()) else null) { box ->
+            if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
+            else if (next != null && next.icon != 0) nineArrow(canvas,next,box,theme.accent)
         }
     }
 
@@ -2093,6 +2109,7 @@ internal class ThemedClusterView(
             etaLabel = if (Locale.getDefault().language == "en") "ETA"
                 else context.getString(R.string.settings_gwm_hud_arrival),
             trip = listOfNotNull(trip?.first,trip?.second).joinToString("  •  "),
+            readings = StandardClusterVehicleReadouts.from(snapshot),
             media = if (hasMusic) DarkMaterialDashboard.Media(title,artist,cover,progress()) else null) { box ->
             if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
             else if (next != null && next.icon != 0)
@@ -2196,6 +2213,17 @@ internal class ThemedClusterView(
             }
         }
 
+        val readouts = StandardClusterVehicleReadouts.from(snapshot)
+        readouts.odometer?.let {
+            silverglassText(canvas,it,286f,247f,14f,127f,theme.secondary,Paint.Align.CENTER,numeric=true,shrinkToFit=true)
+        }
+        readouts.fuel?.let {
+            silverglassText(canvas,it,220f,266f,12f,64f,theme.secondary,numeric=true,shrinkToFit=true)
+        }
+        readouts.range?.let {
+            silverglassText(canvas,it,291f,266f,12f,71f,theme.secondary,numeric=true,shrinkToFit=true)
+        }
+
         val next = guidance?.takeIf { showGuidance } ?: return
         val distance = next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
         val road = nineRoad(next).takeIf { it.isNotBlank() }
@@ -2247,7 +2275,7 @@ internal class ThemedClusterView(
             hasArrow = next != null && (supplied != null || next.icon != 0),
             media = if (showMusic &&
                 (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank()))
-                NightShiftDashboard.Media(music.info.title,music.info.artist,music.artwork) else null) { box ->
+                NightShiftDashboard.Media(music.info.title,music.info.artist,music.artwork) else null, readouts = StandardClusterVehicleReadouts.from(snapshot)) { box ->
             if (supplied != null) canvas.drawBitmap(supplied, null, box, art)
             else if (next != null && next.icon != 0) nineArrow(canvas, next, box, theme.text)
         }
@@ -2359,17 +2387,17 @@ internal class ThemedClusterView(
 
         // Vehicle readouts sit above the artwork's optional media, not inside its gate.
         // Use the same reported values as the other H7 layouts; don't invent a level or range.
-        val data = snapshot
-        data?.odometerKm?.takeIf { it.isFinite() && it >= 0f }?.let { odometer ->
-            oneDriveText(canvas, "ODO ${NumberFormat.getIntegerInstance().format(odometer.roundToInt())} km",
-                747f, 212f, 15f, 109f, theme.secondary, weight = 650, numeric = true, shrinkToFit = true)
-        }
-        data?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { fuel ->
-            oneDriveText(canvas, "FUEL ${fuel.roundToInt()}%", 866f, 212f, 15f, 70f,
+        val readouts = StandardClusterVehicleReadouts.from(snapshot)
+        readouts.odometer?.let {
+            oneDriveText(canvas, it, 747f, 212f, 15f, 109f,
                 theme.secondary, weight = 650, numeric = true, shrinkToFit = true)
         }
-        data?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { range ->
-            oneDriveText(canvas, "RANGE ${range.roundToInt()} km", 947f, 212f, 15f, 102f,
+        readouts.fuel?.let {
+            oneDriveText(canvas, it, 866f, 212f, 15f, 70f,
+                theme.secondary, weight = 650, numeric = true, shrinkToFit = true)
+        }
+        readouts.range?.let {
+            oneDriveText(canvas, it, 947f, 212f, 15f, 102f,
                 theme.secondary, weight = 650, numeric = true, shrinkToFit = true)
         }
 
@@ -2417,6 +2445,7 @@ internal class ThemedClusterView(
             distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
             road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
             hasArrow = next != null && (supplied != null || next.icon != 0),
+            readings = StandardClusterVehicleReadouts.from(snapshot),
             media = if (hasMusic) BasaltAtlasDashboard.Media(title,artist,cover,progress()) else null) { box ->
             if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
             else if (next != null && next.icon != 0) nineArrow(canvas,next,box,theme.accent)
@@ -2478,6 +2507,11 @@ internal class ThemedClusterView(
             weight = 720, numeric = true, shrinkToFit = true)
         if (speed != "—") hyperDriveText(canvas, "km/h", 124f, 182f, 20f, 84f,
             theme.secondary, Paint.Align.CENTER)
+
+        val readings=StandardClusterVehicleReadouts.from(snapshot)
+        readings.odometer?.let { hyperDriveText(canvas,it,121f,64f,14f,124f,theme.secondary,Paint.Align.CENTER,numeric=true,shrinkToFit=true) }
+        readings.fuel?.let { hyperDriveText(canvas,it,50f,80f,12f,62f,theme.secondary,numeric=true,shrinkToFit=true) }
+        readings.range?.let { hyperDriveText(canvas,it,117f,80f,12f,75f,theme.secondary,numeric=true,shrinkToFit=true) }
 
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
             // The gallery dock is low left. Its information stays just above the real
@@ -2564,7 +2598,8 @@ internal class ThemedClusterView(
         obsidianBladeDashboard.draw(canvas,w,h,currentRoadSpeed(),
             distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
             road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
-            hasArrow = next != null && (supplied != null || next.icon != 0)) { box ->
+            hasArrow = next != null && (supplied != null || next.icon != 0),
+            readings = StandardClusterVehicleReadouts.from(snapshot)) { box ->
             if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
             else if (next != null && next.icon != 0) nineArrow(canvas,next,box,theme.accent)
         }
@@ -2614,7 +2649,21 @@ internal class ThemedClusterView(
         line.shader = null
         line.color = 0x51585977
         line.strokeWidth = .9f
-        canvas.drawLine(67f,216f,243f,216f,line)
+        canvas.drawLine(67f,201f,243f,201f,line)
+
+        // Two quiet lines in the original lens recess, above the car's lower-left lamps.
+        // The live media and map slots remain separate and unchanged.
+        val readouts = StandardClusterVehicleReadouts.from(snapshot)
+        readouts.odometer?.let {
+            spectralGlassText(canvas, it, 158f, 215f, 13f, 150f, theme.secondary, Paint.Align.CENTER)
+        }
+        readouts.fuel?.let {
+            spectralGlassText(canvas, it, 80f, 228f, 12f, 68f, theme.secondary)
+        }
+        readouts.range?.let {
+            spectralGlassText(canvas, it, 154f, 228f, 12f, 86f, theme.secondary)
+        }
+
 
         val next = guidance?.takeIf { showGuidance }
         if (next != null) {
@@ -2672,10 +2721,38 @@ internal class ThemedClusterView(
         val next = guidance?.takeIf { showGuidance }
         val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled || NavDemo.active } else null
         touringChronoDashboard.draw(canvas,w,h,snapshot?.speedKph,
+            readings = StandardClusterVehicleReadouts.from(snapshot),
             range = snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f },
             distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
             road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
             hasArrow = next != null && (supplied != null || next.icon != 0)) { box ->
+            if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
+            else if (next != null && next.icon != 0) nineArrow(canvas,next,box,theme.accent)
+        }
+    }
+
+    private val nocturneGtDashboard by lazy {
+        NocturneGtDashboard(context,theme.layout == ClusterTheme.Layout.NOCTURNE_GREEN)
+    }
+
+    private fun drawNocturneGt(canvas: Canvas, w: Float, h: Float, showMusic: Boolean,
+        showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val next = guidance?.takeIf { showGuidance }
+        val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled || NavDemo.active } else null
+        val green = theme.layout == ClusterTheme.Layout.NOCTURNE_GREEN
+        val title = music.info.title?.takeIf { showMusic && !green && it.isNotBlank() }
+        val artist = music.info.artist?.takeIf { showMusic && !green && it.isNotBlank() }
+        val hasMusic = title != null || artist != null
+        val cover = if (hasMusic) music.artwork?.takeUnless { it.isRecycled } else null
+        if (hasMusic) noteMusic(RectF(763f*w/1086f,189f*h/298f,1009f*w/1086f,253f*h/298f))
+        nocturneGtDashboard.draw(canvas,w,h,currentRoadSpeed(),
+            distance = next?.distanceMeters?.takeIf { it >= 0 }?.let(::distanceLabel),
+            road = next?.let(::nineRoad)?.takeIf { it.isNotBlank() },
+            hasArrow = next != null && (supplied != null || next.icon != 0),
+            flow = if (green) kwNow()?.takeIf { it.isFinite() }?.div(GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW) else null,
+            readings = StandardClusterVehicleReadouts.from(snapshot),
+            media = if (hasMusic) NocturneGtDashboard.Media(title,artist,cover,progress(),music.info.durationMillis) else null) { box ->
             if (supplied != null) canvas.drawBitmap(supplied,null,box,art)
             else if (next != null && next.icon != 0) nineArrow(canvas,next,box,theme.accent)
         }
@@ -3019,6 +3096,16 @@ internal class ThemedClusterView(
             weight = 790, width = .153f * w, align = Paint.Align.CENTER, metallic = true)
         junctionText(canvas, "km/h", .104f * w, .64f * h, .047f * h,
             theme.secondary, width = .107f * w, align = Paint.Align.CENTER)
+        val readouts = StandardClusterVehicleReadouts.from(snapshot)
+        readouts.odometer?.let {
+            junctionText(canvas,it,.104f*w,.704f*h,.032f*h,theme.secondary,width=.133f*w,align=Paint.Align.CENTER)
+        }
+        readouts.fuel?.let {
+            junctionText(canvas,it,.041f*w,.753f*h,.029f*h,theme.secondary,width=.055f*w)
+        }
+        readouts.range?.let {
+            junctionText(canvas,it,.101f*w,.753f*h,.029f*h,theme.secondary,width=.073f*w)
+        }
         if (next != null) {
             val x = if (near) .839f * w else .808f * w
             val y = if (near) .334f * h else .366f * h
@@ -3125,10 +3212,12 @@ internal class ThemedClusterView(
             if (tick % 4 == 0) forgedArtworkText(canvas,(tick*5).toString(),63f,y+5f,16f,37f,
                 theme.secondary,italic = true)
         }
-        forgedArtworkText(canvas,speed?.roundToInt()?.toString() ?: "—",151f,194f,104f,116f,
-            cream,Paint.Align.CENTER,italic = true,speed = true)
-        if (speed != null) forgedArtworkText(canvas,"km/h",151f,229f,24f,86f,theme.secondary,
-            Paint.Align.CENTER,italic = true)
+        canvas.withUniformInstrumentScale(sx,sy,151f,194f) {
+            forgedArtworkText(canvas,speed?.roundToInt()?.toString() ?: "—",151f,194f,104f,116f,
+                cream,Paint.Align.CENTER,italic = true,speed = true)
+            if (speed != null) forgedArtworkText(canvas,"km/h",151f,229f,24f,86f,theme.secondary,
+                Paint.Align.CENTER,italic = true)
+        }
 
         // The approved EV SoC is not exposed by this H7 adapter. Keep existing real fuel,
         // range, odometer and the explicitly approximate power calculated from known current.
@@ -3142,7 +3231,7 @@ internal class ThemedClusterView(
             theme.secondary,shrink = true) }
         fuel?.let { forgedArtworkText(canvas,it,318f,322f,17f,69f,theme.secondary,shrink = true) }
         range?.let { forgedArtworkText(canvas,it,394f,322f,17f,63f,theme.text,shrink = true) }
-        odometer?.let { forgedArtworkText(canvas,it,592f,322f,15f,66f,theme.secondary,shrink = true) }
+        odometer?.let { forgedArtworkText(canvas,it,602f,322f,15f,78f,theme.secondary,shrink = true) }
 
         guidance?.takeIf { showGuidance }?.let { next ->
             val supplied = turnImage?.takeUnless { it.isRecycled || NavDemo.active }

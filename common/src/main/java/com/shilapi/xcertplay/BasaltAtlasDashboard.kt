@@ -40,13 +40,16 @@ internal class BasaltAtlasDashboard(context: Context) {
     private val accent = Color.rgb(191,229,174)
 
     fun draw(canvas: Canvas, width: Float, height: Float, speed: String, distance: String?,
-        road: String?, hasArrow: Boolean, media: Media?, arrow: (RectF) -> Unit) {
+        road: String?, hasArrow: Boolean, media: Media?, readings: StandardClusterVehicleReadouts? = null, arrow: (RectF) -> Unit) {
         if (!chrome.available) return
         STAGE.draw(canvas,width,height,decorate = { chrome.draw(canvas) },live = { _, _ ->
             // Preserve the real baseline at the optically centred left position. No recreated gear
             // or READY icons: those shown in the reference are owned by the car and not re-drawn.
             number(canvas,speed,102f,154f,76f,128f,Paint.Align.CENTER,450)
             label(canvas,"km/h",101f,180f,16f,90f,Paint.Align.CENTER,secondary)
+            readings?.odometer?.let { label(canvas,it,101f,207f,12f,136f,Paint.Align.CENTER,secondary) }
+            readings?.fuel?.let { label(canvas,it,33f,226f,11f,62f,Paint.Align.LEFT,secondary) }
+            readings?.range?.let { label(canvas,it,101f,226f,11f,81f,Paint.Align.LEFT,secondary) }
             if (hasArrow) arrow(arrowBox)
             if (distance != null) number(canvas,distance,925f,66f,24f,69f,Paint.Align.LEFT,500)
             if (road != null) drawRoad(canvas,road,distance != null)

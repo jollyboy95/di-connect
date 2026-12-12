@@ -23,6 +23,8 @@ internal object ClusterThemeGalleryArtwork {
             ClusterThemes.OBSIDIAN_BLADE -> R.drawable.gallery_concept_obsidian_blade
             ClusterThemes.SPECTRAL_GLASS -> R.drawable.gallery_concept_spectral_glass
             ClusterThemes.TOURING_CHRONO -> R.drawable.gallery_concept_touring_chrono
+            ClusterThemes.NOCTURNE_GREEN -> R.drawable.gallery_concept_nocturne_racing_green
+            ClusterThemes.NOCTURNE_LAVENDER -> R.drawable.gallery_concept_nocturne_smoked_lavender
             ClusterThemes.ROADBOOK -> R.drawable.gallery_concept_roadbook
             else -> null
         }

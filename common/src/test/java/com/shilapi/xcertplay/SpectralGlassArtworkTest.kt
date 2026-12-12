@@ -62,11 +62,12 @@ class SpectralGlassArtworkTest {
             }
             val snapshot = GwmVehicleData.Snapshot(102f,null,null,null,null,SystemClock.elapsedRealtime())
             fun frame(g: ClusterTurnGuidance?, present: Boolean = false, preview: Boolean = true,
-                speed: Float = 102f): Bitmap = source.copy(Bitmap.Config.ARGB_8888,true).apply {
+                speed: Float = 102f, telemetry: Boolean = false): Bitmap = source.copy(Bitmap.Config.ARGB_8888,true).apply {
                 ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=preview).let {
                     it.layout(0,0,w,h)
                     if (present) {
-                        it.setSnapshot(snapshot.copy(speedKph=speed))
+                        it.setSnapshot(snapshot.copy(speedKph=speed, odometerKm=12_600f.takeIf { telemetry },
+                            fuelPercent=67f.takeIf { telemetry },rangeKm=410f.takeIf { telemetry }))
                         it.setPreviewMusic(music)
                     }
                     it.setGuidance(g)
@@ -74,6 +75,7 @@ class SpectralGlassArtworkTest {
                 }
             }
             val active = frame(sample,true)
+            val withReadouts = frame(sample,true,telemetry=true)
             val partial = frame(sample.copy(icon=0,distanceMeters=-1))
             val empty = frame(null)
             val unmatched = frame(sample,true,preview=false)
@@ -113,17 +115,22 @@ class SpectralGlassArtworkTest {
             }
             assertTrue("A road name alone remains visible",changed(partial,empty,RectF(861f,145f,1000f,181f)))
             assertTrue("Zero and three digits both render",changed(active,zero,RectF(83f,80f,243f,171f)))
+            assertTrue("Odometer uses the first line",changed(active,withReadouts,RectF(76f,202f,243f,216f)))
+            assertTrue("Fuel and range each have independent room",changed(active,withReadouts,RectF(75f,216f,150f,230f)) &&
+                changed(active,withReadouts,RectF(151f,216f,244f,230f)))
+            assertFalse("Vehicle readouts don't change the map, navigation or music",
+                changed(active,withReadouts,RectF(303f,14f,1021f,289f)))
             for (zone in factory) {
                 fun box() = RectF(zone.left*stage.width,zone.top*stage.height,
                     zone.right*stage.width,zone.bottom*stage.height)
                 assertFalse("Dynamic ink enters padded OEM box $zone at ${w}x${h}",
-                    changed(active,empty,box()) || changed(zero,empty,box()))
+                    changed(active,empty,box()) || changed(zero,empty,box()) || changed(active,withReadouts,box()))
             }
             assertEquals(0xff813fd2.toInt(),active.getPixel((w*865f/1024f).toInt(),(h*216f/300f).toInt()))
             File(output,"spectral-glass-artwork-${w}x${h}.png").outputStream().use {
-                assertTrue(active.compress(Bitmap.CompressFormat.PNG,100,it))
+                assertTrue(withReadouts.compress(Bitmap.CompressFormat.PNG,100,it))
             }
-            listOf(source,mask,active,partial,empty,unmatched,zero).forEach(Bitmap::recycle)
+            listOf(source,mask,active,withReadouts,partial,empty,unmatched,zero).forEach(Bitmap::recycle)
         }
         cover.recycle()
     }

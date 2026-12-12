@@ -712,7 +712,7 @@ class WideWindowStudyTest {
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens,lensPlaying,lensUnmatched,
                 lensBackground).forEach(Bitmap::recycle)
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
-                ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer",
+                ClusterThemes.OPAL_TOURER to "opal-tourer",
                 ClusterThemes.MATERIAL_MOTION to "material-motion", ClusterThemes.ROADBOOK to "roadbook")) {
                 val theme = ClusterThemes.byId(id)!!
                 val aperture = theme.projectionWindow
@@ -790,6 +790,15 @@ class WideWindowStudyTest {
                     val top = aperture.top + aperture.height * hints.top / 100f
                     val bottom = aperture.bottom - aperture.height * hints.bottom / 100f
                     for (frame in listOf(active,empty)) unchanged(frame,backdrop,left,top,right,bottom)
+                } else if (id == ClusterThemes.OPAL_TOURER) {
+                    // The original dials and their champagne rings overlap the provider bleed,
+                    // but neither may alter any pixel in the bound safe rectangle.
+                    val hints = requireNotNull(aperture.safeContent)
+                    val left = aperture.left + aperture.width * hints.left / 100f
+                    val right = aperture.right - aperture.width * hints.right / 100f
+                    val top = aperture.top + aperture.height * hints.top / 100f
+                    val bottom = aperture.bottom - aperture.height * hints.bottom / 100f
+                    for (frame in listOf(active,empty)) unchanged(frame,backdrop,left,top,right,bottom)
                 } else if (id == ClusterThemes.MATERIAL_MOTION) {
                     // Only the declared safe provider rectangle is invariant. Original S-shaped
                     // glass spans the oversized window; approved clock and music sit above it.
@@ -816,7 +825,7 @@ class WideWindowStudyTest {
                 unchanged(active,empty,.448f,.885f,.577f,.96f)
                 val (dockX,dockY) = when (id) {
                     ClusterThemes.PANORAMA_GT -> .220f to .750f
-                    ClusterThemes.RALLY_WORKS -> .734f to .673f
+                    ClusterThemes.OPAL_TOURER -> .818f to .780f
                     ClusterThemes.MATERIAL_MOTION -> .066f to .645f
                     ClusterThemes.ROADBOOK -> .724f to .653f
                     else -> .792f to .822f

@@ -40,7 +40,8 @@ internal class NightShiftDashboard(context: Context) {
     private val arrowBox = RectF(820f, 107f, 878f, 167f)
 
     fun draw(canvas: Canvas, width: Float, height: Float, speed: String, distance: String?,
-        road: String?, hasArrow: Boolean, media: Media?, arrow: (RectF) -> Unit) {
+        road: String?, hasArrow: Boolean, media: Media?, readouts: StandardClusterVehicleReadouts? = null,
+        arrow: (RectF) -> Unit) {
         if (!chrome.available) return
         STAGE.draw(canvas, width, height, decorate = { chrome.draw(canvas) }, live = { _, _ ->
             // Telltales reported across the bottom left sit below these two lines.
@@ -54,6 +55,10 @@ internal class NightShiftDashboard(context: Context) {
             if (distance != null) number(canvas, distance, 906f, 142f, 46f, 148f)
             if (road != null) secondary(canvas, road, 906f, if (distance == null) 146f else 176f,
                 22f, 148f)
+            // Right-panel telemetry in the quiet band between live directions and music.
+            readouts?.odometer?.let { secondary(canvas,it,810f,191f,12f,182f) }
+            readouts?.fuel?.let { secondary(canvas,it,810f,203f,11f,75f) }
+            readouts?.range?.let { secondary(canvas,it,893f,203f,11f,102f) }
             media?.let { real ->
                 val title = real.title?.trim()?.takeIf { it.isNotEmpty() }
                 val artist = real.artist?.trim()?.takeIf { it.isNotEmpty() }

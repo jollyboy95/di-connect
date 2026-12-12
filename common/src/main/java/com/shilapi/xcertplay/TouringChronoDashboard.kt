@@ -24,6 +24,10 @@ import kotlin.math.sin
 internal class TouringChronoDashboard(context: Context) {
     private val chrome=ArtworkThemeOverlay(context.resources,R.drawable.touring_chrono_reference_shell,
         RectF(0f,0f,STAGE.width,STAGE.height))
+    private val fixedChrome=ArtworkThemeOverlay(context.resources,R.drawable.touring_chrono_fixed_chrome,
+        RectF(0f,0f,STAGE.width,STAGE.height))
+    private val roundDial=ArtworkThemeOverlay(context.resources,R.drawable.touring_chrono_round_dial,
+        RectF(0f,0f,STAGE.width,STAGE.height))
     private val face=runCatching { ResourcesCompat.getFont(context,R.font.touring_chrono_rajdhani) }
         .getOrNull() ?: Typeface.create("sans-serif-condensed",Typeface.NORMAL)
     private val speedFace=Typeface.create(face,Typeface.ITALIC)
@@ -49,10 +53,26 @@ internal class TouringChronoDashboard(context: Context) {
     private var wrapped:StaticLayout?=null
 
     fun draw(canvas:Canvas,width:Float,height:Float,speed:Float?,range:Float?,
-        distance:String?,road:String?,hasArrow:Boolean,arrow:(RectF)->Unit) {
-        if(!chrome.available) return
-        STAGE.draw(canvas,width,height,decorate={chrome.draw(canvas)},live={_,_->
-            dial(canvas,speed?.takeIf { it.isFinite() && it>=0f })
+        distance:String?,road:String?,hasArrow:Boolean,readings:StandardClusterVehicleReadouts?=null,arrow:(RectF)->Unit) {
+        if(!chrome.available || width<=0f || height<=0f) return
+        val fit=dialFit(width,height)
+        val compensate=(fit.first<.995f || fit.second<.995f) && fixedChrome.available && roundDial.available
+        // Keep the full-size approved shell, map opening and side cards. Only the
+        // circular instrument is compensated, with a single identical transform on
+        // its engraved bezel, live needle, numbers, and in-dial readouts.
+        STAGE.draw(canvas,width,height,decorate={
+            if(compensate) fixedChrome.draw(canvas) else chrome.draw(canvas)
+        },live={_,_->
+            val save=canvas.save()
+            try {
+                if(compensate) {
+                    canvas.scale(fit.first,fit.second,CX,CY)
+                    roundDial.draw(canvas)
+                }
+                dial(canvas,speed?.takeIf { it.isFinite() && it>=0f })
+                readings?.odometer?.let { label(canvas,it,CX,226f,14f,132f,Paint.Align.CENTER,secondary) }
+                readings?.fuel?.let { label(canvas,it,CX,245f,15f,98f,Paint.Align.CENTER,secondary) }
+            } finally { canvas.restoreToCount(save) }
             if(range!=null) {
                 // The photographed speed-limit / assist row begins around x83 in this artboard.
                 // The left mini-readout gives actual generic vehicle range, not an invented EV value.
@@ -140,6 +160,13 @@ internal class TouringChronoDashboard(context: Context) {
         val STAGE=ArtworkThemeStage(1024f,326f)
         const val CX=236f
         const val CY=162f
+        fun dialFit(displayWidth:Float,displayHeight:Float):Pair<Float,Float> {
+            val sx=displayWidth/STAGE.width
+            val sy=displayHeight/STAGE.height
+            if(sx<=0f || sy<=0f) return 1f to 1f
+            val unit=minOf(sx,sy)
+            return unit/sx to unit/sy
+        }
         const val START=147f
         const val SWEEP=246f
         fun dialAngle(speed:Float):Float=START+SWEEP*(speed.coerceIn(0f,260f)/260f)

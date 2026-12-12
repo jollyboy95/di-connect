@@ -51,7 +51,7 @@ internal class DarkMaterialDashboard(private val context: Context) {
 
     fun draw(canvas: Canvas, width: Float, height: Float, speed: String, distance: String?,
         road: String?, hasArrow: Boolean, eta: String?, etaLabel: String, trip: String, media: Media?,
-        arrow: (RectF) -> Unit) {
+        readings: StandardClusterVehicleReadouts? = null, arrow: (RectF) -> Unit) {
         if (!chrome.available) return
         STAGE.draw(canvas,width,height,decorate = { chrome.draw(canvas) },live = { _, _ ->
             // The reference's giant numeral is narrowed and its units nudged left. The parking,
@@ -76,6 +76,9 @@ internal class DarkMaterialDashboard(private val context: Context) {
             if (trip.isNotEmpty())
                 reading(canvas,trip,1010f,234f,16f,105f,Paint.Align.RIGHT,secondary,490,shrink = true)
 
+            readings?.odometer?.let { reading(canvas,it,765f,254f,11f,96f,Paint.Align.LEFT,secondary,530,true) }
+            readings?.fuel?.let { reading(canvas,it,867f,254f,11f,59f,Paint.Align.LEFT,secondary,530,true) }
+            readings?.range?.let { reading(canvas,it,934f,254f,11f,82f,Paint.Align.LEFT,secondary,530,true) }
             drawClock(canvas)
             if (media != null) drawMedia(canvas,media)
         })
