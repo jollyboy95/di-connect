@@ -48,9 +48,15 @@ internal class OpalTourerDashboard(context: Context) {
             drawSpeed(canvas,speed)
             if(fuel!=null) drawFuel(canvas,fuel)
             if(hasArrow) arrow(glyph)
-            val next=listOfNotNull(distance,road).joinToString("  ·  ")
-            if(next.isNotBlank()) label(canvas,next,868f,193f,13f,78f,Paint.Align.LEFT,primary,490)
-            if(range!=null) label(canvas,"$range km",892f,226f,23f,130f,Paint.Align.CENTER,primary,590,true)
+            // Keep the next-turn distance readable without squeezing the street into its tail.
+            distance?.takeIf { it.isNotBlank() }?.let {
+                label(canvas,it,868f,190f,14f,72f,Paint.Align.LEFT,primary,540)
+            }
+            road?.takeIf { it.isNotBlank() }?.let {
+                val baseline=if(distance.isNullOrBlank() && !hasArrow) 193f else 206f
+                label(canvas,it,892f,baseline,12.5f,103f,Paint.Align.CENTER,muted,500)
+            }
+            if(range!=null) label(canvas,"$range km",892f,232f,22f,130f,Paint.Align.CENTER,primary,570,true)
             if(media!=null) drawMedia(canvas,media)
             drawFooter(canvas,fuel,range)
             odometer?.let { label(canvas,it,339f,302f,14f,139f,Paint.Align.LEFT,muted,540) }
@@ -76,8 +82,8 @@ internal class OpalTourerDashboard(context: Context) {
             radial(canvas,angle,70f,121f)
             canvas.drawCircle(171f+x(angle,121f),170f+y(angle,121f),2.2f,metallic)
         }
-        label(canvas,speed?.roundToInt()?.toString() ?: "—",168f,195f,81f,144f,
-            Paint.Align.CENTER,primary,670,true,shrink=true)
+        label(canvas,speed?.roundToInt()?.toString() ?: "—",168f,195f,78f,144f,
+            Paint.Align.CENTER,primary,590,true,shrink=true)
         label(canvas,"km/h",169f,222f,20f,75f,Paint.Align.CENTER,primary,500,true)
     }
 

@@ -74,6 +74,8 @@ class OpalTourerArtworkTest {
             val fuelOnly=render(null,43f,null,null)
             val rangeOnly=render(null,null,575f,null)
             val all=render(175f,43f,575f,ClusterTurnGuidance(3,0,725,"Harbour Road"),media=true)
+            val alternateRoad=render(175f,43f,575f,ClusterTurnGuidance(3,0,725,"Bridge Street"),media=true)
+            val alternateDistance=render(175f,43f,575f,ClusterTurnGuidance(3,0,80,"Harbour Road"),media=true)
             val wrongMap=render(175f,43f,575f,null,preview=false)
             try {
                 fun changes(a:Bitmap,b:Bitmap,l:Float,t:Float,r:Float,bt:Float):Int {
@@ -91,6 +93,12 @@ class OpalTourerArtworkTest {
                 assertEquals(0,changes(off,fuelOnly,.822f,.621f,.935f,.705f))
                 assertTrue(changes(off,rangeOnly,.822f,.621f,.935f,.705f)>60)
                 assertEquals(0,changes(off,rangeOnly,.800f,.325f,.927f,.515f))
+                assertTrue("A different street uses its own line",
+                    changes(all,alternateRoad,.821f,.588f,.925f,.625f)>15)
+                assertEquals(0,changes(all,alternateRoad,.824f,.528f,.925f,.577f))
+                assertTrue("A different turn distance uses its own line",
+                    changes(all,alternateDistance,.845f,.528f,.925f,.577f)>15)
+                assertEquals(0,changes(all,alternateDistance,.821f,.588f,.925f,.625f))
                 for((l,t,r,b) in listOf(
                     listOf(.081f,.768f,.135f,.901f), listOf(.135f,.771f,.187f,.906f),
                     listOf(.760f,.066f,.817f,.184f), listOf(.871f,.160f,.929f,.305f),
@@ -103,7 +111,7 @@ class OpalTourerArtworkTest {
                 File(out,"opal-tourer-$w-simulated.png").outputStream().use {
                     assertTrue(all.compress(Bitmap.CompressFormat.PNG,100,it))
                 }
-            } finally { listOf(off,slow,speed,fuelOnly,rangeOnly,all,wrongMap,sleeve).forEach(Bitmap::recycle) }
+            } finally { listOf(off,slow,speed,fuelOnly,rangeOnly,all,alternateRoad,alternateDistance,wrongMap,sleeve).forEach(Bitmap::recycle) }
         }
     }
 }
