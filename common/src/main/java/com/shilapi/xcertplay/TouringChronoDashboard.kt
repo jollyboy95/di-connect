@@ -74,9 +74,8 @@ internal class TouringChronoDashboard(context: Context) {
                 readings?.fuel?.let { label(canvas,it,CX,245f,15f,98f,Paint.Align.CENTER,secondary) }
             } finally { canvas.restoreToCount(save) }
             if(range!=null) {
-                // The photographed speed-limit / assist row begins around x83 in this artboard.
-                // The left mini-readout gives actual generic vehicle range, not an invented EV value.
-                label(canvas,"${range.roundToInt()} km",51f,273f,17f,59f,Paint.Align.CENTER,white)
+                // Keep the live range above the factory EV/assist strip. The stock badge is never moved.
+                label(canvas,"${range.roundToInt()} km",51f,247f,17f,59f,Paint.Align.CENTER,white)
             }
             if(hasArrow || distance!=null || road!=null) {
                 fill.shader=wedgeShade

@@ -87,6 +87,8 @@ internal data class ClusterTheme(
         Layout.ROADBOOK -> ROADBOOK_WINDOW
         Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
         Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW
+        Layout.CENTRE -> DiConnectViews.MapWindow(CENTRE_MAP.first,CENTRE_MAP.second,
+            nativePixelViewport = id == "pack-studio-grand-tourer-centre")
         else -> mapWindow?.let { DiConnectViews.MapWindow(it.first, it.second) } ?: DiConnectViews.MapWindow.FULL
     }
 
@@ -107,7 +109,7 @@ internal data class ClusterTheme(
         /** Centre stage: dials either side, the map through the middle half, like the car's own cluster. */
         val CENTRE_MAP = .25f to .75f
         val FORGED_WINDOW = DiConnectViews.MapWindow(.181f, .992f, .135f, .847f,
-            safeContent = DiConnectViews.MapWindow.SafeContent(left = 13, top = 7, right = 42, bottom = 16))
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 13, top = 7, right = 42, bottom = 16), nativePixelViewport = true)
         val JUNCTION_WINDOW = DiConnectViews.MapWindow(.156f, .816f, .067f, .935f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 13, top = 8, right = 24, bottom = 10))
         val MATERIAL_MOTION_WINDOW = DiConnectViews.MapWindow(.005f, .754f, .035f, .960f,
@@ -125,11 +127,11 @@ internal data class ClusterTheme(
         val OBSIDIAN_BLADE_WINDOW = DiConnectViews.MapWindow(.003f, .805f, .059f, .957f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 9, top = 23, right = 28, bottom = 7))
         val SPECTRAL_GLASS_WINDOW = DiConnectViews.MapWindow(.205f, .810f, .032f, .937f,
-            safeContent = DiConnectViews.MapWindow.SafeContent(left = 23, top = 11, right = 24, bottom = 13))
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 23, top = 11, right = 24, bottom = 13), nativePixelViewport = true)
         val TOURING_CHRONO_WINDOW = DiConnectViews.MapWindow(.329f, 1f, .037f, .970f,
-            safeContent = DiConnectViews.MapWindow.SafeContent(left = 13, top = 7, right = 23, bottom = 7))
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 13, top = 7, right = 23, bottom = 7), nativePixelViewport = true)
         val NOCTURNE_GREEN_WINDOW = DiConnectViews.MapWindow(.009f, .698f, .073f, .923f,
-            safeContent = DiConnectViews.MapWindow.SafeContent(left = 25, top = 8, right = 29, bottom = 8))
+            safeContent = DiConnectViews.MapWindow.SafeContent(left = 25, top = 8, right = 29, bottom = 8), nativePixelViewport = true)
         val NOCTURNE_LAVENDER_WINDOW = DiConnectViews.MapWindow(.008f, .721f, .094f, .913f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 34, top = 8, right = 15, bottom = 7))
         val OPAL_TOURER_WINDOW = DiConnectViews.MapWindow(.251f, .818f, .130f, .846f,

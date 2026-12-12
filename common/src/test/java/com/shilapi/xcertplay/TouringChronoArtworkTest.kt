@@ -36,11 +36,33 @@ class TouringChronoArtworkTest {
         assertEquals(a.dialAngle(20f)-a.dialAngle(0f),a.dialAngle(180f)-a.dialAngle(160f),0.001f)
         assertTrue(theme.projectionWindow.valid)
         assertNotNull(theme.projectionWindow.safeContent)
+        assertTrue(theme.projectionWindow.nativePixelViewport)
+        assertFalse(ClusterTheme.PANORAMA_GT_WINDOW.nativePixelViewport)
         assertTrue(theme.requiresAttachedMap)
         assertFalse(theme.availableFor(ClusterConnection.CARPLAY))
         assertEquals(R.drawable.gallery_concept_touring_chrono,
             ClusterThemeGalleryArtwork.drawableFor(theme.id,ClusterConnection.ANDROID_AUTO))
         assertNotNull(ResourcesCompat.getFont(app,R.font.touring_chrono_rajdhani))
+    }
+
+    @Test fun onlyTheReportedMapLayoutsOptIntoPhysicalPixelFraming() {
+        val catalogue=ThemePacks.parse("""
+            {"themes":[{"id":"sig-play","name":"Play","layout":"sig_play"},
+            {"id":"studio-grand-tourer-centre","name":"Grand Tourer Centre","layout":"centre"},
+            {"id":"other-centred-theme","name":"Other","layout":"centre"}]}
+        """.trimIndent()).associateBy { it.name }
+        val play=requireNotNull(catalogue["Play"]).projectionWindow
+        val grand=requireNotNull(catalogue["Grand Tourer Centre"]).projectionWindow
+        val other=requireNotNull(catalogue["Other"]).projectionWindow
+        assertEquals(DiConnectViews.MapWindow.FULL,play)
+        assertEquals(other,grand.copy(nativePixelViewport=false))
+        assertNotNull(ClusterTheme.PANORAMA_GT_WINDOW.safeContent)
+        assertFalse(ClusterTheme.PANORAMA_GT_WINDOW.nativePixelViewport)
+        assertTrue(ClusterTheme.NOCTURNE_GREEN_WINDOW.nativePixelViewport)
+        assertTrue(ClusterTheme.SPECTRAL_GLASS_WINDOW.nativePixelViewport)
+        assertFalse(ClusterTheme.NOCTURNE_LAVENDER_WINDOW.nativePixelViewport)
+        assertEquals(960 to 720,grand.contentSize(1920,720))
+        assertTrue(grand.nativePixelViewport)
     }
 
     @Test fun preservesRoundDialWithoutChangingTheAuthoredOrProviderAspect() {
@@ -81,6 +103,7 @@ class TouringChronoArtworkTest {
             val slow=capture(24f,null,null)
             val active=capture(118f,38f,ClusterTurnGuidance(3,0,1200,"Long Harbour Road"))
             val noDistance=capture(null,null,ClusterTurnGuidance(0,0,-1,"Long Harbour Road"))
+            val noRange=capture(118f,null,ClusterTurnGuidance(3,0,1200,"Long Harbour Road"))
             val wrongMap=capture(118f,null,null,preview=false)
             try {
                 fun diff(a:Bitmap,b:Bitmap,l:Float,t:Float,r:Float,bt:Float):Int {
@@ -95,7 +118,9 @@ class TouringChronoArtworkTest {
                 assertEquals(0,diff(idle,active,.42f,.12f,.835f,.88f))
                 assertEquals(base,wrongMap.getPixel((.203f*w).toInt(),(.52f*h).toInt()))
                 assertTrue(diff(slow,active,.107f,.081f,.293f,.39f)>80)
-                assertTrue(diff(idle,active,.018f,.783f,.079f,.861f)>20)
+                assertTrue("Range is visible above the EV badge",diff(noRange,active,.018f,.705f,.079f,.763f)>20)
+                assertEquals("No app range ink in the lower EV/assist strip",0,
+                    diff(noRange,active,0f,.768f,.187f,.906f))
                 assertTrue(diff(idle,noDistance,.884f,.415f,.983f,.6f)>40)
                 for((l,t,r,b) in listOf(
                     listOf(.081f,.768f,.187f,.906f),listOf(.760f,.066f,.817f,.184f),
@@ -107,7 +132,7 @@ class TouringChronoArtworkTest {
                 File(out,"touring-chrono-$w-simulated.png").outputStream().use {
                     assertTrue(active.compress(Bitmap.CompressFormat.PNG,100,it))
                 }
-            } finally { listOf(idle,slow,active,noDistance,wrongMap).forEach(Bitmap::recycle) }
+            } finally { listOf(idle,slow,active,noDistance,noRange,wrongMap).forEach(Bitmap::recycle) }
         }
     }
 }

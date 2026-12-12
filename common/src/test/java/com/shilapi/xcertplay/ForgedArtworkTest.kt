@@ -32,6 +32,7 @@ class ForgedArtworkTest {
         assertTrue(theme.availableFor(ClusterConnection.ANDROID_AUTO))
         assertFalse(theme.availableFor(ClusterConnection.CARPLAY))
         assertTrue(theme.projectionWindow.safeContent?.valid == true)
+        assertTrue(theme.projectionWindow.nativePixelViewport)
         assertEquals(R.drawable.gallery_concept_forged_touring,
             ClusterThemeGalleryArtwork.drawableFor(theme.id,ClusterConnection.ANDROID_AUTO))
 
@@ -64,11 +65,11 @@ class ForgedArtworkTest {
             val sample = GwmVehicleData.Snapshot(64f,null,72f,640f,null,
                 SystemClock.elapsedRealtime(),odometerKm=35500f,batteryCurrentA=-20f)
             fun frame(g: ClusterTurnGuidance?, present: Boolean = false, preview: Boolean = true,
-                speed: Float = 64f): Bitmap = source.copy(Bitmap.Config.ARGB_8888,true).apply {
+                speed: Float = 64f, current: Float? = -20f): Bitmap = source.copy(Bitmap.Config.ARGB_8888,true).apply {
                 ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=preview).let {
                     it.layout(0,0,w,h)
                     if (present) {
-                        it.setSnapshot(sample.copy(speedKph=speed))
+                        it.setSnapshot(sample.copy(speedKph=speed,batteryCurrentA=current))
                         it.setPreviewMusic(music)
                     }
                     it.setGuidance(g)
@@ -76,6 +77,8 @@ class ForgedArtworkTest {
                 }
             }
             val full = frame(cue,true)
+            val withoutPower = frame(cue,true,current=null)
+            val withTripSummary = frame(cue.copy(remainingSeconds=1920,remainingMeters=49320),true)
             val empty = frame(null)
             val routeOnly = frame(roadOnly)
             val beforeReconnect = frame(cue,true,preview=false)
@@ -111,6 +114,10 @@ class ForgedArtworkTest {
             }
             assertTrue("Road name does not require invented icon or distance",
                 changed(routeOnly,empty,RectF(247f,284f,600f,302f)))
+            assertFalse("Battery power no longer adds footer text",
+                changed(full,withoutPower,RectF(200f,306f,688f,332f)))
+            assertFalse("Trip time and distance do not crowd an existing turn instruction",
+                changed(full,withTripSummary,RectF(205f,279f,682f,303f)))
             assertTrue("Real fuel and range go in the approved footer",
                 changed(full,empty,RectF(308f,303f,458f,326f)))
             assertTrue("A live speed changes both the number and ascending scale",
@@ -124,7 +131,7 @@ class ForgedArtworkTest {
             File(output,"forged-artwork-${w}x${h}.png").outputStream().use {
                 assertTrue(full.compress(Bitmap.CompressFormat.PNG,100,it))
             }
-            listOf(source,mask,full,empty,routeOnly,beforeReconnect,over).forEach(Bitmap::recycle)
+            listOf(source,mask,full,empty,routeOnly,beforeReconnect,over,withoutPower,withTripSummary).forEach(Bitmap::recycle)
         }
         cover.recycle()
     }

@@ -3219,19 +3219,16 @@ internal class ThemedClusterView(
                 Paint.Align.CENTER,italic = true)
         }
 
-        // The approved EV SoC is not exposed by this H7 adapter. Keep existing real fuel,
-        // range, odometer and the explicitly approximate power calculated from known current.
-        val power = kwNow()?.takeIf { it.isFinite() }?.let { GwmAndroidAutoClusterView.formatKw(it) }
+        // Keep the requested essentials in two separated groups, not four small readouts.
         val fuel = d?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { "${it.roundToInt()}% fuel" }
         val range = d?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { "${it.roundToInt()} km" }
-        val odometer = d?.odometerKm?.takeIf { it.isFinite() && it >= 0f }?.let {
-            "ODO ${NumberFormat.getIntegerInstance().format(it.roundToInt())} km"
+        val fuelAndRange = listOfNotNull(fuel,range).joinToString("  ·  ")
+        if (fuelAndRange.isNotEmpty()) forgedArtworkText(canvas,fuelAndRange,246f,323f,20f,178f,
+            theme.text,shrink = true)
+        d?.odometerKm?.takeIf { it.isFinite() && it >= 0f }?.let {
+            val odometer = "ODO ${NumberFormat.getIntegerInstance().format(it.roundToInt())} km"
+            forgedArtworkText(canvas,odometer,601f,323f,18f,84f,theme.secondary,shrink = true)
         }
-        power?.let { forgedArtworkText(canvas,it,223f,322f,17f,83f,
-            theme.secondary,shrink = true) }
-        fuel?.let { forgedArtworkText(canvas,it,318f,322f,17f,69f,theme.secondary,shrink = true) }
-        range?.let { forgedArtworkText(canvas,it,394f,322f,17f,63f,theme.text,shrink = true) }
-        odometer?.let { forgedArtworkText(canvas,it,602f,322f,15f,78f,theme.secondary,shrink = true) }
 
         guidance?.takeIf { showGuidance }?.let { next ->
             val supplied = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
@@ -3240,11 +3237,11 @@ internal class ThemedClusterView(
             else if (next.icon != 0) nineArrow(canvas,next,symbol,theme.accent)
             val distance = next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
             val road = nineRoad(next).takeIf { it.isNotBlank() }
-            val trip = journeyLine(next)?.takeIf { it.isNotBlank() }
-            val cue = listOfNotNull(distance,road,trip).joinToString("  ·  ")
-            if (cue.isNotEmpty()) {
-                // Only one thin line above the centred factory READY band.
-                forgedArtworkText(canvas,cue,250f,297f,15f,399f,theme.secondary)
+            val turn = listOfNotNull(distance,road).joinToString("  ·  ")
+            val cue = turn.ifEmpty { journeyLine(next).orEmpty() }
+            if (cue.isNotBlank()) {
+                // Prefer the next manoeuvre over trip summaries when the route supplies both.
+                forgedArtworkText(canvas,cue,250f,297f,17f,348f,theme.secondary)
             }
         }
 

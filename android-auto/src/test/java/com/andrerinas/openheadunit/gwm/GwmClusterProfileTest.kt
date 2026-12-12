@@ -92,6 +92,40 @@ class GwmClusterProfileTest {
         assertEquals(1280,experimental.codecWidth)
     }
 
+    @Test fun `native viewport fills five reported artwork openings without changing the codec`() {
+        val safe=com.andrerinas.openheadunit.DiConnectViews.MapWindow.SafeContent(13,7,23,7)
+        for ((w,h) in listOf(1288 to 671,1557 to 512,1322 to 612,960 to 720,1161 to 651)) {
+            val baseline=GwmClusterProfile.profile(w,h,ClusterMapConfig.Detail.SMALL,0,0,safeContent=safe,autoLabels=true)
+            val p=GwmClusterProfile.profile(w,h,ClusterMapConfig.Detail.SMALL,0,0,safeContent=safe,autoLabels=true,nativePixelViewport=true)
+            assertEquals(w,p.contentWidth)
+            assertEquals(h,p.contentHeight)
+            assertEquals(baseline.codecResolution,p.codecResolution)
+            assertEquals(1920,p.codecWidth)
+            assertEquals(1080,p.codecHeight)
+            assertEquals(baseline.density,p.density)
+            assertEquals(w*13/100,p.contentInsets.left)
+            assertEquals(w*23/100,p.contentInsets.right)
+            assertEquals(h*7/100,p.contentInsets.top)
+            assertEquals(h*7/100,p.contentInsets.bottom)
+            val m=ClusterMapConfig.cropMatrix(p,w,h)
+            assertEquals(0f,p.margins.left.toFloat()*w/p.codecWidth*m[0]+m[2],.01f)
+            assertEquals(0f,p.margins.top.toFloat()*h/p.codecHeight*m[1]+m[3],.01f)
+            assertEquals(w.toFloat(),(p.margins.left+p.contentWidth).toFloat()*w/p.codecWidth*m[0]+m[2],.01f)
+            assertEquals(h.toFloat(),(p.margins.top+p.contentHeight).toFloat()*h/p.codecHeight*m[1]+m[3],.01f)
+        }
+    }
+
+    @Test fun `native viewport preserves compact and explicitly experimental displays`() {
+        for ((w,h) in listOf(640 to 320,1920 to 430,1200 to 2330,0 to 0)) {
+            val base=GwmClusterProfile.profile(w,h,ClusterMapConfig.Detail.EXTRA_LARGE,0,0)
+            assertEquals(base,GwmClusterProfile.profile(w,h,ClusterMapConfig.Detail.EXTRA_LARGE,0,0,nativePixelViewport=true))
+        }
+        for (mode in GwmMapExperiments.Mode.entries.filter { it!=GwmMapExperiments.Mode.CURRENT }) {
+            val base=GwmClusterProfile.profile(1288,671,ClusterMapConfig.Detail.NORMAL,0,0,mode)
+            assertEquals(base,GwmClusterProfile.profile(1288,671,ClusterMapConfig.Detail.NORMAL,0,0,mode,nativePixelViewport=true))
+        }
+    }
+
     @Test fun `the crop shows exactly the drawn content`() {
         val p = profile(1920, 720)
         val m = ClusterMapConfig.cropMatrix(p, 1920, 720)

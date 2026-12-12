@@ -79,7 +79,8 @@ internal object GwmClusterProfile {
             h = contentH
         }
         return profile(w, h, ClusterMapConfig.Detail.of(settings.clusterMapDetail), 0, 0,
-            declaredExperiment, window.safeContent, autoLabels = GwmSettings(context).autoMapLabels)
+            declaredExperiment, window.safeContent, autoLabels = GwmSettings(context).autoMapLabels,
+            nativePixelViewport = window.nativePixelViewport)
     }
 
     /**
@@ -89,7 +90,8 @@ internal object GwmClusterProfile {
     fun profile(panelWidth: Int, panelHeight: Int, detail: ClusterMapConfig.Detail, markerX: Int, markerY: Int,
         experiment: GwmMapExperiments.Mode = GwmMapExperiments.Mode.CURRENT,
         safeContent: DiConnectViews.MapWindow.SafeContent? = null,
-        autoLabels: Boolean = false): ClusterMapConfig.Profile {
+        autoLabels: Boolean = false,
+        nativePixelViewport: Boolean = false): ClusterMapConfig.Profile {
         val size = if (experiment == GwmMapExperiments.Mode.STOCK_STREAM) ClusterMapConfig.Size.LARGE else ClusterMapConfig.Size.NORMAL
         val pw = if (panelWidth > 0 && panelHeight > 0) panelWidth else ClusterMapConfig.PANEL_WIDTH
         val ph = if (panelWidth > 0 && panelHeight > 0) panelHeight else ClusterMapConfig.PANEL_HEIGHT
@@ -100,6 +102,18 @@ internal object GwmClusterProfile {
         if (contentHeight > size.codecHeight) {
             contentHeight = size.codecHeight
             contentWidth = (contentHeight.toLong() * pw / ph).toInt().coerceAtMost(size.codecWidth)
+        }
+        // Preserve the existing manual/Auto label choice independently of framing.
+        val labelDetail = autoLabelDetail(pw, ph, contentWidth, contentHeight)
+        // A narrow artwork opening no longer needs a 1920px-wide active picture scaled
+        // down to fit. On supported large apertures, negotiate only as many active pixels
+        // as the display can physically show. Retain the 1920x1080 codec, include every
+        // active pixel (including provider overlays), and never amplify a smaller picture.
+        // Compact, oversized or explicitly experimental openings keep the tested baseline.
+        if (nativePixelViewport && experiment == GwmMapExperiments.Mode.CURRENT &&
+            pw in 960..1728 && ph in 480..960 && pw <= contentWidth && ph <= contentHeight) {
+            contentWidth = pw
+            contentHeight = ph
         }
         return ClusterMapConfig.Profile(
             codecResolution = size.codecResolution,
@@ -112,7 +126,7 @@ internal object GwmClusterProfile {
             density = when {
                 experiment == GwmMapExperiments.Mode.STOCK_STREAM || experiment == GwmMapExperiments.Mode.STOCK_DPI -> 160
                 autoLabels && experiment == GwmMapExperiments.Mode.CURRENT ->
-                    autoLabelDetail(pw,ph,contentWidth,contentHeight).dpi
+                    labelDetail.dpi
                 else -> detail.dpi
             },
             contentInsets = GwmMapExperiments.insets(experiment, contentWidth, contentHeight,

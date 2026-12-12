@@ -63,7 +63,9 @@ object DiConnectViews {
 
     /** Where the cluster map goes, as fractions of its panel (0–1 is the whole panel). */
     data class MapWindow(val left: Float, val right: Float, val top: Float = 0f, val bottom: Float = 1f,
-                         val safeContent: SafeContent? = null) {
+                         val safeContent: SafeContent? = null,
+                         // Use the existing codec with a 1:1 active picture when the themed opening fits.
+                         val nativePixelViewport: Boolean = false) {
         /** Optional existing projection inset hints, in whole percent of this map window. */
         data class SafeContent(val left: Int, val top: Int, val right: Int, val bottom: Int) {
             val valid: Boolean get() = listOf(left,top,right,bottom).all { it in 0..90 } &&
