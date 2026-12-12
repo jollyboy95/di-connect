@@ -30,11 +30,6 @@
     <string name="aa_gwm_nav_card" translatable="false">DiAuto turn card (top centre). Google Maps always adds its own card, so this is off by default</string>
     <string name="aa_gwm_music_card" translatable="false">Music card (top right)</string>
     <string name="aa_gwm_vehicle_strip" translatable="false">Instrument strip: fuel and range, speed, odometer</string>
-    <string name="aa_gwm_map_framing" translatable="false">Map framing</string>
-    <string name="aa_gwm_map_framing_theme" translatable="false">By theme</string>
-    <string name="aa_gwm_map_framing_wider" translatable="false">Wider view</string>
-    <string name="aa_gwm_map_framing_closer" translatable="false">Closer view</string>
-    <string name="aa_gwm_map_framing_note" translatable="false">Applies when Android Auto reconnects. Your navigation app controls the exact zoom.</string>
     <string name="aa_gwm_map_detail" translatable="false">Map labels and car marker size</string>
     <string name="aa_gwm_map_detail_note" translatable="false">Applies on the next connection.</string>
     <string name="aa_gwm_cluster_note" translatable="false">Google Maps draws its own small cards into the cluster video, so they cannot be moved or removed. DiAuto keeps the car marker in the band between the navigation card and the instrument strip; the custom navigation card is drawn from Android Auto\'s navigation data and can sit anywhere.</string>

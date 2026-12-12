@@ -52,15 +52,6 @@ internal class GwmSettings(context: Context) {
         get() = com.andrerinas.openheadunit.DiConnectSettings.bool(app, com.andrerinas.openheadunit.DiConnectSettings.GWM_MUSIC_CARD, true)
         set(value) = com.andrerinas.openheadunit.DiConnectSettings.setBool(app, com.andrerinas.openheadunit.DiConnectSettings.GWM_MUSIC_CARD, value)
 
-    enum class MapFraming {
-        BY_THEME, WIDER, CLOSER;
-        companion object { fun of(value:Int) = entries.getOrElse(value) { WIDER } }
-    }
-
-    var mapFraming: MapFraming
-        get() = MapFraming.of(prefs.getInt("cluster-map-framing", MapFraming.WIDER.ordinal))
-        set(value) = prefs.edit().putInt("cluster-map-framing", value.ordinal).apply()
-
     var vehicleStrip: Boolean
         get() = prefs.getBoolean("vehicle-strip", true)
         set(value) = prefs.edit().putBoolean("vehicle-strip", value).apply()

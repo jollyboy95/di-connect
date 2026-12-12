@@ -134,10 +134,6 @@ class GwmSettingsActivity : BaseActivity() {
             toggle(R.string.aa_gwm_music_card, null, gwm.musicCard) { gwm.musicCard = it; GwmOutputs.refresh(this) }
             toggle(R.string.aa_gwm_vehicle_strip, null, gwm.vehicleStrip) { gwm.vehicleStrip = it; GwmOutputs.refresh(this) }
         }
-        val framing = arrayOf(getString(R.string.aa_gwm_map_framing_theme),
-            getString(R.string.aa_gwm_map_framing_wider), getString(R.string.aa_gwm_map_framing_closer))
-        choice(getString(R.string.aa_gwm_map_framing), framing, gwm.mapFraming.ordinal,
-            getString(R.string.aa_gwm_map_framing_note)) { gwm.mapFraming = GwmSettings.MapFraming.of(it) }
         val details = arrayOf(
             getString(R.string.aa_cluster_map_detail_small), getString(R.string.aa_cluster_map_detail_normal),
             getString(R.string.aa_cluster_map_detail_large), getString(R.string.aa_cluster_map_detail_extra_large),
