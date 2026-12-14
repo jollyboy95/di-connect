@@ -50,14 +50,16 @@ internal class PanoramicHorizonDashboard(context: Context) {
     private val wrappedTurnBox = RectF(36f, 50f, 252f, 132f)
     private val arrowSlot = RectF(53f, 66f, 77f, 91f)
     private val fuelBox = RectF(35f, 309f, 340f, 347f)
-    private val mediaBox = RectF(743f, 235f, 932f, 302f)
-    private val coverSlot = RectF(754f, 247f, 795f, 288f)
+    private val mediaBox = RectF(729f, 235f, 932f, 302f)
+    private val wrappedMediaBox = RectF(729f, 235f, 932f, 310f)
+    private val coverSlot = RectF(740f, 247f, 781f, 288f)
     private val coverClip = Path().apply { addRoundRect(coverSlot, 7f, 7f, Path.Direction.CW) }
     private val coverDest = RectF()
     private val turnGlass = gradient(turnBox)
     private val wrappedTurnGlass = gradient(wrappedTurnBox)
     private val fuelGlass = gradient(fuelBox)
     private val mediaGlass = gradient(mediaBox)
+    private val wrappedMediaGlass = gradient(wrappedMediaBox)
     private val number = NumberFormat.getIntegerInstance(Locale.forLanguageTag("en-AU"))
     private val clock = SimpleDateFormat("h:mm a", Locale.ENGLISH)
     private var cachedMinute = Long.MIN_VALUE
@@ -75,14 +77,14 @@ internal class PanoramicHorizonDashboard(context: Context) {
                 clock.timeZone = zone
                 clockText = clock.format(Date(nowMs)).lowercase(Locale.ENGLISH)
             }
-            text(canvas, clockText, 925f, 26f, 15f, 132f, WHITE, Paint.Align.RIGHT, halo = true)
+            text(canvas, clockText, 925f, 43f, 15f, 132f, WHITE, Paint.Align.RIGHT, halo = 2.6f)
             frame.outsideTempC?.takeIf { it.isFinite() }?.let {
-                text(canvas, "${it.roundToInt()}°C", 925f, 44f, 10f, 105f, SOFT, Paint.Align.RIGHT, halo = true)
+                text(canvas, "${it.roundToInt()}°C", 925f, 61f, 10f, 105f, SOFT, Paint.Align.RIGHT, halo = 2.6f)
             }
             valid(frame.speedKph)?.let {
                 val speed = it.roundToInt().toString()
-                val speedWidth = text(canvas, speed, 64f, 244f, 64f, 128f, WHITE, fit = true)
-                text(canvas, "km/h", 77f + speedWidth, 238f, 12f, 46f, SOFT)
+                val speedWidth = text(canvas, speed, 64f, 244f, 64f, 128f, WHITE, fit = true, halo = 5.2f)
+                text(canvas, "km/h", 77f + speedWidth, 238f, 12f, 46f, SOFT, halo = 2.6f)
             }
             frame.guidance?.let { guidance ->
                 val distance = guidance.distance?.takeIf { it.isNotBlank() }
@@ -91,7 +93,7 @@ internal class PanoramicHorizonDashboard(context: Context) {
                 if (distance != null || road != null || trip != null || arrow != null) {
                     val x = if (arrow != null) 87f else 51f
                     val availableWidth = turnBox.right - x - 10f
-                    val wrapAt = road?.let { roadBreak(it, availableWidth) }
+                    val wrapAt = road?.let { labelBreak(it, availableWidth, 16f) }
                     if (wrapAt == null) glass(canvas, turnBox, turnGlass, 16f)
                     else glass(canvas, wrappedTurnBox, wrappedTurnGlass, 16f)
                     if (arrow != null) {
@@ -154,8 +156,13 @@ internal class PanoramicHorizonDashboard(context: Context) {
         val title = media.title?.takeIf { it.isNotBlank() }
         val artist = media.artist?.takeIf { it.isNotBlank() }
         if (title == null && artist == null) return
-        glass(canvas, mediaBox, mediaGlass, 14f)
         val cover = media.cover?.takeUnless { it.isRecycled }
+        val x = if (cover != null) 792f else 741f
+        val width = mediaBox.right - x - 12f
+        val label = title ?: artist.orEmpty()
+        val wrapAt = title?.let { labelBreak(it, width, 14f) }
+        if (wrapAt == null) glass(canvas, mediaBox, mediaGlass, 14f)
+        else glass(canvas, wrappedMediaBox, wrappedMediaGlass, 14f)
         if (cover != null) {
             val fit = maxOf(coverSlot.width() / cover.width, coverSlot.height() / cover.height)
             coverDest.set(coverSlot.centerX() - cover.width * fit / 2f,
@@ -168,25 +175,28 @@ internal class PanoramicHorizonDashboard(context: Context) {
                 canvas.drawBitmap(cover, null, coverDest, coverPaint)
             } finally { canvas.restoreToCount(save) }
         }
-        val x = if (cover != null) 806f else 755f
-        val width = mediaBox.right - x - 12f
-        text(canvas, title ?: artist.orEmpty(), x, 257f, 14f, width, WHITE)
-        if (title != null && artist != null) text(canvas, artist, x, 275f, 11f, width, SOFT)
+        text(canvas, if (wrapAt == null) label else label.substring(0, wrapAt).trimEnd(),
+            x, 257f, 14f, width, WHITE)
+        if (wrapAt != null) {
+            text(canvas, label.substring(wrapAt).trimStart(), x, 273f, 14f, width, WHITE)
+        }
+        if (title != null && artist != null) {
+            text(canvas, artist, x, if (wrapAt == null) 275f else 288f, 11f, width, SOFT)
+        }
         media.progress?.takeIf { it.isFinite() && it in 0f..1f }?.let {
-            rail(canvas, x, 284f, mediaBox.right - 13f, it)
+            rail(canvas, x, if (wrapAt == null) 284f else 296f, mediaBox.right - 13f, it)
         }
     }
 
-    // Keep the approved short-label card unchanged. For a long road, prefer two full-size
-    // lines to smaller lettering. Don't split an unbroken word or invent a street suffix.
-    private fun roadBreak(road: String, width: Float): Int? {
+    // Prefer two full-size lines to smaller text; do not split a word at the wrap.
+    private fun labelBreak(value: String, width: Float, size: Float): Int? {
         ink.typeface = face
-        ink.textSize = 16f
-        if (ink.measureText(road) <= width) return null
-        val limit = ink.breakText(road, true, width, null)
-        for (i in minOf(limit, road.lastIndex) downTo 1) {
-            if (road[i].isWhitespace() && !road[i - 1].isWhitespace() &&
-                road.substring(i).any { !it.isWhitespace() }) return i
+        ink.textSize = size
+        if (ink.measureText(value) <= width) return null
+        val limit = ink.breakText(value, true, width, null)
+        for (i in minOf(limit, value.lastIndex) downTo 1) {
+            if (value[i].isWhitespace() && !value[i - 1].isWhitespace() &&
+                value.substring(i).any { !it.isWhitespace() }) return i
         }
         return null
     }
@@ -212,7 +222,7 @@ internal class PanoramicHorizonDashboard(context: Context) {
 
     private fun text(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
                      width: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, fit: Boolean = false,
-                     halo: Boolean = false): Float {
+                     halo: Float = 0f): Float {
         ink.color = color
         ink.typeface = face
         ink.textSize = size
@@ -221,11 +231,11 @@ internal class PanoramicHorizonDashboard(context: Context) {
         val label = if (fit) value else TextUtils.ellipsize(value, ink, width, TextUtils.TruncateAt.END).toString()
         // The map can be far brighter than the gallery concept. Outline only the glyphs,
         // not the map, so provider roads, route and credits remain visible around them.
-        if (halo) {
+        if (halo > 0f) {
             ink.color = 0xd9101b2a.toInt()
             ink.style = Paint.Style.STROKE
             ink.strokeJoin = Paint.Join.ROUND
-            ink.strokeWidth = 2.6f
+            ink.strokeWidth = halo
             canvas.drawText(label, x, y, ink)
             ink.style = Paint.Style.FILL
             ink.color = color
