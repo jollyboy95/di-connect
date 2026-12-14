@@ -1,0 +1,204 @@
+package com.shilapi.xcertplay
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.TextUtils
+import androidx.core.content.res.ResourcesCompat
+import com.shilapi.xcertplay.host.R
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.roundToInt
+
+/** Overlay study for the approved Panoramic Horizon. No map, telltales or sample data is drawn here. */
+internal class PanoramicHorizonDashboard(context: Context) {
+    data class Guidance(val distance: String?, val road: String?, val trip: String?)
+    data class Media(val title: String?, val artist: String?, val cover: Bitmap?, val progress: Float?)
+    data class Frame(
+        val speedKph: Float? = null,
+        val fuelPercent: Float? = null,
+        val rangeKm: Float? = null,
+        val odometerKm: Float? = null,
+        val outsideTempC: Float? = null,
+        val guidance: Guidance? = null,
+        val media: Media? = null,
+    )
+
+    private val face = runCatching {
+        ResourcesCompat.getFont(context, R.font.panoramic_horizon_manrope)
+    }.getOrNull() ?: Typeface.create("sans-serif", Typeface.BOLD)
+    private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = .7f
+        color = 0x60abcfe1
+    }
+    private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val turnBox = RectF(36f, 50f, 252f, 113f)
+    private val arrowSlot = RectF(53f, 66f, 77f, 91f)
+    private val fuelBox = RectF(35f, 309f, 340f, 347f)
+    private val mediaBox = RectF(743f, 235f, 932f, 302f)
+    private val coverSlot = RectF(754f, 247f, 795f, 288f)
+    private val coverClip = Path().apply { addRoundRect(coverSlot, 7f, 7f, Path.Direction.CW) }
+    private val coverDest = RectF()
+    private val turnGlass = gradient(turnBox)
+    private val fuelGlass = gradient(fuelBox)
+    private val mediaGlass = gradient(mediaBox)
+    private val number = NumberFormat.getIntegerInstance(Locale.forLanguageTag("en-AU"))
+    private val clock = SimpleDateFormat("h:mm a", Locale.ENGLISH)
+    private var cachedMinute = Long.MIN_VALUE
+    private var cachedZone: TimeZone? = null
+    private var clockText = ""
+
+    fun draw(canvas: Canvas, width: Float, height: Float, frame: Frame, nowMs: Long,
+             arrow: ((Canvas, RectF) -> Unit)? = null, zone: TimeZone = TimeZone.getDefault()) {
+        if (width <= 0f || height <= 0f) return
+        STAGE.draw(canvas, width, height, decorate = {}, live = { _, _ ->
+            val minute = nowMs / 60_000L
+            if (minute != cachedMinute || cachedZone != zone) {
+                cachedMinute = minute
+                cachedZone = zone
+                clock.timeZone = zone
+                clockText = clock.format(Date(nowMs)).lowercase(Locale.ENGLISH)
+            }
+            text(canvas, clockText, 925f, 26f, 15f, 132f, WHITE, Paint.Align.RIGHT)
+            frame.outsideTempC?.takeIf { it.isFinite() }?.let {
+                text(canvas, "${it.roundToInt()}°C", 925f, 44f, 10f, 105f, SOFT, Paint.Align.RIGHT)
+            }
+            valid(frame.speedKph)?.let {
+                val speed = it.roundToInt().toString()
+                val speedWidth = text(canvas, speed, 64f, 244f, 64f, 128f, WHITE, fit = true)
+                text(canvas, "km/h", 77f + speedWidth, 238f, 12f, 46f, SOFT)
+            }
+            frame.guidance?.let { guidance ->
+                val distance = guidance.distance?.takeIf { it.isNotBlank() }
+                val road = guidance.road?.takeIf { it.isNotBlank() }
+                val trip = guidance.trip?.takeIf { it.isNotBlank() }
+                if (distance != null || road != null || trip != null || arrow != null) {
+                    glass(canvas, turnBox, turnGlass, 16f)
+                    if (arrow != null) {
+                        val save = canvas.save()
+                        try {
+                            canvas.clipRect(arrowSlot)
+                            arrow(canvas, arrowSlot)
+                        } finally { canvas.restoreToCount(save) }
+                    }
+                    val x = if (arrow != null) 87f else 51f
+                    val right = turnBox.right - x - 10f
+                    distance?.let { text(canvas, it, x, 69f, 12f, right, AQUA) }
+                    road?.let { text(canvas, it, x, if (distance != null) 88f else 78f, 16f, right, WHITE) }
+                    trip?.let { text(canvas, it, x, if (road != null || distance != null) 104f else 86f, 10f, right, SOFT) }
+                }
+            }
+            drawFuel(canvas, frame)
+            frame.media?.let { drawMedia(canvas, it) }
+        })
+    }
+
+    private fun drawFuel(canvas: Canvas, frame: Frame) {
+        val percent = frame.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }
+        val range = valid(frame.rangeKm)
+        val odo = valid(frame.odometerKm)
+        if (percent == null && range == null && odo == null) return
+        glass(canvas, fuelBox, fuelGlass, 12f)
+        val fuelText = listOfNotNull(percent?.let { "${it.roundToInt()}%" },
+            range?.let { "${number.format(it.roundToInt())} km" }).joinToString("  ·  ")
+        if (fuelText.isNotEmpty()) {
+            text(canvas, "Fuel", 49f, 324f, 9f, 30f, SOFT)
+            text(canvas, fuelText, 80f, 324f, 13f, 116f, WHITE)
+        }
+        if (percent != null) {
+            rail(canvas, 50f, 332f, 185f, percent / 100f)
+        }
+        if (odo != null) {
+            if (fuelText.isNotEmpty()) {
+                fill.color = 0x569cbecf
+                canvas.drawRect(201f, 317f, 202f, 339f, fill)
+            }
+            text(canvas, "${number.format(odo.roundToInt())} km", 217f, 324f, 13f, 111f, WHITE)
+            text(canvas, "Odometer", 217f, 339f, 9f, 111f, SOFT)
+        }
+    }
+
+    private fun drawMedia(canvas: Canvas, media: Media) {
+        val title = media.title?.takeIf { it.isNotBlank() }
+        val artist = media.artist?.takeIf { it.isNotBlank() }
+        if (title == null && artist == null) return
+        glass(canvas, mediaBox, mediaGlass, 14f)
+        val cover = media.cover?.takeUnless { it.isRecycled }
+        if (cover != null) {
+            val fit = maxOf(coverSlot.width() / cover.width, coverSlot.height() / cover.height)
+            coverDest.set(coverSlot.centerX() - cover.width * fit / 2f,
+                coverSlot.centerY() - cover.height * fit / 2f,
+                coverSlot.centerX() + cover.width * fit / 2f,
+                coverSlot.centerY() + cover.height * fit / 2f)
+            val save = canvas.save()
+            try {
+                canvas.clipPath(coverClip)
+                canvas.drawBitmap(cover, null, coverDest, coverPaint)
+            } finally { canvas.restoreToCount(save) }
+        }
+        val x = if (cover != null) 806f else 755f
+        val width = mediaBox.right - x - 12f
+        text(canvas, title ?: artist.orEmpty(), x, 257f, 14f, width, WHITE)
+        if (title != null && artist != null) text(canvas, artist, x, 275f, 11f, width, SOFT)
+        media.progress?.takeIf { it.isFinite() && it in 0f..1f }?.let {
+            rail(canvas, x, 284f, mediaBox.right - 13f, it)
+        }
+    }
+
+    private fun glass(canvas: Canvas, box: RectF, gradient: Shader, radius: Float) {
+        // The Paint is reused by meter tracks and dividers. A prior frame's
+        // translucent colour must never multiply the next glass gradient.
+        fill.color = Color.WHITE
+        fill.shader = gradient
+        canvas.drawRoundRect(box, radius, radius, fill)
+        fill.shader = null
+        canvas.drawRoundRect(box, radius, radius, edge)
+    }
+
+    private fun rail(canvas: Canvas, left: Float, top: Float, right: Float, fraction: Float) {
+        fill.color = 0x707fadc4
+        canvas.drawRoundRect(left, top, right, top + 4f, 2f, 2f, fill)
+        if (fraction > 0f) {
+            fill.color = AQUA
+            canvas.drawRoundRect(left, top, left + (right - left) * fraction, top + 4f, 2f, 2f, fill)
+        }
+    }
+
+    private fun text(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
+                     width: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, fit: Boolean = false): Float {
+        ink.color = color
+        ink.typeface = face
+        ink.textSize = size
+        ink.textAlign = align
+        if (fit) ink.textSize *= (width / ink.measureText(value).coerceAtLeast(1f)).coerceAtMost(1f)
+        val label = if (fit) value else TextUtils.ellipsize(value, ink, width, TextUtils.TruncateAt.END).toString()
+        canvas.drawText(label, x, y, ink)
+        return ink.measureText(label)
+    }
+
+    private fun valid(value: Float?) = value?.takeIf { it.isFinite() && it >= 0f }
+
+    private fun gradient(box: RectF) = LinearGradient(0f, box.top, 0f, box.bottom,
+        Color.argb(219, 22, 38, 51), Color.argb(235, 12, 25, 38), Shader.TileMode.CLAMP)
+
+    companion object {
+        val STAGE = ArtworkThemeStage(960f, 360f)
+        private val WHITE = Color.rgb(243, 248, 252)
+        private val SOFT = Color.rgb(197, 212, 223)
+        private val AQUA = Color.rgb(135, 216, 239)
+    }
+}
