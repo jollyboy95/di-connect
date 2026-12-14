@@ -86,7 +86,7 @@ class PanoramicHorizonDashboardTest {
             val noRange=render(live.copy(rangeKm=null))
             val noPercent=render(live.copy(fuelPercent=null))
             val fullFuel=RectF(35f,307f,342f,350f)
-            val media=RectF(735f,227f,940f,306f)
+            val media=RectF(728f,234f,933f,311f)
             assertArrayEquals(select(blank,RectF(0f,48f,960f,360f)),select(invalid,RectF(0f,48f,960f,360f)))
             assertArrayEquals(select(withMusic,fullFuel),select(withoutMusic,fullFuel))
             assertArrayEquals(select(blank,media),select(withoutMusic,media))
@@ -143,7 +143,7 @@ class PanoramicHorizonDashboardTest {
                 val whole = RectF(0f,0f,960f,360f)
                 val protected = RectF(366f,58f,727f,308f)
                 val route = RectF(35f,49f,253f,114f)
-                val music = RectF(742f,234f,933f,303f)
+                val music = RectF(728f,234f,933f,311f)
                 val fuel = RectF(35f,307f,342f,350f)
                 assertArrayEquals(select(map,whole),select(wrong,whole))
                 assertArrayEquals(select(map,protected),select(live,protected))
@@ -192,8 +192,19 @@ class PanoramicHorizonDashboardTest {
             val noProgress = render(partial.copy(media = info.copy(cover = null, progress = Float.NaN)))
             val noRoad = render(partial.copy(media = null, guidance = partial.guidance?.copy(road = null)))
             val empty = render(partial.copy(media = null, guidance = null))
-            val artwork = RectF(766f, 258f, 781f, 273f)
-            val mediaBox = RectF(741f, 233f, 934f, 304f)
+            val shortTitle = render(partial.copy(media = info.copy(title = "Night Current", artist = null, progress = null)))
+            val longTitle = render(partial.copy(media = info.copy(artist = null, progress = null)))
+            val secondTitle = RectF(792f, 260f, 920f, 275f)
+            assertTrue(select(longTitle, secondTitle).any { Color.red(it) > 229 && Color.green(it) > 229 })
+            assertFalse(select(shortTitle, secondTitle).any { Color.red(it) > 229 && Color.green(it) > 229 })
+            assertFalse(select(empty, RectF(732f, 253f, 739f, 292f))
+                .contentEquals(select(longTitle, RectF(732f, 253f, 739f, 292f))))
+            assertArrayEquals(select(empty, RectF(0f, 231f, 727f, 308f)),
+                select(longTitle, RectF(0f, 231f, 727f, 308f)))
+            shortTitle.recycle()
+            longTitle.recycle()
+            val artwork = RectF(752f, 258f, 767f, 273f)
+            val mediaBox = RectF(728f, 234f, 933f, 311f)
             val trip = RectF(50f, 92f, 242f, 110f)
             val nav = RectF(34f, 49f, 254f, 115f)
             val attribution = RectF(850f, 315f, 960f, 360f)
@@ -260,7 +271,7 @@ class PanoramicHorizonDashboardTest {
             val rendered = base.copy(Bitmap.Config.ARGB_8888,true)
             val frame = PanoramicHorizonDashboard.Frame(outsideTempC = 23f)
             PanoramicHorizonDashboard(app).draw(Canvas(rendered),w.toFloat(),h.toFloat(),frame,time,zone=utc)
-            for (box in listOf(RectF(840f,10f,929f,29f), RectF(887f,33f,929f,47f))) {
+            for (box in listOf(RectF(840f,27f,929f,47f), RectF(887f,50f,929f,65f))) {
                 val pixels = select(rendered,box)
                 assertTrue("Expected a dark glyph outline at $box",
                     pixels.any { Color.red(it) < 80 && Color.green(it) < 96 })
@@ -269,9 +280,33 @@ class PanoramicHorizonDashboardTest {
                 assertTrue("Bright provider pixels remain visible between glyphs at $box",
                     pixels.count { it == bright } > pixels.size / 2)
             }
-            val unaffected = listOf(RectF(0f,0f,780f,49f), RectF(0f,49f,960f,360f))
+            val unaffected = listOf(RectF(0f,0f,960f,26f), RectF(0f,26f,780f,67f), RectF(0f,67f,960f,360f))
             for (box in unaffected) assertArrayEquals(select(base,box),select(rendered,box))
             File(output,"clock-outline-$w.png").outputStream().use {
+                assertTrue(rendered.compress(Bitmap.CompressFormat.PNG,100,it))
+            }
+            base.recycle()
+            rendered.recycle()
+        }
+    }
+
+    @Test fun speedHaloImprovesContrastWithoutDarkeningTheMap() {
+        val bright = Color.rgb(195, 227, 250)
+        for ((w,h) in sizes()) {
+            val base = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply { eraseColor(bright) }
+            val rendered = base.copy(Bitmap.Config.ARGB_8888,true)
+            PanoramicHorizonDashboard(app).draw(Canvas(rendered),w.toFloat(),h.toFloat(),
+                PanoramicHorizonDashboard.Frame(speedKph = 188f),time,zone=utc)
+            val speed = select(rendered, RectF(60f,188f,229f,250f))
+            assertTrue(speed.any { Color.red(it) < 80 && Color.green(it) < 96 })
+            assertTrue(speed.any { Color.red(it) > 229 && Color.green(it) > 229 })
+            assertTrue(speed.count { it == bright } > speed.size / 2)
+            for (box in listOf(RectF(0f,0f,54f,259f), RectF(0f,255f,960f,360f),
+                RectF(251f,130f,960f,255f))) {
+                assertArrayEquals(select(base,box),select(rendered,box))
+            }
+            val out = File("build/reports/gwm-cluster/panoramic-horizon-wheel").apply { mkdirs() }
+            File(out,"speed-halo-$w.png").outputStream().use {
                 assertTrue(rendered.compress(Bitmap.CompressFormat.PNG,100,it))
             }
             base.recycle()
