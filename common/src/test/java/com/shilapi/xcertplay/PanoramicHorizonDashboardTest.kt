@@ -214,6 +214,44 @@ class PanoramicHorizonDashboardTest {
         }
     }
 
+    @Test fun longRoadTakesASecondLineWithoutMovingOtherDashboardInformation() {
+        val out = File("build/reports/gwm-cluster/panoramic-horizon").apply { mkdirs() }
+        for ((w,h) in sizes()) {
+            val dashboard = PanoramicHorizonDashboard(app)
+            val map = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+            ClusterThemePreview.drawMap(Canvas(map),w.toFloat(),h.toFloat(),DiConnectViews.MapWindow.FULL)
+            val arrow: (Canvas, RectF) -> Unit = { target, slot ->
+                target.drawCircle(slot.centerX(), slot.centerY(), 4f, Paint().apply { color = Color.WHITE })
+            }
+            fun render(road: String, trip: String? = live.guidance?.trip) =
+                map.copy(Bitmap.Config.ARGB_8888,true).apply {
+                    dashboard.draw(Canvas(this),w.toFloat(),h.toFloat(),
+                        live.copy(guidance = live.guidance?.copy(road = road, trip = trip)),time,arrow,utc)
+                }
+            val usual = render("Harbour Way")
+            val wrapped = render("The Northern Distributor and Harbour")
+            val wrappedNoTrip = render("The Northern Distributor and Harbour", null)
+            val unbroken = render("WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW")
+            val belowOriginal = RectF(45f, 114f, 245f, 130f)
+            val otherInfo = RectF(0f, 137f, 960f, 360f)
+            assertArrayEquals(select(map, belowOriginal), select(usual, belowOriginal))
+            assertArrayEquals(select(map, belowOriginal), select(unbroken, belowOriginal))
+            assertFalse(select(map, belowOriginal).contentEquals(select(wrapped, belowOriginal)))
+            assertFalse(select(wrappedNoTrip, belowOriginal).contentEquals(select(wrapped, belowOriginal)))
+            assertTrue(select(wrappedNoTrip, RectF(87f, 98f, 241f, 109f))
+                .any { Color.red(it) > 225 && Color.green(it) > 225 && Color.blue(it) > 225 })
+            assertArrayEquals(select(usual, otherInfo), select(wrapped, otherInfo))
+            assertArrayEquals(select(usual, RectF(259f, 48f, 960f, 137f)),
+                select(wrapped, RectF(259f, 48f, 960f, 137f)))
+            for ((name,image) in listOf("short-road" to usual, "long-road" to wrapped)) {
+                File(out, "$name-$w.png").outputStream().use {
+                    assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
+            listOf(map, usual, wrapped, wrappedNoTrip, unbroken).forEach(Bitmap::recycle)
+        }
+    }
+
     private fun sizes() = listOf(1920 to 720,960 to 360)
     private fun select(bitmap: Bitmap, rect: RectF): IntArray {
         val area = RectF(rect)

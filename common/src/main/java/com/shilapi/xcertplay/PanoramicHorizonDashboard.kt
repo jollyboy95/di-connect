@@ -47,6 +47,7 @@ internal class PanoramicHorizonDashboard(context: Context) {
     }
     private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val turnBox = RectF(36f, 50f, 252f, 113f)
+    private val wrappedTurnBox = RectF(36f, 50f, 252f, 132f)
     private val arrowSlot = RectF(53f, 66f, 77f, 91f)
     private val fuelBox = RectF(35f, 309f, 340f, 347f)
     private val mediaBox = RectF(743f, 235f, 932f, 302f)
@@ -54,6 +55,7 @@ internal class PanoramicHorizonDashboard(context: Context) {
     private val coverClip = Path().apply { addRoundRect(coverSlot, 7f, 7f, Path.Direction.CW) }
     private val coverDest = RectF()
     private val turnGlass = gradient(turnBox)
+    private val wrappedTurnGlass = gradient(wrappedTurnBox)
     private val fuelGlass = gradient(fuelBox)
     private val mediaGlass = gradient(mediaBox)
     private val number = NumberFormat.getIntegerInstance(Locale.forLanguageTag("en-AU"))
@@ -87,7 +89,11 @@ internal class PanoramicHorizonDashboard(context: Context) {
                 val road = guidance.road?.takeIf { it.isNotBlank() }
                 val trip = guidance.trip?.takeIf { it.isNotBlank() }
                 if (distance != null || road != null || trip != null || arrow != null) {
-                    glass(canvas, turnBox, turnGlass, 16f)
+                    val x = if (arrow != null) 87f else 51f
+                    val availableWidth = turnBox.right - x - 10f
+                    val wrapAt = road?.let { roadBreak(it, availableWidth) }
+                    if (wrapAt == null) glass(canvas, turnBox, turnGlass, 16f)
+                    else glass(canvas, wrappedTurnBox, wrappedTurnGlass, 16f)
                     if (arrow != null) {
                         val save = canvas.save()
                         try {
@@ -95,11 +101,23 @@ internal class PanoramicHorizonDashboard(context: Context) {
                             arrow(canvas, arrowSlot)
                         } finally { canvas.restoreToCount(save) }
                     }
-                    val x = if (arrow != null) 87f else 51f
-                    val right = turnBox.right - x - 10f
-                    distance?.let { text(canvas, it, x, 69f, 12f, right, AQUA) }
-                    road?.let { text(canvas, it, x, if (distance != null) 88f else 78f, 16f, right, WHITE) }
-                    trip?.let { text(canvas, it, x, if (road != null || distance != null) 104f else 86f, 10f, right, SOFT) }
+                    distance?.let { text(canvas, it, x, 69f, 12f, availableWidth, AQUA) }
+                    road?.let {
+                        val baseline = if (distance != null) 88f else 78f
+                        if (wrapAt == null) text(canvas, it, x, baseline, 16f, availableWidth, WHITE)
+                        else {
+                            text(canvas, it.substring(0, wrapAt).trimEnd(), x, baseline, 16f, availableWidth, WHITE)
+                            text(canvas, it.substring(wrapAt).trimStart(), x, baseline + 19f, 16f, availableWidth, WHITE)
+                        }
+                    }
+                    trip?.let {
+                        val baseline = when {
+                            wrapAt != null -> 123f
+                            road != null || distance != null -> 104f
+                            else -> 86f
+                        }
+                        text(canvas, it, x, baseline, 10f, availableWidth, SOFT)
+                    }
                 }
             }
             drawFuel(canvas, frame)
@@ -157,6 +175,20 @@ internal class PanoramicHorizonDashboard(context: Context) {
         media.progress?.takeIf { it.isFinite() && it in 0f..1f }?.let {
             rail(canvas, x, 284f, mediaBox.right - 13f, it)
         }
+    }
+
+    // Keep the approved short-label card unchanged. For a long road, prefer two full-size
+    // lines to smaller lettering. Don't split an unbroken word or invent a street suffix.
+    private fun roadBreak(road: String, width: Float): Int? {
+        ink.typeface = face
+        ink.textSize = 16f
+        if (ink.measureText(road) <= width) return null
+        val limit = ink.breakText(road, true, width, null)
+        for (i in minOf(limit, road.lastIndex) downTo 1) {
+            if (road[i].isWhitespace() && !road[i - 1].isWhitespace() &&
+                road.substring(i).any { !it.isWhitespace() }) return i
+        }
+        return null
     }
 
     private fun glass(canvas: Canvas, box: RectF, gradient: Shader, radius: Float) {
