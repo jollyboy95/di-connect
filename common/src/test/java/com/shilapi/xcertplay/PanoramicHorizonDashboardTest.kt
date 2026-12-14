@@ -5,12 +5,17 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.SystemClock
+import com.shilapi.xcertplay.host.R
+import com.shilapi.xcertplay.hud.ClusterTurnGuidance
+import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import com.andrerinas.openheadunit.DiConnectViews
 import java.io.File
 import java.time.Instant
 import java.util.TimeZone
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,6 +104,63 @@ class PanoramicHorizonDashboardTest {
                 PanoramicHorizonDashboard.Frame(),Instant.parse("2026-12-14T$timestamp:00Z").toEpochMilli(),zone=utc)
             val clockField = PanoramicHorizonDashboard::class.java.getDeclaredField("clockText").apply { isAccessible=true }
             assertEquals(wanted,clockField.get(dashboard))
+        }
+    }
+
+    @Test fun androidAutoCatalogueUsesFullMapAndExistingLiveInputs() {
+        val theme = requireNotNull(ClusterThemes.byId(ClusterThemes.PANORAMIC_HORIZON))
+        assertTrue(theme.availableFor(ClusterConnection.ANDROID_AUTO))
+        assertFalse(theme.availableFor(ClusterConnection.CARPLAY))
+        assertEquals(DiConnectViews.MapWindow.FULL, theme.projectionWindow)
+        assertEquals(R.drawable.gallery_concept_panoramic_horizon,
+            ClusterThemeGalleryArtwork.drawableFor(theme.id, ClusterConnection.ANDROID_AUTO))
+        val savedMusic = AirPlayPersistence.loadGwmMusicCard(app)
+        val savedDirections = ClusterThemeStore.directionsCard(app)
+        val out = File("build/reports/gwm-cluster/panoramic-horizon").apply { mkdirs() }
+        try {
+            for ((w,h) in sizes()) {
+                val map = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                ClusterThemePreview.drawMap(Canvas(map),w.toFloat(),h.toFloat(),theme.projectionWindow)
+                fun render(window: DiConnectViews.MapWindow, music: Boolean, nav: Boolean) =
+                    map.copy(Bitmap.Config.ARGB_8888,true).apply {
+                        AirPlayPersistence.saveGwmMusicCard(app, music)
+                        ClusterThemeStore.setDirectionsCard(app, nav)
+                        ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO).also { view ->
+                            view.layout(0,0,w,h)
+                            view.setMapWindow(window)
+                            view.setSnapshot(GwmVehicleData.Snapshot(72f,"D",54f,418f,22f,
+                                SystemClock.elapsedRealtime(),odometerKm=12_640f))
+                            view.setGuidance(ClusterTurnGuidance(3,0,420,"Harbour Way",
+                                remainingSeconds=660L,remainingMeters=7200L,arrivalText="5:42 pm"))
+                            view.setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Night Current",
+                                artist="Coastline",playing=false,durationMillis=240_000L,elapsedMillis=102_000L)))
+                            view.draw(Canvas(this))
+                        }
+                    }
+                val live = render(theme.projectionWindow,true,true)
+                val off = render(theme.projectionWindow,false,false)
+                val wrong = render(DiConnectViews.MapWindow(.3f,.7f),true,true)
+                val whole = RectF(0f,0f,960f,360f)
+                val protected = RectF(366f,58f,727f,308f)
+                val route = RectF(35f,49f,253f,114f)
+                val music = RectF(742f,234f,933f,303f)
+                val fuel = RectF(35f,307f,342f,350f)
+                assertArrayEquals(select(map,whole),select(wrong,whole))
+                assertArrayEquals(select(map,protected),select(live,protected))
+                assertArrayEquals(select(map,route),select(off,route))
+                assertArrayEquals(select(map,music),select(off,music))
+                assertArrayEquals(select(live,fuel),select(off,fuel))
+                assertFalse(select(off,route).contentEquals(select(live,route)))
+                assertFalse(select(off,music).contentEquals(select(live,music)))
+                assertFalse(select(map,fuel).contentEquals(select(live,fuel)))
+                File(out,"catalogue-$w.png").outputStream().use {
+                    assertTrue(live.compress(Bitmap.CompressFormat.PNG,100,it))
+                }
+                listOf(map,live,off,wrong).forEach(Bitmap::recycle)
+            }
+        } finally {
+            AirPlayPersistence.saveGwmMusicCard(app,savedMusic)
+            ClusterThemeStore.setDirectionsCard(app,savedDirections)
         }
     }
 

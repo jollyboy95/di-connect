@@ -162,6 +162,11 @@ internal class ThemedClusterView(
                     ClusterThemeStore.directionsCard(context))
                 return
             }
+            ClusterTheme.Layout.PANORAMIC_HORIZON -> {
+                drawPanoramicHorizon(canvas, w, h, showMusic, preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
             ClusterTheme.Layout.RALLY_WORKS -> {
                 drawRallyWorks(canvas, w, h, showMusic, preview || NavDemo.active ||
                     ClusterThemeStore.directionsCard(context))
@@ -1914,6 +1919,41 @@ internal class ThemedClusterView(
         snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { "${it.roundToInt()}% fuel" },
         snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { "${it.roundToInt()} km" },
     ).joinToString("  ·  ")
+
+    private val panoramicHorizonDashboard by lazy { PanoramicHorizonDashboard(context) }
+
+    private fun drawPanoramicHorizon(canvas: Canvas, w: Float, h: Float, showMusic: Boolean,
+                                    showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val next = guidance?.takeIf { showGuidance }
+        val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled || NavDemo.active } else null
+        val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
+        val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
+        val media = if (title != null || artist != null) {
+            noteMusic(RectF(743f*w/960f,235f*h/360f,932f*w/960f,302f*h/360f))
+            PanoramicHorizonDashboard.Media(title, artist, music.artwork, progress())
+        } else null
+        val route = next?.let {
+            val (duration, distance, clock) = nineJourney(it)
+            val trip = listOfNotNull(
+                (clock ?: it.arrivalText?.takeIf(String::isNotBlank))?.let { value -> "$value ETA" },
+                duration, distance
+            ).joinToString("  ·  ").takeIf(String::isNotBlank)
+            PanoramicHorizonDashboard.Guidance(it.distanceMeters.takeIf { metres -> metres >= 0 }?.let(::distanceLabel),
+                nineRoad(it).takeIf(String::isNotBlank), trip)
+        }
+        val arrow: ((Canvas, RectF) -> Unit)? = if (next != null && (supplied != null || next.icon != 0)) {
+            { target, box ->
+                if (supplied != null) target.drawBitmap(supplied, null, box, art)
+                else nineArrow(target, next, box, theme.accent)
+            }
+        } else null
+        val data = snapshot
+        panoramicHorizonDashboard.draw(canvas, w, h, PanoramicHorizonDashboard.Frame(
+            speedKph = data?.speedKph, fuelPercent = data?.fuelPercent, rangeKm = data?.rangeKm,
+            odometerKm = data?.odometerKm, outsideTempC = data?.outsideTempC,
+            guidance = route, media = media), System.currentTimeMillis(), arrow = arrow)
+    }
 
     private val panoramaGtDashboard by lazy { PanoramaGtDashboard(context) }
 

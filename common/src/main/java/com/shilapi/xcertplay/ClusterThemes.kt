@@ -53,7 +53,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS, HYPER_DRIVE, OBSIDIAN_BLADE, SPECTRAL_GLASS, TOURING_CHRONO, NOCTURNE_GREEN, NOCTURNE_LAVENDER }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS, HYPER_DRIVE, OBSIDIAN_BLADE, SPECTRAL_GLASS, TOURING_CHRONO, NOCTURNE_GREEN, NOCTURNE_LAVENDER, PANORAMIC_HORIZON }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -93,7 +93,7 @@ internal data class ClusterTheme(
     }
 
     val requiresAttachedMap: Boolean get() = when (layout) {
-        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.NIGHT_SHIFT, Layout.ONE_DRIVE, Layout.BASALT_ATLAS, Layout.HYPER_DRIVE, Layout.OBSIDIAN_BLADE, Layout.SPECTRAL_GLASS, Layout.TOURING_CHRONO, Layout.NOCTURNE_GREEN, Layout.NOCTURNE_LAVENDER -> true
+        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.NIGHT_SHIFT, Layout.ONE_DRIVE, Layout.BASALT_ATLAS, Layout.HYPER_DRIVE, Layout.OBSIDIAN_BLADE, Layout.SPECTRAL_GLASS, Layout.TOURING_CHRONO, Layout.NOCTURNE_GREEN, Layout.NOCTURNE_LAVENDER, Layout.PANORAMIC_HORIZON -> true
         else -> false
     }
 
@@ -154,6 +154,7 @@ internal object ClusterThemes {
     const val FORGED_TOURING = "forged-touring"
     const val JUNCTION_LENS = "junction-lens"
     const val PANORAMA_GT = "panorama-gt"
+    const val PANORAMIC_HORIZON = "panoramic-horizon"
     const val RALLY_WORKS = "rally-works"
     const val OPAL_TOURER = "opal-tourer"
     const val MATERIAL_MOTION = "material-motion"
@@ -184,6 +185,9 @@ internal object ClusterThemes {
         ClusterTheme(PANORAMA_GT, "Panorama GT", ThemeCategory.CONCEPT,
             layout = ClusterTheme.Layout.PANORAMA_GT, text = Color.rgb(255, 245, 224),
             secondary = Color.rgb(197, 188, 173), accent = Color.rgb(228, 192, 139)),
+        ClusterTheme(PANORAMIC_HORIZON, "Panoramic Horizon", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.PANORAMIC_HORIZON, text = Color.rgb(243, 248, 252),
+            secondary = Color.rgb(197, 212, 223), accent = Color.rgb(135, 216, 239)),
         ClusterTheme(RALLY_WORKS, "Rally Works", ThemeCategory.CONCEPT,
             layout = ClusterTheme.Layout.RALLY_WORKS, text = Color.rgb(250, 239, 217),
             secondary = Color.rgb(198, 190, 174), accent = Color.rgb(234, 164, 72)),

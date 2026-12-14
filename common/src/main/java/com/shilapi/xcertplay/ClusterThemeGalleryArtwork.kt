@@ -12,6 +12,7 @@ internal object ClusterThemeGalleryArtwork {
             ClusterThemes.FORGED_TOURING -> R.drawable.gallery_concept_forged_touring
             ClusterThemes.JUNCTION_LENS -> R.drawable.gallery_concept_junction_lens
             ClusterThemes.PANORAMA_GT -> R.drawable.gallery_concept_panorama_gt
+            ClusterThemes.PANORAMIC_HORIZON -> R.drawable.gallery_concept_panoramic_horizon
             ClusterThemes.RALLY_WORKS -> R.drawable.gallery_concept_rally_works
             ClusterThemes.OPAL_TOURER -> R.drawable.gallery_concept_opal_tourer
             ClusterThemes.MATERIAL_MOTION -> R.drawable.gallery_concept_material_motion
