@@ -66,6 +66,13 @@ class ClusterThemesRenderTest {
                     bitmap.getPixel((width * .50f).toInt(), (height * .08f).toInt()))
                 assertEquals("Skyline keeps the right provider area clear", background,
                     bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
+            } else if (connection == ClusterConnection.ANDROID_AUTO && theme.layout == ClusterTheme.Layout.PANORAMIC_HORIZON) {
+                // Panoramic Horizon's own turn card is above the left instrument,
+                // and the right side of the provider map remains visible.
+                assertNotEquals("Panoramic Horizon draws directions on the upper left", background,
+                    bitmap.getPixel((width * .10f).toInt(), (height * .18f).toInt()))
+                assertEquals("Panoramic Horizon keeps the right provider area clear", background,
+                    bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
             } else if (connection == ClusterConnection.ANDROID_AUTO && theme.dim == 0 && theme.projectionWindow.full &&
                 theme.layout != ClusterTheme.Layout.BAVARIAN && theme.layout != ClusterTheme.Layout.MUSIC_LOUNGE &&
                 theme.layout !in conceptLayouts) {
