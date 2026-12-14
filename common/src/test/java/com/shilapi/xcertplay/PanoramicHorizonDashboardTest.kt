@@ -252,6 +252,33 @@ class PanoramicHorizonDashboardTest {
         }
     }
 
+    @Test fun clockAndTemperatureKeepContrastOverABrightMapWithoutChangingOtherRegions() {
+        val bright = Color.rgb(195, 227, 250)
+        val output = File("build/reports/gwm-cluster/panoramic-horizon-daylight").apply { mkdirs() }
+        for ((w,h) in sizes()) {
+            val base = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply { eraseColor(bright) }
+            val rendered = base.copy(Bitmap.Config.ARGB_8888,true)
+            val frame = PanoramicHorizonDashboard.Frame(outsideTempC = 23f)
+            PanoramicHorizonDashboard(app).draw(Canvas(rendered),w.toFloat(),h.toFloat(),frame,time,zone=utc)
+            for (box in listOf(RectF(840f,10f,929f,29f), RectF(887f,33f,929f,47f))) {
+                val pixels = select(rendered,box)
+                assertTrue("Expected a dark glyph outline at $box",
+                    pixels.any { Color.red(it) < 80 && Color.green(it) < 96 })
+                assertTrue("Glyph interior stays light at $box",
+                    pixels.any { it != bright && Color.red(it) > 175 && Color.green(it) > 190 && Color.blue(it) > 200 })
+                assertTrue("Bright provider pixels remain visible between glyphs at $box",
+                    pixels.count { it == bright } > pixels.size / 2)
+            }
+            val unaffected = listOf(RectF(0f,0f,780f,49f), RectF(0f,49f,960f,360f))
+            for (box in unaffected) assertArrayEquals(select(base,box),select(rendered,box))
+            File(output,"clock-outline-$w.png").outputStream().use {
+                assertTrue(rendered.compress(Bitmap.CompressFormat.PNG,100,it))
+            }
+            base.recycle()
+            rendered.recycle()
+        }
+    }
+
     private fun sizes() = listOf(1920 to 720,960 to 360)
     private fun select(bitmap: Bitmap, rect: RectF): IntArray {
         val area = RectF(rect)

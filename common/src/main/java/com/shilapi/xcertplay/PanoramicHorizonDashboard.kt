@@ -75,9 +75,9 @@ internal class PanoramicHorizonDashboard(context: Context) {
                 clock.timeZone = zone
                 clockText = clock.format(Date(nowMs)).lowercase(Locale.ENGLISH)
             }
-            text(canvas, clockText, 925f, 26f, 15f, 132f, WHITE, Paint.Align.RIGHT)
+            text(canvas, clockText, 925f, 26f, 15f, 132f, WHITE, Paint.Align.RIGHT, halo = true)
             frame.outsideTempC?.takeIf { it.isFinite() }?.let {
-                text(canvas, "${it.roundToInt()}°C", 925f, 44f, 10f, 105f, SOFT, Paint.Align.RIGHT)
+                text(canvas, "${it.roundToInt()}°C", 925f, 44f, 10f, 105f, SOFT, Paint.Align.RIGHT, halo = true)
             }
             valid(frame.speedKph)?.let {
                 val speed = it.roundToInt().toString()
@@ -211,13 +211,25 @@ internal class PanoramicHorizonDashboard(context: Context) {
     }
 
     private fun text(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
-                     width: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, fit: Boolean = false): Float {
+                     width: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, fit: Boolean = false,
+                     halo: Boolean = false): Float {
         ink.color = color
         ink.typeface = face
         ink.textSize = size
         ink.textAlign = align
         if (fit) ink.textSize *= (width / ink.measureText(value).coerceAtLeast(1f)).coerceAtMost(1f)
         val label = if (fit) value else TextUtils.ellipsize(value, ink, width, TextUtils.TruncateAt.END).toString()
+        // The map can be far brighter than the gallery concept. Outline only the glyphs,
+        // not the map, so provider roads, route and credits remain visible around them.
+        if (halo) {
+            ink.color = 0xd9101b2a.toInt()
+            ink.style = Paint.Style.STROKE
+            ink.strokeJoin = Paint.Join.ROUND
+            ink.strokeWidth = 2.6f
+            canvas.drawText(label, x, y, ink)
+            ink.style = Paint.Style.FILL
+            ink.color = color
+        }
         canvas.drawText(label, x, y, ink)
         return ink.measureText(label)
     }
