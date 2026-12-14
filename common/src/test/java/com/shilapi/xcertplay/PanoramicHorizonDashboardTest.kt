@@ -164,6 +164,56 @@ class PanoramicHorizonDashboardTest {
         }
     }
 
+    @Test fun mediaArtworkTransitionsAndPartialGuidanceKeepTheirOwnSpace() {
+        val out = File("build/reports/gwm-cluster/panoramic-horizon").apply { mkdirs() }
+        for ((w,h) in sizes()) {
+            val dashboard = PanoramicHorizonDashboard(app)
+            val album = Bitmap.createBitmap(96, 40, Bitmap.Config.ARGB_8888)
+            Canvas(album).apply {
+                drawColor(Color.MAGENTA)
+                drawRect(28f, 0f, 68f, 40f, Paint().apply { color = Color.CYAN })
+            }
+            val partial = live.copy(guidance = PanoramicHorizonDashboard.Guidance(
+                null, "The Northern Distributor and Harbour Approach", "12:42 pm ETA  ·  2 h 34 min  ·  186.7 km"
+            ))
+            val info = PanoramicHorizonDashboard.Media(
+                "The Long Way Home (Live at the Harbour)", "Coastline Orchestra and Guests", album, .5f
+            )
+            val background = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+            ClusterThemePreview.drawMap(Canvas(background), w.toFloat(), h.toFloat(), DiConnectViews.MapWindow.FULL)
+            fun render(frame: PanoramicHorizonDashboard.Frame) =
+                background.copy(Bitmap.Config.ARGB_8888, true).also {
+                    dashboard.draw(Canvas(it), w.toFloat(), h.toFloat(), frame, time, zone = utc)
+                }
+            val withCover = render(partial.copy(media = info))
+            val coverless = render(partial.copy(media = info.copy(cover = null)))
+            album.recycle()
+            val recycledCover = render(partial.copy(media = info))
+            val noProgress = render(partial.copy(media = info.copy(cover = null, progress = Float.NaN)))
+            val noRoad = render(partial.copy(media = null, guidance = partial.guidance?.copy(road = null)))
+            val empty = render(partial.copy(media = null, guidance = null))
+            val artwork = RectF(766f, 258f, 781f, 273f)
+            val mediaBox = RectF(741f, 233f, 934f, 304f)
+            val trip = RectF(50f, 92f, 242f, 110f)
+            val nav = RectF(34f, 49f, 254f, 115f)
+            val attribution = RectF(850f, 315f, 960f, 360f)
+            assertTrue(select(withCover, artwork).all { it == Color.CYAN })
+            assertArrayEquals(select(coverless, mediaBox), select(recycledCover, mediaBox))
+            assertFalse(select(coverless, mediaBox).contentEquals(select(noProgress, mediaBox)))
+            assertFalse(select(withCover, trip).contentEquals(select(empty, trip)))
+            assertFalse(select(noRoad, nav).contentEquals(select(empty, nav)))
+            assertArrayEquals(select(withCover, nav), select(coverless, nav))
+            assertArrayEquals(select(background, attribution), select(withCover, attribution))
+            assertArrayEquals(select(background, attribution), select(coverless, attribution))
+            for ((name,image) in listOf("artwork" to withCover, "coverless" to coverless, "partial-trip" to noRoad)) {
+                File(out, "$name-$w.png").outputStream().use {
+                    assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
+            listOf(background, withCover, coverless, recycledCover, noProgress, noRoad, empty).forEach(Bitmap::recycle)
+        }
+    }
+
     private fun sizes() = listOf(1920 to 720,960 to 360)
     private fun select(bitmap: Bitmap, rect: RectF): IntArray {
         val area = RectF(rect)
