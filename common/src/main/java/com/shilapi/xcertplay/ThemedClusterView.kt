@@ -3545,7 +3545,10 @@ internal class ThemedClusterView(
         // Footer text has a dark forest floor behind it, independent of the pearl palette.
         val light=Color.rgb(228,236,215)
         snapshot?.fuelPercent?.let{studioText(canvas,"${it.roundToInt()}%",.045f*w,.965f*h,.027f*h,light)}
-        snapshot?.odometerKm?.let{studioText(canvas,"ODO  ${NumberFormat.getIntegerInstance().format(it.roundToInt())} km",.975f*w,.965f*h,.026f*h,light,align=Paint.Align.RIGHT)}
+        // The phone owns the right-hand surface, including its trip card and credits.
+        StandardClusterVehicleReadouts.from(snapshot).odometer?.let {
+            studioText(canvas,it,.418f*w,.965f*h,.026f*h,light,width=.225f*w,align=Paint.Align.RIGHT)
+        }
     }
 
     private fun drawAtelierDirections(canvas:Canvas,w:Float,h:Float,next:ClusterTurnGuidance,box:RectF) {
@@ -5061,6 +5064,11 @@ internal class ThemedClusterView(
         studioText(canvas, kw?.let { if (it < 0) "−${-it}" else "$it" } ?: "—", .762f * w, .55f * h, .21f * h,
             weight = 500, width = .17f * w, align = Paint.Align.CENTER)
         studioText(canvas, "kW", .762f * w, .635f * h, .04f * h, theme.secondary, 400, align = Paint.Align.CENTER)
+        // Fit below the power reading, not in the optional media strip or over the live map.
+        StandardClusterVehicleReadouts.from(snapshot).odometer?.let {
+            studioText(canvas, it, .744f * w, .683f * h, .030f * h, theme.secondary,
+                weight = 600, width = .142f * w, align = Paint.Align.CENTER)
+        }
 
         // Temperature and time in the top corners.
         snapshot?.outsideTempC?.let {

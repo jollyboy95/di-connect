@@ -276,3 +276,10 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
   reflection and blunt rim ends still need refinement. The next pass feathers those
   ends, darkens the redundant highlight and adds a synthetic three-digit clearance
   capture for the lowered live speed position. Live H7/provider checks still pending.
+
+### 15 December evening: older theme readouts
+
+- The signed updater is r30092893 (`6f9544f`): the app still prefers the primary odometer source when valid and uses the existing alternate only when necessary. Software checks passed; the H7 signal has not been independently observed failing.
+- The current signed Android Auto HUD already sizes the arrival footer by whether a trip-distance value is actually shown, not merely by whether the preference is enabled. Existing bitmap regression covers unavailable trip distance. No HUD changes are needed for this item.
+- Development-only candidate: Isar Drive uses real odometer data below its power dial. Woodland Retreat and Woodland Afterglow move the existing odometer readout from the phone map’s lower-right area into the left footer. Fuel, range, music, live map geometry, factory indicators and vehicle inputs are unchanged. This is separate from the signed parser fix.
+- Require the exact Haval development tests and native 1920×720 / 960×360 visual checks before any updater candidate. Compare absence and recovery with music on and off; do not infer an on-car result from a fixture.

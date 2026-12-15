@@ -29,3 +29,9 @@ See the full [competitor and branch audit](COMPETITOR-AUDIT.md) and [progress re
 1. Prove the [artwork-first reference](ARTWORK-FIRST-THEMES.md) with actual native and matching-aspect app captures; compare stationary shapes and typography separately from sample route and vehicle data.
 2. Review existing H7 evidence for indicative factory overlay regions, then validate legibility, map marker, route and genuine attribution on the parked H7 when a suitable compatible candidate is ready. Emulator output cannot establish physical factory overlay clearance.
 3. Apply the verified approach to other approved artwork only after Roadbook. Preserve the existing H7 integration, projector, controls, authentication, theme selections and warnings; do not add new concepts.
+
+### Older theme readout checks
+
+- Confirm Isar Drive's new odometer line clears its power scale and optional media. Confirm both Woodland palettes keep their odometer on the left and leave the live map, lower-right provider area and factory zones unchanged.
+- No new vehicle signals are needed. A missing odometer remains absent; take the value from the validated display snapshot. Protect the existing fuel, range, music and factory guidance displays.
+- Android Auto HUD compact arrival layout is already covered by the existing no-kilometres regression on the signed baseline. No additional HUD implementation is needed for that issue.
