@@ -43,14 +43,14 @@ internal class PanoramicHorizonDashboard(context: Context) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = .7f
-        color = 0x60abcfe1
+        strokeWidth = .65f
+        color = Color.WHITE
     }
     // Normalised radial shade: a darker core and a fully transparent feather.
     private val readabilityPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = RadialGradient(0f, 0f, 1f,
-            intArrayOf(0xe908101d.toInt(), 0xdd08101d.toInt(), 0x7a08101d, 0x0008101d),
-            floatArrayOf(0f, .49f, .79f, 1f), Shader.TileMode.CLAMP)
+            intArrayOf(0xe9081828.toInt(), 0xd9081828.toInt(), 0xa0081828.toInt(), 0x3b081828, 0x00081828),
+            floatArrayOf(0f, .43f, .65f, .87f, 1f), Shader.TileMode.CLAMP)
     }
     private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val turnBox = RectF(36f, 50f, 252f, 113f)
@@ -62,11 +62,11 @@ internal class PanoramicHorizonDashboard(context: Context) {
     private val coverSlot = RectF(740f, 247f, 781f, 288f)
     private val coverClip = Path().apply { addRoundRect(coverSlot, 7f, 7f, Path.Direction.CW) }
     private val coverDest = RectF()
-    private val turnGlass = gradient(turnBox)
-    private val wrappedTurnGlass = gradient(wrappedTurnBox)
-    private val fuelGlass = gradient(fuelBox)
-    private val mediaGlass = gradient(mediaBox)
-    private val wrappedMediaGlass = gradient(wrappedMediaBox)
+    private val turnGlass = material(turnBox)
+    private val wrappedTurnGlass = material(wrappedTurnBox)
+    private val fuelGlass = material(fuelBox)
+    private val mediaGlass = material(mediaBox)
+    private val wrappedMediaGlass = material(wrappedMediaBox)
     private val number = NumberFormat.getIntegerInstance(Locale.forLanguageTag("en-AU"))
     private val clock = SimpleDateFormat("h:mm a", Locale.ENGLISH)
     private var cachedMinute = Long.MIN_VALUE
@@ -226,14 +226,16 @@ internal class PanoramicHorizonDashboard(context: Context) {
         return null
     }
 
-    private fun glass(canvas: Canvas, box: RectF, gradient: Shader, radius: Float) {
+    private fun glass(canvas: Canvas, box: RectF, material: Glass, radius: Float) {
         // The Paint is reused by meter tracks and dividers. A prior frame's
         // translucent colour must never multiply the next glass gradient.
         fill.color = Color.WHITE
-        fill.shader = gradient
+        fill.shader = material.body
         canvas.drawRoundRect(box, radius, radius, fill)
         fill.shader = null
+        edge.shader = material.lip
         canvas.drawRoundRect(box, radius, radius, edge)
+        edge.shader = null
     }
 
     private fun rail(canvas: Canvas, left: Float, top: Float, right: Float, fraction: Float) {
@@ -271,8 +273,19 @@ internal class PanoramicHorizonDashboard(context: Context) {
 
     private fun valid(value: Float?) = value?.takeIf { it.isFinite() && it >= 0f }
 
-    private fun gradient(box: RectF) = LinearGradient(0f, box.top, 0f, box.bottom,
-        Color.argb(219, 22, 38, 51), Color.argb(235, 12, 25, 38), Shader.TileMode.CLAMP)
+    private data class Glass(val body: Shader, val lip: Shader)
+
+    // Midnight-blue glass with a quiet illuminated top edge, as in the approved
+    // art. Denser than the old grey glass so a bright provider road does not show
+    // through the text. Confined to the existing card outlines.
+    private fun material(box: RectF): Glass = Glass(
+        body = LinearGradient(box.left, box.top, box.right, box.bottom,
+            intArrayOf(0xf41c3246.toInt(), 0xf20e2031.toInt(), 0xf70b1724.toInt()),
+            floatArrayOf(0f, .25f, 1f), Shader.TileMode.CLAMP),
+        lip = LinearGradient(0f, box.top, 0f, box.bottom,
+            intArrayOf(0x729fc5dd, 0x3d6c95b0, 0x4763839a),
+            floatArrayOf(0f, .32f, 1f), Shader.TileMode.CLAMP),
+    )
 
     companion object {
         val STAGE = ArtworkThemeStage(960f, 360f)

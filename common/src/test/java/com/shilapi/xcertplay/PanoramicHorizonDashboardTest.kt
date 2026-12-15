@@ -321,6 +321,48 @@ class PanoramicHorizonDashboardTest {
         }
     }
 
+    @Test fun midnightGlassKeepsTheLiveMapUnchangedOutsideTheReadoutSurfaces() {
+        val out = File("build/reports/gwm-cluster/panoramic-horizon-midnight").apply { mkdirs() }
+        for ((w,h) in sizes()) {
+            val painter = PanoramicHorizonDashboard(app)
+            val dark = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply {
+                ClusterThemePreview.drawMap(Canvas(this),w.toFloat(),h.toFloat(),DiConnectViews.MapWindow.FULL)
+            }
+            val busy = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply {
+                val canvas = Canvas(this)
+                canvas.drawColor(Color.rgb(34,158,210))
+                val dividers = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.rgb(221,241,249)
+                    strokeWidth = h / 155f
+                }
+                for (i in -8..15) canvas.drawLine(i*w/10f,0f,(i+5)*w/10f,h.toFloat(),dividers)
+                dividers.color = Color.rgb(157,210,239)
+                for (i in 1..7) canvas.drawLine(0f,i*h/8f,w.toFloat(),(i+1)*h/8f,dividers)
+            }
+            for ((label,base) in listOf("dark" to dark, "bright" to busy)) {
+                val canvasImage = base.copy(Bitmap.Config.ARGB_8888,true)
+                painter.draw(Canvas(canvasImage),w.toFloat(),h.toFloat(),live,time,zone=utc)
+                for (box in listOf(RectF(365f,64f,725f,306f), RectF(838f,78f,877f,112f),
+                    RectF(420f,309f,541f,360f), RectF(850f,315f,960f,360f))) {
+                    assertArrayEquals("Keep live map/OEM pixels at $box in $label",select(base,box),select(canvasImage,box))
+                }
+                val glassSamples = listOf(RectF(190f,60f,232f,80f), RectF(275f,325f,319f,339f),
+                    RectF(865f,242f,907f,252f))
+                for (box in glassSamples) {
+                    val pixels = select(canvasImage,box)
+                    assertTrue("The card stays navy rather than taking on the provider's colour at $box",
+                        pixels.count { Color.red(it) < 49 && Color.green(it) < 93 &&
+                            Color.blue(it) - Color.red(it) > 12 } > pixels.size * .9)
+                }
+                File(out,"$label-$w.png").outputStream().use {
+                    assertTrue(canvasImage.compress(Bitmap.CompressFormat.PNG,100,it))
+                }
+                canvasImage.recycle()
+                base.recycle()
+            }
+        }
+    }
+
     private fun sizes() = listOf(1920 to 720,960 to 360)
     private fun select(bitmap: Bitmap, rect: RectF): IntArray {
         val area = RectF(rect)
