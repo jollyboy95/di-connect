@@ -46,7 +46,8 @@ internal object GwmMusicState {
     private val main = Handler(Looper.getMainLooper())
     private val decoder = Executors.newSingleThreadExecutor { r -> Thread(r, "diauto-gwm-artwork").apply { isDaemon = true } }
     private val observers = CopyOnWriteArraySet<(Snapshot) -> Unit>()
-    @Volatile private var generation = 0
+    // Phone callbacks and the artwork completion run on different threads.
+    private var generation = 0
     /** Packets the phone sent this session, for the diagnostic report (Di-Connect, Nov 2026). */
     @Volatile var metadataPackets = 0
         private set
@@ -57,10 +58,11 @@ internal object GwmMusicState {
     /** Observers run on the main thread. Returns a function that stops observing. */
     fun observe(observer: (Snapshot) -> Unit): () -> Unit {
         observers += observer
-        main.post { observer(current) }
+        main.post { if (observer in observers) observer(current) }
         return { observers -= observer }
     }
 
+    @Synchronized
     fun onMetadata(meta: MediaPlayback.MediaMetaData) {
         if (metadataPackets++ == 0) com.andrerinas.openheadunit.utils.AppLog.i("GwmMusicState: first now-playing metadata from the phone this session")
         val track = ++generation
@@ -79,10 +81,16 @@ internal object GwmMusicState {
         val bytes = meta.albumArt.toByteArray()
         decoder.execute {
             val bitmap = runCatching { decodeArtwork(bytes) }.getOrNull() ?: return@execute
-            main.post { if (track == generation) publish(current.copy(artwork = bitmap)) }
+            applyArtwork(track, bitmap)
         }
     }
 
+    @Synchronized
+    private fun applyArtwork(track: Int, bitmap: Bitmap) {
+        if (track == generation) publish(current.copy(artwork = bitmap))
+    }
+
+    @Synchronized
     fun onStatus(status: MediaPlayback.MediaPlaybackStatus) {
         if (statusPackets++ == 0) com.andrerinas.openheadunit.utils.AppLog.i("GwmMusicState: first playback status from the phone this session")
         val playing = if (status.hasState()) status.state == MediaPlayback.MediaPlaybackStatus.State.PLAYING else current.playing
@@ -91,6 +99,7 @@ internal object GwmMusicState {
     }
 
     /** The phone disconnected: nothing it reported still applies. */
+    @Synchronized
     fun clear() {
         generation++
         metadataPackets = 0; statusPackets = 0
@@ -99,8 +108,8 @@ internal object GwmMusicState {
 
     private fun publish(next: Snapshot) {
         current = next
-        if (Looper.myLooper() == Looper.getMainLooper()) observers.forEach { it(next) }
-        else main.post { observers.forEach { it(current) } }
+        // Notify outside the state lock and never deliver an older snapshot after a newer one.
+        main.post { observers.forEach { it(current) } }
     }
 
     private fun decodeArtwork(bytes: ByteArray): Bitmap? {
