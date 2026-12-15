@@ -7,7 +7,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -40,17 +40,12 @@ internal class PanoramicHorizonDashboard(context: Context) {
         ResourcesCompat.getFont(context, R.font.panoramic_horizon_manrope)
     }.getOrNull() ?: Typeface.create("sans-serif", Typeface.BOLD)
     private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val readoutInkBounds = Rect()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = .65f
         color = Color.WHITE
-    }
-    // Normalised radial shade: a darker core and a fully transparent feather.
-    private val readabilityPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(0f, 0f, 1f,
-            intArrayOf(0xe9081828.toInt(), 0xd9081828.toInt(), 0xa0081828.toInt(), 0x3b081828, 0x00081828),
-            floatArrayOf(0f, .43f, .65f, .87f, 1f), Shader.TileMode.CLAMP)
     }
     private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val turnBox = RectF(36f, 50f, 252f, 113f)
@@ -85,20 +80,14 @@ internal class PanoramicHorizonDashboard(context: Context) {
                 clockText = clock.format(Date(nowMs)).lowercase(Locale.ENGLISH)
             }
             // Above and to the right of the H7 car indicator, not at the wheel's rim.
-            shade(canvas, 828f, 46f, 934f, 77f)
-            text(canvas, clockText, 918f, 69f, 15f, 89f, WHITE, Paint.Align.RIGHT, halo = 2.6f)
+            text(canvas, clockText, 918f, 69f, 15f, 89f, WHITE, Paint.Align.RIGHT, shadow = ReadoutShadow.SMALL)
             frame.outsideTempC?.takeIf { it.isFinite() }?.let {
-                shade(canvas, 878f, 77f, 934f, 107f)
-                text(canvas, "${it.roundToInt()}°C", 918f, 96f, 10f, 45f, SOFT, Paint.Align.RIGHT, halo = 2.6f)
+                text(canvas, "${it.roundToInt()}°C", 918f, 96f, 10f, 45f, SOFT, Paint.Align.RIGHT, shadow = ReadoutShadow.SMALL)
             }
             valid(frame.speedKph)?.let {
                 val speed = it.roundToInt().toString()
-                ink.typeface = face
-                ink.textSize = 64f
-                val speedWidth = ink.measureText(speed).coerceAtMost(128f)
-                shade(canvas, 52f, 175f, 129f + speedWidth, 256f)
-                val drawnWidth = text(canvas, speed, 64f, 244f, 64f, 128f, WHITE, fit = true, halo = 5.2f)
-                text(canvas, "km/h", 77f + drawnWidth, 238f, 12f, 46f, SOFT, halo = 2.6f)
+                val drawnWidth = text(canvas, speed, 64f, 244f, 64f, 128f, WHITE, fit = true, shadow = ReadoutShadow.SPEED)
+                text(canvas, "km/h", 77f + drawnWidth, 238f, 12f, 46f, SOFT, shadow = ReadoutShadow.SMALL)
             }
             frame.guidance?.let { guidance ->
                 val distance = guidance.distance?.takeIf { it.isNotBlank() }
@@ -139,17 +128,6 @@ internal class PanoramicHorizonDashboard(context: Context) {
             drawFuel(canvas, frame)
             frame.media?.let { drawMedia(canvas, it) }
         })
-    }
-
-    private fun shade(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float) {
-        val save = canvas.save()
-        try {
-            canvas.translate((left + right) / 2f, (top + bottom) / 2f)
-            canvas.scale((right - left) / 2f, (bottom - top) / 2f)
-            canvas.drawCircle(0f, 0f, 1f, readabilityPaint)
-        } finally {
-            canvas.restoreToCount(save)
-        }
     }
 
     private fun drawFuel(canvas: Canvas, frame: Frame) {
@@ -249,29 +227,54 @@ internal class PanoramicHorizonDashboard(context: Context) {
 
     private fun text(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
                      width: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, fit: Boolean = false,
-                     halo: Float = 0f): Float {
+                     shadow: ReadoutShadow? = null): Float {
         ink.color = color
         ink.typeface = face
         ink.textSize = size
         ink.textAlign = align
         if (fit) ink.textSize *= (width / ink.measureText(value).coerceAtLeast(1f)).coerceAtMost(1f)
         val label = if (fit) value else TextUtils.ellipsize(value, ink, width, TextUtils.TruncateAt.END).toString()
-        // The map can be far brighter than the gallery concept. Outline only the glyphs,
-        // not the map, so provider roads, route and credits remain visible around them.
-        if (halo > 0f) {
-            ink.color = 0xd9101b2a.toInt()
-            ink.style = Paint.Style.STROKE
-            ink.strokeJoin = Paint.Join.ROUND
-            ink.strokeWidth = halo
-            canvas.drawText(label, x, y, ink)
-            ink.style = Paint.Style.FILL
-            ink.color = color
+        // The shadow follows the exact glyphs, alignment and fitted size. No
+        // dark patch is placed independently on the map behind the readout.
+        if (shadow != null && label.isNotEmpty()) {
+            // Constrain the low-opacity blur tail as well as the visible stroke.
+            // The box follows the visible ink, not the design coords or text advance.
+            ink.getTextBounds(label, 0, label.length, readoutInkBounds)
+            val advance = ink.measureText(label)
+            val left = when (align) {
+                Paint.Align.RIGHT -> x - advance
+                Paint.Align.CENTER -> x - advance / 2f
+                else -> x
+            }
+            val save = canvas.save()
+            try {
+                canvas.clipRect(left + readoutInkBounds.left - shadow.pad,
+                    y + readoutInkBounds.top - shadow.pad,
+                    left + readoutInkBounds.right + shadow.pad,
+                    y + readoutInkBounds.bottom + shadow.pad)
+                ink.color = READOUT_EDGE
+                ink.style = Paint.Style.STROKE
+                ink.strokeJoin = Paint.Join.ROUND
+                ink.strokeWidth = shadow.stroke
+                ink.setShadowLayer(shadow.radius, 0f, shadow.drop, READOUT_SHADE)
+                canvas.drawText(label, x, y, ink)
+            } finally {
+                canvas.restoreToCount(save)
+                ink.clearShadowLayer()
+                ink.style = Paint.Style.FILL
+                ink.color = color
+            }
         }
         canvas.drawText(label, x, y, ink)
         return ink.measureText(label)
     }
 
     private fun valid(value: Float?) = value?.takeIf { it.isFinite() && it >= 0f }
+
+    private enum class ReadoutShadow(val stroke: Float, val radius: Float, val drop: Float, val pad: Float) {
+        SMALL(1.4f, 1.35f, .4f, 2f),
+        SPEED(2.7f, 2.8f, .75f, 4.5f),
+    }
 
     private data class Glass(val body: Shader, val lip: Shader)
 
@@ -289,6 +292,8 @@ internal class PanoramicHorizonDashboard(context: Context) {
 
     companion object {
         val STAGE = ArtworkThemeStage(960f, 360f)
+        private val READOUT_EDGE = 0xe50a1523.toInt()
+        private val READOUT_SHADE = 0xe6091524.toInt()
         private val WHITE = Color.rgb(243, 248, 252)
         private val SOFT = Color.rgb(197, 212, 223)
         private val AQUA = Color.rgb(135, 216, 239)

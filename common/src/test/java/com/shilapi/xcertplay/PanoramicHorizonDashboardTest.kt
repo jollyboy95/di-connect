@@ -278,11 +278,12 @@ class PanoramicHorizonDashboardTest {
                     pixels.any { Color.red(it) < 80 && Color.green(it) < 96 })
                 assertTrue("Glyph interior stays light at $box",
                     pixels.any { it != bright && Color.red(it) > 175 && Color.green(it) > 190 && Color.blue(it) > 200 })
-                assertTrue("Local shade is visible behind the lettering at $box",
-                    pixels.count { it != bright && Color.red(it) < 110 } > pixels.size / 5)
+                assertTrue("Soft contrast is visible right around the lettering at $box",
+                    pixels.any { it != bright && Color.red(it) in 110..187 })
             }
             val unaffected = listOf(RectF(0f,0f,960f,45f), RectF(0f,45f,827f,108f),
-                RectF(838f,78f,877f,112f), RectF(0f,108f,960f,360f))
+                RectF(838f,78f,877f,112f), RectF(0f,108f,960f,360f),
+                RectF(842f,55f,855f,70f), RectF(890f,81f,910f,86f))
             for (box in unaffected) assertArrayEquals(select(base,box),select(rendered,box))
             File(output,"clock-outline-$w.png").outputStream().use {
                 assertTrue(rendered.compress(Bitmap.CompressFormat.PNG,100,it))
@@ -302,12 +303,13 @@ class PanoramicHorizonDashboardTest {
             val speed = select(rendered, RectF(60f,188f,229f,250f))
             assertTrue(speed.any { Color.red(it) < 80 && Color.green(it) < 96 })
             assertTrue(speed.any { Color.red(it) > 229 && Color.green(it) > 229 })
-            // This strip is above the digit caps but inside the shaded core.
-            val bareMapBehindSpeed = select(rendered, RectF(142f,188f,177f,194f))
-            assertTrue("The contrast extends beyond the glyphs",
-                bareMapBehindSpeed.count { Color.red(it) < 114 } > bareMapBehindSpeed.size / 2)
-            assertTrue("The outer shade feathers towards the bright background",
-                select(rendered, RectF(149f,175f,161f,184f)).any { it != bright && Color.red(it) in 150..194 })
+            assertTrue("Shadow feathers toward the map immediately beside the glyphs",
+                speed.any { it != bright && Color.red(it) in 145..189 })
+            for (box in listOf(RectF(142f,175f,177f,190f), RectF(147f,252f,168f,257f),
+                RectF(200f,208f,224f,220f))) {
+                assertArrayEquals("No independent dark patch behind the speed at $box",
+                    select(base,box),select(rendered,box))
+            }
             for (box in listOf(RectF(0f,0f,51f,259f), RectF(0f,257f,960f,360f),
                 RectF(258f,130f,960f,257f))) {
                 assertArrayEquals(select(base,box),select(rendered,box))
