@@ -205,8 +205,10 @@ internal object GwmVehicleData {
         rangeKm = number(values[RANGE_KM])?.takeIf { it in 0f..3000f },
         outsideTempC = number(values[OUTSIDE_TEMP])?.takeIf { it in -60f..80f },
         atMillis = now,
-        odometerKm = (number(values[TOTAL_ODOMETER])?.takeIf { it > 0f } ?: number(values[ODOMETER]))
-            ?.takeIf { it in 0f..2_000_000f },
+        // Validate each existing source before selecting it. A positive but invalid
+        // total must not shadow a valid reading from the alternate odometer key.
+        odometerKm = number(values[TOTAL_ODOMETER])?.takeIf { it > 0f && it <= 2_000_000f }
+            ?: number(values[ODOMETER])?.takeIf { it in 0f..2_000_000f },
         batteryCurrentA = number(values[BATTERY_CURRENT])?.takeIf { it != UNAVAILABLE && it in -1000f..1000f },
         engineRpm = rpm(values[ENGINE_RPM]) ?: rpm(values[OFFROAD_ENGINE_RPM]),
     )
