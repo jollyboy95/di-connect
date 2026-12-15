@@ -3495,6 +3495,10 @@ internal class ThemedClusterView(
         line.color=Color.argb(130,231,220,149);line.strokeWidth=size*.025f;canvas.drawLine(x,y,x,y-size*.84f,line);canvas.restore()
     }
 
+    private fun legacyOdometerLabel(): String? =
+        snapshot?.odometerKm?.takeIf { it.isFinite() && it >= 0f }
+            ?.let { "ODO ${NumberFormat.getIntegerInstance().format(it.roundToInt())} km" }
+
     private fun drawWoodlandRetreat(canvas:Canvas,w:Float,h:Float) {
         val dusk=theme.id.endsWith("woodland-afterglow")
         atelierBackdrop(canvas,w,h) { base ->
@@ -3546,7 +3550,7 @@ internal class ThemedClusterView(
         val light=Color.rgb(228,236,215)
         snapshot?.fuelPercent?.let{studioText(canvas,"${it.roundToInt()}%",.045f*w,.965f*h,.027f*h,light)}
         // The phone owns the right-hand surface, including its trip card and credits.
-        StandardClusterVehicleReadouts.from(snapshot).odometer?.let {
+        legacyOdometerLabel()?.let {
             studioText(canvas,it,.418f*w,.965f*h,.026f*h,light,width=.225f*w,align=Paint.Align.RIGHT)
         }
     }
@@ -5065,7 +5069,7 @@ internal class ThemedClusterView(
             weight = 500, width = .17f * w, align = Paint.Align.CENTER)
         studioText(canvas, "kW", .762f * w, .635f * h, .04f * h, theme.secondary, 400, align = Paint.Align.CENTER)
         // Fit below the power reading, not in the optional media strip or over the live map.
-        StandardClusterVehicleReadouts.from(snapshot).odometer?.let {
+        legacyOdometerLabel()?.let {
             studioText(canvas, it, .744f * w, .683f * h, .030f * h, theme.secondary,
                 weight = 600, width = .142f * w, align = Paint.Align.CENTER)
         }
