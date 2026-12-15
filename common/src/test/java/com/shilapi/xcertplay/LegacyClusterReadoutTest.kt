@@ -80,6 +80,54 @@ class LegacyClusterReadoutTest {
         }
     }
 
+    @Test fun isarMusicStaysClearOfTheLowerSpeedScale() {
+        val theme = requireNotNull(catalogue["Isar Drive"])
+        val output = File("build/reports/gwm-cluster/isar-music").apply { mkdirs() }
+        var leakedPixels = 0
+        for ((w, h) in listOf(1920 to 720, 960 to 360)) {
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            try {
+                val view = ThemedClusterView(app, theme, ClusterConnection.ANDROID_AUTO, preview = true)
+                view.layout(0, 0, w, h)
+                view.setMapWindow(theme.projectionWindow)
+                view.setSnapshot(GwmVehicleData.Snapshot(118f, "D", 100f, 1099f, 25f,
+                    SystemClock.elapsedRealtime(), odometerKm = 999999f))
+                fun paint(info: CarPlayNowPlaying?): IntArray {
+                    val c = Canvas(bitmap)
+                    c.drawColor(Color.rgb(29, 55, 64))
+                    ClusterThemePreview.drawMap(c, w.toFloat(), h.toFloat(), theme.projectionWindow)
+                    view.setPreviewMusic(if (info == null) ClusterMusicState.Snapshot()
+                        else ClusterMusicState.Snapshot(info, null))
+                    view.draw(c)
+                    return IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+                }
+                val empty = paint(null)
+                for ((label, info) in listOf(
+                    "long" to CarPlayNowPlaying(title = "A very long sample track title in the compact layout",
+                        artist = "A very long sample artist name", playing = false),
+                    "progress" to CarPlayNowPlaying(title = "Sample track", artist = "Sample artist",
+                        playing = true, durationMillis = 210_000L, elapsedMillis = 95_000L)
+                )) {
+                    val known = paint(info)
+                    val edge = (.143f * w).toInt()
+                    val bottom = (.91f * h).toInt()
+                    var visible = 0
+                    for (y in bottom until h) for (x in 0 until w) {
+                        if (empty[y * w + x] == known[y * w + x]) continue
+                        if (x >= edge) leakedPixels++ else visible++
+                    }
+                    assertTrue("Music stays visible on its own side of the rail at $w: $label", visible > 25)
+                    File(output, "isar-$w-$label.png").outputStream().use {
+                        assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        assertEquals("Music must not paint on the speed scale or fill its lower rail", 0, leakedPixels)
+    }
+
     private fun check(name: String, slot: List<Float>, mapLeft: Float?) {
         val theme = requireNotNull(catalogue[name])
         if (mapLeft != null) assertEquals(mapLeft,theme.projectionWindow.left,.0001f)

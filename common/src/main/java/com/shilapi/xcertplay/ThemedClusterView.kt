@@ -5096,7 +5096,8 @@ internal class ThemedClusterView(
         studioText(canvas, snapshot?.rangeKm?.let { "${it.roundToInt()} km" } ?: "— km", .975f * w, .958f * h,
             .036f * h, weight = 500, align = Paint.Align.RIGHT)
 
-        if (showMusic) studioMusic(canvas, RectF(.025f * w, .915f * h, .33f * w, .99f * h), false)
+        // Keep media text and progress inside the left footer, short of the speed scale rail.
+        if (showMusic) studioMusic(canvas, RectF(.025f * w, .915f * h, .14f * w, .99f * h), false)
     }
 
     private fun drawBavarianBase(canvas: Canvas, w: Float, h: Float) {

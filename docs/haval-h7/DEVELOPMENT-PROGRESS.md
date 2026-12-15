@@ -283,3 +283,9 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
 - The current signed Android Auto HUD already sizes the arrival footer by whether a trip-distance value is actually shown, not merely by whether the preference is enabled. Existing bitmap regression covers unavailable trip distance. No HUD changes are needed for this item.
 - Development-only candidate: Isar Drive uses real odometer data below its power dial. Woodland Retreat and Woodland Afterglow move the existing odometer readout from the phone map’s lower-right area into the left footer. Fuel, range, music, live map geometry, factory indicators and vehicle inputs are unchanged. This is separate from the signed parser fix.
 - Require the exact Haval development tests and native 1920×720 / 960×360 visual checks before any updater candidate. Compare absence and recovery with music on and off; do not infer an on-car result from a fixture.
+
+### 16 December: refresh current catalogue themes
+
+- The installed update channel offers r30112209 (`7b2154b`). This relocated odometer readings only; the older-theme appearance preview was subsequently shared, not shipped.
+- Start with Isar Drive and Woodland Retreat/Afterglow: quieter Isar trim behind digits, pearl and restrained timber for Retreat, a distinct evening forest for Afterglow. Match native 1920 × 720 and compact 960 × 360; keep map framing, actual data, projection and OEM indicators. Compare normal, paused, and missing media/data states and treat software and actual H7 evidence separately.
+- Isar's small lower-left track information crossed the speed scale with a long title or progress. Keep the existing anchor and shared card behaviour, cap only Isar's right edge, and validate its strip with existing odometer checks at both sizes. This fix is independent of any new artwork.
