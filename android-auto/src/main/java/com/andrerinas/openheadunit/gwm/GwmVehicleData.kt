@@ -202,8 +202,10 @@ internal object GwmVehicleData {
         rangeKm = number(values[RANGE_KM])?.takeIf { it in 0f..3000f },
         outsideTempC = number(values[OUTSIDE_TEMP])?.takeIf { it in -60f..80f },
         atMillis = now,
-        odometerKm = (number(values[TOTAL_ODOMETER])?.takeIf { it > 0f } ?: number(values[ODOMETER]))
-            ?.takeIf { it in 0f..2_000_000f },
+        // Validate each existing source before selecting it. A positive but invalid
+        // total must not shadow a valid reading from the alternate odometer key.
+        odometerKm = number(values[TOTAL_ODOMETER])?.takeIf { it > 0f && it <= 2_000_000f }
+            ?: number(values[ODOMETER])?.takeIf { it in 0f..2_000_000f },
     )
 
     /** gear_status 0 N, 2 D, 3 P, 4 R, 5 M; in D or M, current_gear 1..8 adds the step (D3, M3). */

@@ -20,6 +20,26 @@ class GwmVehicleDataTest {
         assertEquals(23f, snapshot.outsideTempC!!, 0.01f)
     }
 
+
+    @Test fun odometerUsesValidFallbackWhenThePrimaryIsOutOfRange() {
+        val values = mapOf(GwmVehicleData.TOTAL_ODOMETER to "2100000 km",
+            GwmVehicleData.ODOMETER to "8175.2 km")
+        assertEquals(8175.2f, GwmVehicleData.snapshotFrom(values, 0L).odometerKm!!, .01f)
+    }
+
+    @Test fun odometerDoesNotReplaceValidPrimaryOrInventZero() {
+        val primary = GwmVehicleData.TOTAL_ODOMETER
+        val fallback = GwmVehicleData.ODOMETER
+        fun read(a: String, b: String? = null): Float? = GwmVehicleData.snapshotFrom(
+            if (b == null) mapOf(primary to a) else mapOf(primary to a, fallback to b), 0L).odometerKm
+        assertEquals(2000000f, read("2000000", "8175.2")!!, .01f)
+        assertEquals(8175.2f, read("0", "8175.2")!!, .01f)
+        assertEquals(0f, read("-1001", "0")!!, .01f)
+        assertNull(read("0"))
+        assertNull(read("2100000", "2500000"))
+        assertNull(read("-1001", "-1001"))
+    }
+
     @Test fun gearStatusFollowsTheH7Encoding() {
         assertEquals("N", GwmVehicleData.gearLabel(0, 3))
         assertEquals("D", GwmVehicleData.gearLabel(2, 0))
