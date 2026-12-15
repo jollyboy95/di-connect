@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -45,6 +46,12 @@ internal class PanoramicHorizonDashboard(context: Context) {
         strokeWidth = .7f
         color = 0x60abcfe1
     }
+    // Normalised radial shade: a darker core and a fully transparent feather.
+    private val readabilityPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(0f, 0f, 1f,
+            intArrayOf(0xe908101d.toInt(), 0xdd08101d.toInt(), 0x7a08101d, 0x0008101d),
+            floatArrayOf(0f, .49f, .79f, 1f), Shader.TileMode.CLAMP)
+    }
     private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val turnBox = RectF(36f, 50f, 252f, 113f)
     private val wrappedTurnBox = RectF(36f, 50f, 252f, 132f)
@@ -77,14 +84,21 @@ internal class PanoramicHorizonDashboard(context: Context) {
                 clock.timeZone = zone
                 clockText = clock.format(Date(nowMs)).lowercase(Locale.ENGLISH)
             }
-            text(canvas, clockText, 925f, 43f, 15f, 132f, WHITE, Paint.Align.RIGHT, halo = 2.6f)
+            // Above and to the right of the H7 car indicator, not at the wheel's rim.
+            shade(canvas, 828f, 46f, 934f, 77f)
+            text(canvas, clockText, 918f, 69f, 15f, 89f, WHITE, Paint.Align.RIGHT, halo = 2.6f)
             frame.outsideTempC?.takeIf { it.isFinite() }?.let {
-                text(canvas, "${it.roundToInt()}°C", 925f, 61f, 10f, 105f, SOFT, Paint.Align.RIGHT, halo = 2.6f)
+                shade(canvas, 878f, 77f, 934f, 107f)
+                text(canvas, "${it.roundToInt()}°C", 918f, 96f, 10f, 45f, SOFT, Paint.Align.RIGHT, halo = 2.6f)
             }
             valid(frame.speedKph)?.let {
                 val speed = it.roundToInt().toString()
-                val speedWidth = text(canvas, speed, 64f, 244f, 64f, 128f, WHITE, fit = true, halo = 5.2f)
-                text(canvas, "km/h", 77f + speedWidth, 238f, 12f, 46f, SOFT, halo = 2.6f)
+                ink.typeface = face
+                ink.textSize = 64f
+                val speedWidth = ink.measureText(speed).coerceAtMost(128f)
+                shade(canvas, 52f, 175f, 129f + speedWidth, 256f)
+                val drawnWidth = text(canvas, speed, 64f, 244f, 64f, 128f, WHITE, fit = true, halo = 5.2f)
+                text(canvas, "km/h", 77f + drawnWidth, 238f, 12f, 46f, SOFT, halo = 2.6f)
             }
             frame.guidance?.let { guidance ->
                 val distance = guidance.distance?.takeIf { it.isNotBlank() }
@@ -125,6 +139,17 @@ internal class PanoramicHorizonDashboard(context: Context) {
             drawFuel(canvas, frame)
             frame.media?.let { drawMedia(canvas, it) }
         })
+    }
+
+    private fun shade(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float) {
+        val save = canvas.save()
+        try {
+            canvas.translate((left + right) / 2f, (top + bottom) / 2f)
+            canvas.scale((right - left) / 2f, (bottom - top) / 2f)
+            canvas.drawCircle(0f, 0f, 1f, readabilityPaint)
+        } finally {
+            canvas.restoreToCount(save)
+        }
     }
 
     private fun drawFuel(canvas: Canvas, frame: Frame) {

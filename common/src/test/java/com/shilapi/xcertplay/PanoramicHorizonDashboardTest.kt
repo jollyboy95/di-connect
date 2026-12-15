@@ -46,6 +46,7 @@ class PanoramicHorizonDashboardTest {
             RectF(18f,259f,151f,305f), RectF(426f,307f,536f,360f),
             RectF(737f,314f,810f,360f), RectF(819f,154f,915f,221f),
             RectF(850f,315f,960f,360f), RectF(362f,75f,721f,305f),
+            RectF(838f,78f,877f,112f),
         )
         for ((w,h) in sizes()) {
             val painter = PanoramicHorizonDashboard(app)
@@ -271,16 +272,17 @@ class PanoramicHorizonDashboardTest {
             val rendered = base.copy(Bitmap.Config.ARGB_8888,true)
             val frame = PanoramicHorizonDashboard.Frame(outsideTempC = 23f)
             PanoramicHorizonDashboard(app).draw(Canvas(rendered),w.toFloat(),h.toFloat(),frame,time,zone=utc)
-            for (box in listOf(RectF(840f,27f,929f,47f), RectF(887f,50f,929f,65f))) {
+            for (box in listOf(RectF(843f,53f,925f,73f), RectF(883f,84f,925f,100f))) {
                 val pixels = select(rendered,box)
                 assertTrue("Expected a dark glyph outline at $box",
                     pixels.any { Color.red(it) < 80 && Color.green(it) < 96 })
                 assertTrue("Glyph interior stays light at $box",
                     pixels.any { it != bright && Color.red(it) > 175 && Color.green(it) > 190 && Color.blue(it) > 200 })
-                assertTrue("Bright provider pixels remain visible between glyphs at $box",
-                    pixels.count { it == bright } > pixels.size / 2)
+                assertTrue("Local shade is visible behind the lettering at $box",
+                    pixels.count { it != bright && Color.red(it) < 110 } > pixels.size / 5)
             }
-            val unaffected = listOf(RectF(0f,0f,960f,26f), RectF(0f,26f,780f,67f), RectF(0f,67f,960f,360f))
+            val unaffected = listOf(RectF(0f,0f,960f,45f), RectF(0f,45f,827f,108f),
+                RectF(838f,78f,877f,112f), RectF(0f,108f,960f,360f))
             for (box in unaffected) assertArrayEquals(select(base,box),select(rendered,box))
             File(output,"clock-outline-$w.png").outputStream().use {
                 assertTrue(rendered.compress(Bitmap.CompressFormat.PNG,100,it))
@@ -290,7 +292,7 @@ class PanoramicHorizonDashboardTest {
         }
     }
 
-    @Test fun speedHaloImprovesContrastWithoutDarkeningTheMap() {
+    @Test fun speedHasASoftLocalShadowAndPreservesMapOutsideIt() {
         val bright = Color.rgb(195, 227, 250)
         for ((w,h) in sizes()) {
             val base = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply { eraseColor(bright) }
@@ -300,9 +302,14 @@ class PanoramicHorizonDashboardTest {
             val speed = select(rendered, RectF(60f,188f,229f,250f))
             assertTrue(speed.any { Color.red(it) < 80 && Color.green(it) < 96 })
             assertTrue(speed.any { Color.red(it) > 229 && Color.green(it) > 229 })
-            assertTrue(speed.count { it == bright } > speed.size / 2)
-            for (box in listOf(RectF(0f,0f,54f,259f), RectF(0f,255f,960f,360f),
-                RectF(251f,130f,960f,255f))) {
+            // This strip is above the digit caps but inside the shaded core.
+            val bareMapBehindSpeed = select(rendered, RectF(142f,188f,177f,194f))
+            assertTrue("The contrast extends beyond the glyphs",
+                bareMapBehindSpeed.count { Color.red(it) < 114 } > bareMapBehindSpeed.size / 2)
+            assertTrue("The outer shade feathers towards the bright background",
+                select(rendered, RectF(149f,175f,161f,184f)).any { it != bright && Color.red(it) in 150..194 })
+            for (box in listOf(RectF(0f,0f,51f,259f), RectF(0f,257f,960f,360f),
+                RectF(258f,130f,960f,257f))) {
                 assertArrayEquals(select(base,box),select(rendered,box))
             }
             val out = File("build/reports/gwm-cluster/panoramic-horizon-wheel").apply { mkdirs() }
