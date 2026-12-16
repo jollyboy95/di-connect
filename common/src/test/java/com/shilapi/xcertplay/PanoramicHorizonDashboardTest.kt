@@ -37,6 +37,45 @@ class PanoramicHorizonDashboardTest {
         media = PanoramicHorizonDashboard.Media("Night Current", "Coastline", null, .42f),
     )
 
+    @Test fun rustGlassStaysInsideMediaCard() {
+        val out = File("build/reports/gwm-cluster/panoramic-rust-glass").apply { mkdirs() }
+        for ((w,h) in sizes()) {
+            val scale = w / 960
+            for ((label,frame) in listOf("normal" to live, "wrapped" to live.copy(media =
+                PanoramicHorizonDashboard.Media("A Long Song Title for the Widened Panoramic Horizon Music Card",
+                    "Coastline", null, .42f)))) {
+                val map = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                ClusterThemePreview.drawMap(Canvas(map), w.toFloat(), h.toFloat(), DiConnectViews.MapWindow.FULL)
+                fun render(study: Boolean) = map.copy(Bitmap.Config.ARGB_8888,true).apply {
+                    (if (study) PanoramicHorizonDashboard(app) else PanoramicHorizonDashboard(app, useRustMediaGlass = false)).draw(Canvas(this), w.toFloat(), h.toFloat(), frame, time, zone = utc)
+                }
+                val current = render(false)
+                val rust = render(true)
+                val a = IntArray(w*h)
+                val b = IntArray(w*h)
+                current.getPixels(a,0,w,0,0,w,h)
+                rust.getPixels(b,0,w,0,0,w,h)
+                var changed = 0
+                for (i in a.indices) if (a[i] != b[i]) {
+                    val x = i % w
+                    val y = i / w
+                    assertTrue("Effect outside card at $x,$y", x in 704*scale until 933*scale &&
+                        y in 234*scale until (if (label == "normal") 303 else 311)*scale)
+                    changed++
+                }
+                assertTrue("Expected visible glass difference", changed > 500 * scale * scale)
+                for ((name,img) in listOf("current" to current, "rust" to rust)) {
+                    File(out,"$label-$name-$w.png").outputStream().use {
+                        assertTrue(img.compress(Bitmap.CompressFormat.PNG,100,it))
+                    }
+                }
+                map.recycle()
+                current.recycle()
+                rust.recycle()
+            }
+        }
+    }
+
     @Test fun newLayerDoesNotDrawOverFactoryOrProviderReservations() {
         val out = File("build/reports/gwm-cluster/panoramic-horizon").apply { mkdirs() }
         // Conservative software guards from relative H7 photo evidence. Not a measurement of
