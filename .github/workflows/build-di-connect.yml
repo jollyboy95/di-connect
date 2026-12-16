@@ -54,9 +54,22 @@ jobs:
       # One Gradle task (or a small group) per step, so the Actions page shows which one failed
       # or ran long. Later checks still run after an earlier test or lint failure, but none run
       # once the APK itself has failed to compile.
+      - name: Configure Robolectric SDK downloads for the H7 preview
+        run: |
+          cat > "$RUNNER_TEMP/h7-robolectric.init.gradle" <<'GRADLE'
+          // Scope the developer branch's checksum-validating mirror to H7 preview runs.
+          if (System.getenv('GITHUB_REF') == 'refs/heads/dot/h7-ui-polish') {
+              gradle.beforeProject { project ->
+                  project.tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+                      systemProperty 'robolectric.dependency.repo.url',
+                          'https://maven-central.storage-download.googleapis.com/maven2'
+                  }
+              }
+          }
+          GRADLE
       - name: Check Android Auto roundabout and arrival mapping
         timeout-minutes: 15
-        run: ./gradlew :android-auto:testDebugUnitTest --tests '*BydNavigationMapperTest' --tests '*PrivateDiagnosticExportTest' --tests '*GwmMapExperimentsTest' $GRADLE_ARGS
+        run: ./gradlew --init-script "$RUNNER_TEMP/h7-robolectric.init.gradle" :android-auto:testDebugUnitTest --tests '*BydNavigationMapperTest' --tests '*PrivateDiagnosticExportTest' --tests '*GwmMapExperimentsTest' $GRADLE_ARGS
       - name: Publish theme catalogue
         if: ${{ !cancelled() && github.ref_name != 'dot/h7-ui-polish' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         continue-on-error: true
@@ -78,12 +91,12 @@ jobs:
           git push --quiet origin HEAD:themes
       - name: Render actual Android Auto cluster and check protected regions
         timeout-minutes: 15
-        run: ./gradlew :common:testDebugUnitTest --tests '*GwmAndroidAutoClusterRenderTest' --tests '*GwmAndroidAutoHudRenderTest' --tests '*ClusterThemesRenderTest' $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
+        run: ./gradlew --init-script "$RUNNER_TEMP/h7-robolectric.init.gradle" :common:testDebugUnitTest --tests '*GwmAndroidAutoClusterRenderTest' --tests '*GwmAndroidAutoHudRenderTest' --tests '*ClusterThemesRenderTest' $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
       - name: Render the redesigned screens
         if: ${{ !cancelled() && startsWith(github.head_ref || github.ref_name, 'ui/') }}
         continue-on-error: true
         timeout-minutes: 15
-        run: ./gradlew :common:testDebugUnitTest --tests '*DiConnectUiPreviewTest' --tests '*DiConnectHomeScreenshotsTest' $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
+        run: ./gradlew --init-script "$RUNNER_TEMP/h7-robolectric.init.gradle" :common:testDebugUnitTest --tests '*DiConnectUiPreviewTest' --tests '*DiConnectHomeScreenshotsTest' $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
       - name: Share screen pictures for review
         if: ${{ !cancelled() && startsWith(github.head_ref || github.ref_name, 'ui/') }}
         continue-on-error: true
@@ -166,19 +179,19 @@ jobs:
       - name: Unit tests · shared
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         timeout-minutes: 40
-        run: ./gradlew -PgwmRevision="$DI_CONNECT_REVISION" :shared:testDebugUnitTest $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
+        run: ./gradlew --init-script "$RUNNER_TEMP/h7-robolectric.init.gradle" -PgwmRevision="$DI_CONNECT_REVISION" :shared:testDebugUnitTest $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
       - name: Unit tests · common (D-Play)
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         timeout-minutes: 40
-        run: ./gradlew -PgwmRevision="$DI_CONNECT_REVISION" :common:testDebugUnitTest $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
+        run: ./gradlew --init-script "$RUNNER_TEMP/h7-robolectric.init.gradle" -PgwmRevision="$DI_CONNECT_REVISION" :common:testDebugUnitTest $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
       - name: Unit tests · home
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         timeout-minutes: 40
-        run: ./gradlew -PgwmRevision="$DI_CONNECT_REVISION" :home:testDebugUnitTest $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
+        run: ./gradlew --init-script "$RUNNER_TEMP/h7-robolectric.init.gradle" -PgwmRevision="$DI_CONNECT_REVISION" :home:testDebugUnitTest $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
       - name: Unit tests · android-auto
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         timeout-minutes: 40
-        run: ./gradlew -PgwmRevision="$DI_CONNECT_REVISION" :android-auto:testDebugUnitTest $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
+        run: ./gradlew --init-script "$RUNNER_TEMP/h7-robolectric.init.gradle" -PgwmRevision="$DI_CONNECT_REVISION" :android-auto:testDebugUnitTest $GRADLE_ARGS 2>&1 | tee -a "$RUNNER_TEMP/gradle-output.log"
       # Lint analysis runs per module and is reused by :mobile:lintDebug, so analysing the two
       # large libraries first shows which one is slow without repeating the work.
       - name: Lint analysis · android-auto
@@ -347,4 +360,3 @@ jobs:
             common/build/reports/di-connect-home/
             **/build/reports/lint-results-debug.html
             build/reports/profile/
-
