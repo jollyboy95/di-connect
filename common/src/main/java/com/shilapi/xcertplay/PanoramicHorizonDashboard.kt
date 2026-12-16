@@ -52,9 +52,10 @@ internal class PanoramicHorizonDashboard(context: Context) {
     private val wrappedTurnBox = RectF(36f, 50f, 252f, 132f)
     private val arrowSlot = RectF(53f, 66f, 77f, 91f)
     private val fuelBox = RectF(35f, 309f, 340f, 347f)
-    private val mediaBox = RectF(729f, 235f, 932f, 302f)
-    private val wrappedMediaBox = RectF(729f, 235f, 932f, 310f)
-    private val coverSlot = RectF(740f, 247f, 781f, 288f)
+    // Expand toward the map centre while keeping the right edge and provider-credit gutter fixed.
+    private val mediaBox = RectF(705f, 235f, 932f, 302f)
+    private val wrappedMediaBox = RectF(mediaBox.left, mediaBox.top, mediaBox.right, 310f)
+    private val coverSlot = RectF(mediaBox.left + 11f, 247f, mediaBox.left + 52f, 288f)
     private val coverClip = Path().apply { addRoundRect(coverSlot, 7f, 7f, Path.Direction.CW) }
     private val coverDest = RectF()
     private val turnGlass = material(turnBox)
@@ -160,7 +161,7 @@ internal class PanoramicHorizonDashboard(context: Context) {
         val artist = media.artist?.takeIf { it.isNotBlank() }
         if (title == null && artist == null) return
         val cover = media.cover?.takeUnless { it.isRecycled }
-        val x = if (cover != null) 792f else 741f
+        val x = if (cover != null) coverSlot.right + 11f else mediaBox.left + 12f
         val width = mediaBox.right - x - 12f
         val label = title ?: artist.orEmpty()
         val wrapAt = title?.let { labelBreak(it, width, 14f) }

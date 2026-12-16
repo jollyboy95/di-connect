@@ -45,7 +45,8 @@ class PanoramicHorizonDashboardTest {
             RectF(446f,0f,515f,46f), RectF(0f,183f,50f,256f),
             RectF(18f,259f,151f,305f), RectF(426f,307f,536f,360f),
             RectF(737f,314f,810f,360f), RectF(819f,154f,915f,221f),
-            RectF(850f,315f,960f,360f), RectF(362f,75f,721f,305f),
+            RectF(850f,315f,960f,360f), RectF(362f,75f,721f,234f),
+            RectF(362f,234f,704f,305f),
             RectF(838f,78f,877f,112f),
         )
         for ((w,h) in sizes()) {
@@ -87,7 +88,7 @@ class PanoramicHorizonDashboardTest {
             val noRange=render(live.copy(rangeKm=null))
             val noPercent=render(live.copy(fuelPercent=null))
             val fullFuel=RectF(35f,307f,342f,350f)
-            val media=RectF(728f,234f,933f,311f)
+            val media=RectF(704f,234f,933f,311f)
             assertArrayEquals(select(blank,RectF(0f,48f,960f,360f)),select(invalid,RectF(0f,48f,960f,360f)))
             assertArrayEquals(select(withMusic,fullFuel),select(withoutMusic,fullFuel))
             assertArrayEquals(select(blank,media),select(withoutMusic,media))
@@ -142,12 +143,12 @@ class PanoramicHorizonDashboardTest {
                 val off = render(theme.projectionWindow,false,false)
                 val wrong = render(DiConnectViews.MapWindow(.3f,.7f),true,true)
                 val whole = RectF(0f,0f,960f,360f)
-                val protected = RectF(366f,58f,727f,308f)
+                val protected = listOf(RectF(366f,58f,727f,234f), RectF(366f,234f,704f,308f))
                 val route = RectF(35f,49f,253f,114f)
-                val music = RectF(728f,234f,933f,311f)
+                val music = RectF(704f,234f,933f,311f)
                 val fuel = RectF(35f,307f,342f,350f)
                 assertArrayEquals(select(map,whole),select(wrong,whole))
-                assertArrayEquals(select(map,protected),select(live,protected))
+                for (box in protected) assertArrayEquals(select(map,box),select(live,box))
                 assertArrayEquals(select(map,route),select(off,route))
                 assertArrayEquals(select(map,music),select(off,music))
                 assertArrayEquals(select(live,fuel),select(off,fuel))
@@ -195,17 +196,26 @@ class PanoramicHorizonDashboardTest {
             val empty = render(partial.copy(media = null, guidance = null))
             val shortTitle = render(partial.copy(media = info.copy(title = "Night Current", artist = null, progress = null)))
             val longTitle = render(partial.copy(media = info.copy(artist = null, progress = null)))
-            val secondTitle = RectF(792f, 260f, 920f, 275f)
+            val secondTitle = RectF(768f, 260f, 920f, 275f)
             assertTrue(select(longTitle, secondTitle).any { Color.red(it) > 229 && Color.green(it) > 229 })
             assertFalse(select(shortTitle, secondTitle).any { Color.red(it) > 229 && Color.green(it) > 229 })
-            assertFalse(select(empty, RectF(732f, 253f, 739f, 292f))
-                .contentEquals(select(longTitle, RectF(732f, 253f, 739f, 292f))))
-            assertArrayEquals(select(empty, RectF(0f, 231f, 727f, 308f)),
-                select(longTitle, RectF(0f, 231f, 727f, 308f)))
+            // Check the extra width contains title glyphs, not just wider glass.
+            val newWithArtText = RectF(769f, 246f, 791f, 257f)
+            val newCoverlessText = RectF(718f, 246f, 740f, 257f)
+            fun hasTitle(bitmap: Bitmap, box: RectF) =
+                select(bitmap, box).count { Color.red(it) > 235 && Color.green(it) > 235 } >= 6
+            assertTrue(hasTitle(withCover, newWithArtText))
+            assertTrue(hasTitle(coverless, newCoverlessText))
+            assertFalse(hasTitle(empty, newWithArtText))
+            assertFalse(hasTitle(empty, newCoverlessText))
+            for (box in listOf(RectF(0f, 231f, 727f, 234f), RectF(0f, 234f, 704f, 311f),
+                RectF(933f, 234f, 960f, 311f), RectF(0f, 311f, 960f, 360f))) {
+                assertArrayEquals(select(empty, box), select(longTitle, box))
+            }
             shortTitle.recycle()
             longTitle.recycle()
-            val artwork = RectF(752f, 258f, 767f, 273f)
-            val mediaBox = RectF(728f, 234f, 933f, 311f)
+            val artwork = RectF(728f, 258f, 743f, 273f)
+            val mediaBox = RectF(704f, 234f, 933f, 311f)
             val trip = RectF(50f, 92f, 242f, 110f)
             val nav = RectF(34f, 49f, 254f, 115f)
             val attribution = RectF(850f, 315f, 960f, 360f)
@@ -344,7 +354,8 @@ class PanoramicHorizonDashboardTest {
             for ((label,base) in listOf("dark" to dark, "bright" to busy)) {
                 val canvasImage = base.copy(Bitmap.Config.ARGB_8888,true)
                 painter.draw(Canvas(canvasImage),w.toFloat(),h.toFloat(),live,time,zone=utc)
-                for (box in listOf(RectF(365f,64f,725f,306f), RectF(838f,78f,877f,112f),
+                for (box in listOf(RectF(365f,64f,725f,234f), RectF(365f,234f,704f,306f),
+                    RectF(838f,78f,877f,112f),
                     RectF(420f,309f,541f,360f), RectF(850f,315f,960f,360f))) {
                     assertArrayEquals("Keep live map/OEM pixels at $box in $label",select(base,box),select(canvasImage,box))
                 }
