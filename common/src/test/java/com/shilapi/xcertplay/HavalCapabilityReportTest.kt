@@ -6,6 +6,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HavalCapabilityReportTest {
+    @Test fun projectionEvidenceSurvivesExportWithoutImplyingHotspotUse() {
+        val timeline = ConnectionTimeline { 0L }
+        val source = ConnectionTimeline.Source.ANDROID_AUTO_PROJECTION
+        timeline.record(source, ConnectionTimeline.State.TCP_LINK_READY)
+        timeline.record(source, ConnectionTimeline.State.HANDSHAKE_NOT_COMPLETED,
+            ConnectionTimeline.Reason.PEER_SILENT)
+        val export = HavalCapabilityReport.report(
+            HavalCapabilityReport.Evidence(emptySet(), emptySet()), timeline,
+        ).lineSequence().mapNotNull(DiagnosticRedactor::redact).joinToString("\n")
+        assertTrue(export.contains("TCP does not identify the car hotspot or its band"))
+        assertTrue(export.contains("An unobserved stage is unknown, not a failure"))
+        assertTrue(export.contains("ANDROID_AUTO_PROJECTION TCP_LINK_READY"))
+        assertTrue(export.contains("ANDROID_AUTO_PROJECTION HANDSHAKE_NOT_COMPLETED (PEER_SILENT)"))
+    }
+
     @Test fun reportsProvenanceWithoutGuessingOrTreatingReadbackAsWriteSupport() {
         val report = HavalCapabilityReport.report(
             HavalCapabilityReport.Evidence(setOf(VehicleReading.SPEED), setOf(VehicleReading.SPEED, VehicleReading.GEAR)),

@@ -35,6 +35,9 @@ internal object HavalCapabilityReport {
         appendLine(row("Remote vehicle commands via diagnostics", Status.UNSUPPORTED, "DiConnect read-only report design"))
         appendLine()
         appendLine("Connection and startup timeline")
+        appendLine("Service started, peer link, handshake and read-loop request are separate observations.")
+        appendLine("TCP does not identify the car hotspot or its band. A read-loop request does not prove a video frame.")
+        appendLine("An unobserved stage is unknown, not a failure.")
         append(timeline.report())
     }
 
