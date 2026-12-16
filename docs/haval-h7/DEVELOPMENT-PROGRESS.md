@@ -289,3 +289,11 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
 - The installed update channel offers r30112209 (`7b2154b`). This relocated odometer readings only; the older-theme appearance preview was subsequently shared, not shipped.
 - Start with Isar Drive and Woodland Retreat/Afterglow: quieter Isar trim behind digits, pearl and restrained timber for Retreat, a distinct evening forest for Afterglow. Match native 1920 × 720 and compact 960 × 360; keep map framing, actual data, projection and OEM indicators. Compare normal, paused, and missing media/data states and treat software and actual H7 evidence separately.
 - Isar's small lower-left track information crossed the speed scale with a long title or progress. Keep the existing anchor and shared card behaviour, cap only Isar's right edge, and validate its strip with existing odometer checks at both sizes. This fix is independent of any new artwork.
+
+### 16 December: approved Isar and Woodland materials
+
+- Steve liked the preview of the quieter Isar trim, softer pearl and timber on Retreat and distinct blue-hour forest on Afterglow. Apply those changes to the shared runtime renderer, so the current cached gallery gets the same appearance from its renderer. No theme IDs, map crops, projection or vehicle data changes.
+- Asset is an original, scoped 1080 × 720 WebP at quality 95 (133,874 bytes). The previous dawn backing remains the fall-back for Afterglow only when the new bundled art cannot load.
+- Keep r30146191’s corrected Isar media width. Check both projection render paths, both dashboard sizes, present and missing values, no fabricated live readouts, and the existing protected zones before normal signed preview. Software captures do not verify an actual H7.
+
+- The cross-projection matrix reproduced an existing Isar CarPlay turn card over the kW and odometer. Use the existing Isar centre-map slot under the gear notch for this theme only, with pixel checks to protect the readouts and ensure guidance still draws. Android Auto and all map framing are unchanged.

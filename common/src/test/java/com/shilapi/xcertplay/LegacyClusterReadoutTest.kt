@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.SystemClock
+import com.shilapi.xcertplay.hud.ClusterTurnGuidance
 import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -126,6 +127,81 @@ class LegacyClusterReadoutTest {
             }
         }
         assertEquals("Music must not paint on the speed scale or fill its lower rail", 0, leakedPixels)
+    }
+
+    @Test fun approvedLegacyArtworkUsesTheSharedProjectionAndGalleryRenderer() {
+        val output = File("build/reports/gwm-cluster/approved-legacy-styles").apply { mkdirs() }
+        for ((name, theme) in catalogue) for (connection in ClusterConnection.entries) {
+            val tag = name.lowercase().replace(' ', '-')
+            val gallery = ClusterThemePreview.render(app, theme, connection, 720, 270)
+            try {
+                if (tag == "woodland-afterglow") assertBlueHour(gallery)
+            } finally {
+                gallery.recycle()
+            }
+            for ((w, h) in listOf(1920 to 720, 960 to 360)) for (full in listOf(true, false)) {
+                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                try {
+                    val canvas = Canvas(bitmap)
+                    canvas.drawColor(Color.rgb(29, 55, 64))
+                    ClusterThemePreview.drawMap(canvas, w.toFloat(), h.toFloat(), theme.projectionWindow)
+                    val view = ClusterThemeFrame.create(app, theme, connection, preview = true)
+                        as ThemedClusterView
+                    view.layout(0, 0, w, h)
+                    view.setMapWindow(theme.projectionWindow)
+                    val now = SystemClock.elapsedRealtime()
+                    view.setSnapshot(if (full) GwmVehicleData.Snapshot(118f, "D", 100f, 1099f, 37f,
+                        now, odometerKm = 999999f, batteryCurrentA = -120f) else null)
+                    view.setGuidance(if (full) ClusterTurnGuidance(3, 0, 1200,
+                        "Lower Mountain Scenic Lookout Road", remainingSeconds = 840L,
+                        remainingMeters = 12400L, arrivalText = "17:12") else null)
+                    view.setPreviewMusic(if (full) ClusterMusicState.Snapshot(CarPlayNowPlaying(
+                        title = "A very long sample track title", artist = "Long display artist name",
+                        playing = false), null) else ClusterMusicState.Snapshot())
+                    view.draw(canvas)
+                    if (tag == "woodland-afterglow") assertBlueHour(bitmap)
+                    if (tag == "isar-drive" && full) {
+                        // The next turn may use the middle, but never cover the power or ODO.
+                        val left = (.70f * w).toInt()
+                        val top = (.41f * h).toInt()
+                        val wide = (.16f * w).toInt()
+                        val tall = (.32f * h).toInt()
+                        val withGuidance = IntArray(wide * tall)
+                        bitmap.getPixels(withGuidance, 0, wide, left, top, wide, tall)
+                        val noGuidance = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        try {
+                            val other = Canvas(noGuidance)
+                            other.drawColor(Color.rgb(29, 55, 64))
+                            ClusterThemePreview.drawMap(other, w.toFloat(), h.toFloat(), theme.projectionWindow)
+                            view.setGuidance(null)
+                            view.draw(other)
+                            val withoutGuidance = IntArray(wide * tall)
+                            noGuidance.getPixels(withoutGuidance, 0, wide, left, top, wide, tall)
+                            assertTrue("Isar guidance must not cover power or odometer: $connection at $w",
+                                withGuidance.contentEquals(withoutGuidance))
+                            assertTrue("The next turn still renders in the centre: $connection at $w",
+                                bitmap.getPixel(w / 2, (.23f * h).toInt()) !=
+                                    noGuidance.getPixel(w / 2, (.23f * h).toInt()))
+                        } finally {
+                            noGuidance.recycle()
+                        }
+                    }
+                    val fixture = if (full) "occupied" else "empty"
+                    File(output, "$tag-${connection.name.lowercase()}-$w-$fixture.png").outputStream().use {
+                        assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
+    }
+
+    private fun assertBlueHour(bitmap: Bitmap) {
+        // Clear sky between the instruments and the map, outside live readings and guidance.
+        val colour = bitmap.getPixel((bitmap.width * .515f).toInt(), (bitmap.height * .25f).toInt())
+        assertTrue("Afterglow uses its distinct blue-hour scene rather than the dawn fallback",
+            Color.blue(colour) > Color.red(colour) + 10)
     }
 
     private fun check(name: String, slot: List<Float>, mapLeft: Float?) {
