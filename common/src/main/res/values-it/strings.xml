@@ -1115,6 +1115,7 @@
     <string name="di_connect_theme_category_everyday">Quotidiano</string>
     <string name="di_connect_theme_category_tech">Ispirato alla tecnologia</string>
     <string name="di_connect_theme_category_luxury">Ispirato alle auto di lusso</string>
+    <string name="di_connect_theme_category_luxury_inspired">Ispirato al lusso</string>
     <string name="di_connect_theme_category_sport">Sportivo</string>
     <string name="di_connect_theme_category_night">Notte</string>
     <string name="di_connect_theme_category_signature">Firma</string>

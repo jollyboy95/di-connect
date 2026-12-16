@@ -1074,6 +1074,7 @@
     <string name="di_connect_theme_category_everyday">يومي</string>
     <string name="di_connect_theme_category_tech">مستوحى من التقنية</string>
     <string name="di_connect_theme_category_luxury">مستوحى من السيارات الفاخرة</string>
+    <string name="di_connect_theme_category_luxury_inspired">مستوحى من الفخامة</string>
     <string name="di_connect_theme_category_sport">رياضي</string>
     <string name="di_connect_theme_category_night">ليلي</string>
     <string name="di_connect_theme_category_signature">مميزة</string>

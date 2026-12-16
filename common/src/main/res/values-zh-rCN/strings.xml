@@ -1085,6 +1085,7 @@
     <string name="di_connect_theme_category_everyday">日常</string>
     <string name="di_connect_theme_category_tech">科技风</string>
     <string name="di_connect_theme_category_luxury">豪华车风</string>
+    <string name="di_connect_theme_category_luxury_inspired">奢华风格</string>
     <string name="di_connect_theme_category_sport">运动</string>
     <string name="di_connect_theme_category_night">夜间</string>
     <string name="di_connect_theme_category_signature">精选</string>
