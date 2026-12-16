@@ -1,5 +1,6 @@
 package com.shilapi.xcertplay
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -16,11 +17,12 @@ internal class MetalLeatherHorizonDashboard(
     private val noir: Boolean,
     private val noirFinish: NoirHorizonMaterial.Finish = NoirHorizonMaterial.Finish.RESTRAINED,
     private val fuelDoorLeft: Boolean=false,
+    private val noirCalfskin: Bitmap? = null,
 ) {
     private val a=PlatinumHorizonLayout
     private val n=NoirHorizonLayout
     private val aluminiumMaterial by lazy { PlatinumHorizonMaterial() }
-    private val noirMaterial by lazy { NoirHorizonMaterial() }
+    private val noirMaterial by lazy { NoirHorizonMaterial(noirCalfskin) }
     private val ink=TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val photo=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val backing=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=0xef171b22.toInt()}

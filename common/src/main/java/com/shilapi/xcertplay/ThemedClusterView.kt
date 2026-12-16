@@ -42,6 +42,7 @@ internal class ThemedClusterView(
     private val connection: ClusterConnection,
     private val preview: Boolean = false,
     private val h7FuelDoorLeft: Boolean = H7FuelDoorSide.leftForBuild(),
+    private val showApertureRecess: Boolean = true,
 ) : View(context) {
     private var attachedMapWindow = DiConnectViews.MapWindow.FULL
 
@@ -1903,8 +1904,12 @@ internal class ThemedClusterView(
     private val metalLeatherHorizonDashboard by lazy {
         MetalLeatherHorizonDashboard(theme.layout == ClusterTheme.Layout.NOIR_HORIZON,
             if (theme.id == ClusterThemes.CHROMATIC_NOIR) NoirHorizonMaterial.Finish.CHROMATIC
-            else NoirHorizonMaterial.Finish.RESTRAINED,h7FuelDoorLeft)
+            else NoirHorizonMaterial.Finish.RESTRAINED,h7FuelDoorLeft,
+            noirCalfskin = if (theme.layout == ClusterTheme.Layout.NOIR_HORIZON)
+                android.graphics.BitmapFactory.decodeResource(resources, R.drawable.noir_calfskin) else null)
     }
+
+    private val mapApertureRecess by lazy { MapApertureRecess() }
 
     private fun drawLuxuryInspired(canvas:Canvas,w:Float,h:Float,showMusic:Boolean,showGuidance:Boolean) {
         if (!preview && attachedMapWindow != theme.projectionWindow) return
@@ -1913,6 +1918,11 @@ internal class ThemedClusterView(
         val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
         val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
         val style = theme.layout
+        if (showApertureRecess && (style == ClusterTheme.Layout.CHAMPAGNE_NOIR ||
+                style == ClusterTheme.Layout.NOIR_HORIZON)) {
+            mapApertureRecess.draw(canvas,w.toInt(),h.toInt(),theme.projectionWindow,
+                noir = style == ClusterTheme.Layout.NOIR_HORIZON)
+        }
         val metal = style == ClusterTheme.Layout.PLATINUM_HORIZON || style == ClusterTheme.Layout.NOIR_HORIZON
         val media = if (title != null || artist != null) {
             val bounds = if (metal) metalLeatherHorizonDashboard.mediaBox.at(w,h).let { RectF(it.left,it.top,it.right,it.bottom) }

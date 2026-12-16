@@ -1,16 +1,21 @@
 package com.shilapi.xcertplay
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ComposeShader
+import android.graphics.Matrix
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.Region
+import android.graphics.PorterDuff
 import android.graphics.Shader
 
 /** Restrained black material, with small generic enamel inlays, not brand motifs. */
-internal class NoirHorizonMaterial {
+internal class NoirHorizonMaterial(calfskin: Bitmap? = null) {
     enum class Finish { RESTRAINED, CHROMATIC }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val leftEdge = Path().apply {
@@ -30,6 +35,12 @@ internal class NoirHorizonMaterial {
         0f, 58f, 0f, 360f, intArrayOf(0xff272a2d.toInt(), 0xff171b1f.toInt(), 0xff0b0f13.toInt()),
         null, Shader.TileMode.CLAMP
     )
+    private val leatherPhoto = calfskin?.let { image ->
+        val tile = BitmapShader(image, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR).apply {
+            setLocalMatrix(Matrix().apply { setScale(.72f, .72f) })
+        }
+        ComposeShader(leather, tile, PorterDuff.Mode.SRC_OVER)
+    }
     private val edging = LinearGradient(
         0f, 40f, 0f, 360f, intArrayOf(0xff858381.toInt(), 0xff383737.toInt(), 0xff191c20.toInt()),
         null, Shader.TileMode.CLAMP
@@ -65,8 +76,21 @@ internal class NoirHorizonMaterial {
         canvas.scale(width / 960f, height / 360f)
         paint.style = Paint.Style.FILL
         paint.shader = leather
-        canvas.drawPath(leftPanel, paint)
-        canvas.drawPath(rightPanel, paint)
+        if (leatherPhoto == null) {
+            drawPanels(canvas)
+        } else {
+            val projectionPass = canvas.save()
+            with(NoirHorizonLayout.map) { canvas.clipRect(left, top, right, bottom) }
+            drawPanels(canvas)
+            canvas.restoreToCount(projectionPass)
+            val photoPass = canvas.save()
+            clipProjection(canvas)
+            paint.shader = leatherPhoto
+            paint.isFilterBitmap = true
+            drawPanels(canvas)
+            paint.isFilterBitmap = false
+            canvas.restoreToCount(photoPass)
+        }
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 3.5f
         paint.shader = edging
@@ -104,6 +128,11 @@ internal class NoirHorizonMaterial {
             canvas.restoreToCount(decorationSave)
         }
         canvas.restoreToCount(save)
+    }
+
+    private fun drawPanels(canvas: Canvas) {
+        canvas.drawPath(leftPanel, paint)
+        canvas.drawPath(rightPanel, paint)
     }
 
     @Suppress("DEPRECATION") // DIFFERENCE is supported on minSdk 24.
