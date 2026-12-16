@@ -13,6 +13,8 @@ internal object HotspotBandGuard {
     private const val TAG = "DiConnect-Hotspot"
     private const val PREFS = "di_connect_hotspot"
     private const val KEY_ENABLED = "keep_5ghz"
+    private const val DIRECT_RADIO = "DICONNECT_AP_DIRECT"
+    private const val BRIDGE_LIST_OK = "DICONNECT_AP_BRIDGE_OK"
 
     @Volatile private var last: String? = null
     @Volatile private var checkedThisRun = false
@@ -30,18 +32,25 @@ internal object HotspotBandGuard {
      */
     internal data class ApState(val band: Int?, val frequency: Int?, val iface: String?, val bridgedRadios: Int? = null) {
         val channel: Int? get() = frequency?.let { channelOf(it) }
-        /** True only when every signal agrees: saved 5 GHz, running at 5 GHz, on one radio. */
-        val fiveGhzOnly: Boolean get() = band == 1 && (frequency ?: 0) >= 5000 &&
-            iface != null && iface.startsWith("wlan") && bridgedRadios != null && bridgedRadios < 2
+        private val onFiveGhz: Boolean get() = (frequency ?: 0) in 5160..5885 && channel != null
+        /** Auto and unreadable topology are not evidence that only the 5 GHz radio is enabled. */
+        val fiveGhzOnly: Boolean get() = band == 1 && onFiveGhz &&
+            iface?.startsWith("wlan") == true && bridgedRadios == 0
+
         fun diagnostic() = when {
             fiveGhzOnly -> "5 GHz only"
-            band == null || frequency == null || iface == null || bridgedRadios == null -> "5 GHz only could not be confirmed"
-            else -> "not running on 5 GHz only"
+            (bridgedRadios ?: 0) >= 2 || (channel != null && (frequency ?: 0) in 2412..2484) ->
+                "not running on 5 GHz only"
+            else -> "5 GHz only could not be confirmed"
         } + " (${describe()})"
 
-        fun describe() = "band ${when (band) { 1 -> "5 GHz"; 0 -> "2.4 GHz"; -1 -> "any"; null -> "unknown"; else -> "$band" }}, " +
-            (frequency?.let { "running at $it MHz${channel?.let { c -> ", channel $c" } ?: ""}" } ?: "not running") +
-            (iface?.let { " on $it" } ?: "") + (bridgedRadios?.takeIf { it >= 2 }?.let { " bridging $it radios (Both)" } ?: "")
+        fun describe() = "configured band ${when (band) {
+            1 -> "5 GHz or Both"; 0 -> "2.4 GHz"; -1 -> "Auto"; null -> "unreported"; else -> "unrecognised"
+        }}, " + (frequency?.let {
+            "observed $it MHz${channel?.let { c -> ", channel $c" } ?: ""}"
+        } ?: "running frequency unreported") +
+            (iface?.let { " on $it" } ?: "") +
+            (bridgedRadios?.takeIf { it >= 2 }?.let { " bridging $it radios (Both)" } ?: "")
     }
 
     internal fun parseAp(dump: String) = ApState(
@@ -54,12 +63,23 @@ internal object HotspotBandGuard {
     internal fun bridgedRadios(brifListing: String): Int =
         brifListing.split(Regex("\\s+")).count { it.startsWith("wlan") }
 
+    /** Empty shell text may also mean access failed; require explicit positive evidence. */
+    internal fun parseRadioTopology(result: String?): Int? {
+        val lines = result?.lineSequence()?.map(String::trim)?.filter(String::isNotEmpty)?.toList()
+            ?: return null
+        if (lines == listOf(DIRECT_RADIO)) return 0
+        if (lines.lastOrNull() != BRIDGE_LIST_OK) return null
+        val members = lines.dropLast(1)
+        if (members.any { safeIface(it) == null }) return null
+        return bridgedRadios(members.joinToString("\n")).takeIf { it > 0 }
+    }
+
     internal fun safeIface(name: String?) = name?.takeIf { Regex("[A-Za-z0-9_.-]{1,15}").matches(it) }
 
     internal fun channelOf(mhz: Int): Int? = when (mhz) {
         2484 -> 14
-        in 2412..2472 -> (mhz - 2407) / 5
-        in 5160..5885 -> (mhz - 5000) / 5
+        in 2412..2472 -> (mhz - 2407).takeIf { it % 5 == 0 }?.div(5)
+        in 5160..5885 -> (mhz - 5000).takeIf { it % 5 == 0 }?.div(5)
         else -> null
     }
 
@@ -99,7 +119,11 @@ internal object HotspotBandGuard {
                 fun sh(command: String) = adb.shell(command, 10_000)
                 val read = parseAp(sh("dumpsys wifi | grep -E 'mApConfig.apBand|mReportedFrequency|mApInterfaceName'").orEmpty())
                 val radios = safeIface(read.iface)?.let { iface ->
-                    sh("ls /sys/class/net/$iface/brif 2>/dev/null")?.let(::bridgedRadios)
+                    val net = "/sys/class/net/$iface"
+                    parseRadioTopology(sh(
+                        "if [ -d $net/brif ]; then ls -1 $net/brif 2>/dev/null && echo $BRIDGE_LIST_OK; " +
+                            "elif [ -d $net ] && [ -r $net ] && [ -x $net ]; then echo $DIRECT_RADIO; fi"
+                    ))
                 }
                 val state = read.copy(bridgedRadios = radios)
                 needsHelp = !state.fiveGhzOnly
