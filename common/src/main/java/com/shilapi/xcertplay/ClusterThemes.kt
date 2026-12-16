@@ -13,7 +13,7 @@ import com.andrerinas.openheadunit.DiConnectViews
 internal enum class ClusterConnection { ANDROID_AUTO, CARPLAY }
 
 /** The Themes screen groups themes by these; names avoid real brands on purpose. */
-internal enum class ThemeCategory { SIGNATURE, CONCEPT, EVERYDAY, TECH, LUXURY, SPORT, NIGHT, PETS }
+internal enum class ThemeCategory { SIGNATURE, CONCEPT, EVERYDAY, TECH, LUXURY, SPORT, NIGHT, PETS, LUXURY_INSPIRED }
 
 /**
  * A cluster theme is data, not code: a panel style, a speed style, a battery-flow style, a palette
@@ -39,6 +39,7 @@ internal data class ClusterTheme(
     val dim: Int = 0,
     /** Drawn by an original renderer rather than [ThemedClusterView]. */
     val native: ClusterConnection? = null,
+    val designer: ClusterDesigner? = null,
 ) {
     enum class Panel { PILL, GOLD_LINE, CARBON, BRACKET, AURORA, WIDGET, CARD, CAPSULE, DOT_GRID, BONE, LCD, FROST, NONE }
     enum class Speed { PLAIN, DIAL, ITALIC, TAPE, GLOW, HEADED, CONDENSED, DOTS, SEGMENT, DOG_TAG }
@@ -53,7 +54,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, SILVERGLASS, ONE_DRIVE, PANORAMIC_HORIZON }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, SILVERGLASS, ONE_DRIVE, PANORAMIC_HORIZON, SADDLE_HORIZON, SCARLET_FOIL, CHAMPAGNE_NOIR, PLATINUM_HORIZON, NOIR_HORIZON, JADE_CANOPY }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -76,13 +77,20 @@ internal data class ClusterTheme(
         Layout.ROADBOOK -> ROADBOOK_WINDOW
         Layout.SILVERGLASS -> SILVERGLASS_WINDOW
         Layout.ONE_DRIVE -> ONE_DRIVE_WINDOW
+        Layout.SADDLE_HORIZON -> SADDLE_HORIZON_WINDOW
+        Layout.SCARLET_FOIL -> SCARLET_FOIL_WINDOW
+        Layout.CHAMPAGNE_NOIR -> CHAMPAGNE_NOIR_WINDOW
+        Layout.PLATINUM_HORIZON -> PLATINUM_HORIZON_WINDOW
+        Layout.NOIR_HORIZON -> NOIR_HORIZON_WINDOW
+        Layout.JADE_CANOPY -> JADE_CANOPY_WINDOW
         Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
         Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW
         else -> mapWindow?.let { DiConnectViews.MapWindow(it.first, it.second) } ?: DiConnectViews.MapWindow.FULL
     }
 
     val requiresAttachedMap: Boolean get() = when (layout) {
-        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.ONE_DRIVE, Layout.PANORAMIC_HORIZON -> true
+        Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.ONE_DRIVE, Layout.PANORAMIC_HORIZON, Layout.SADDLE_HORIZON,
+        Layout.SCARLET_FOIL, Layout.CHAMPAGNE_NOIR, Layout.PLATINUM_HORIZON, Layout.NOIR_HORIZON, Layout.JADE_CANOPY -> true
         else -> false
     }
 
@@ -107,6 +115,15 @@ internal data class ClusterTheme(
         // The provider's existing inset hints keep important map content inside the clear opening.
         val ROADBOOK_WINDOW = DiConnectViews.MapWindow(.005f, .749f, .020f, .950f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 34, top = 28, right = 22, bottom = 16))
+        val SCARLET_FOIL_WINDOW = DiConnectViews.MapWindow(.17f,1f,.11f,.73f)
+        val CHAMPAGNE_NOIR_WINDOW = DiConnectViews.MapWindow(0f,.645f,0f,.728f)
+        val SADDLE_HORIZON_WINDOW = DiConnectViews.MapWindow(0f,1f,0f,.729f)
+        val PLATINUM_HORIZON_WINDOW = DiConnectViews.MapWindow(0f,PlatinumHorizonLayout.MAP_RIGHT_FRACTION)
+        val NOIR_HORIZON_WINDOW = NoirHorizonLayout.map.let {
+            DiConnectViews.MapWindow(it.left/PlatinumHorizonLayout.W,it.right/PlatinumHorizonLayout.W,
+                it.top/PlatinumHorizonLayout.H,it.bottom/PlatinumHorizonLayout.H)
+        }
+        val JADE_CANOPY_WINDOW = DiConnectViews.MapWindow(0f,1f,.114f,.85f)
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
         val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)
     }
@@ -120,6 +137,13 @@ internal object ClusterThemes {
     const val SKYLINE = "skyline"
     const val FORGED_TOURING = "forged-touring"
     const val JUNCTION_LENS = "junction-lens"
+    const val SCARLET_FOIL = "scarlet-foil"
+    const val CHAMPAGNE_NOIR = "champagne-noir"
+    const val PLATINUM_HORIZON = "platinum-horizon"
+    const val NOIR_HORIZON = "noir-horizon"
+    const val CHROMATIC_NOIR = "chromatic-noir"
+    const val SADDLE_HORIZON = "saddle-horizon"
+    const val JADE_CANOPY = "jade-canopy"
     const val PANORAMIC_HORIZON = "panoramic-horizon"
     const val PANORAMA_GT = "panorama-gt"
     const val RALLY_WORKS = "rally-works"
@@ -141,6 +165,27 @@ internal object ClusterThemes {
             layout = ClusterTheme.Layout.JUNCTION_LENS, text = Color.rgb(235, 246, 253),
             secondary = Color.rgb(179, 200, 217), accent = Color.rgb(103, 214, 245),
             surface = Color.rgb(14, 25, 37)),
+        ClusterTheme(SCARLET_FOIL, "Scarlet Foil", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.SCARLET_FOIL, designer = ClusterDesigner.PRADA,
+            text = Color.rgb(246, 246, 247), accent = Color.rgb(229, 59, 61)),
+        ClusterTheme(CHAMPAGNE_NOIR, "Champagne Noir", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.CHAMPAGNE_NOIR, designer = ClusterDesigner.CHANEL,
+            text = Color.rgb(246, 244, 240), accent = Color.rgb(211, 177, 126)),
+        ClusterTheme(PLATINUM_HORIZON, "Horizon Aluminium", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.PLATINUM_HORIZON, designer = ClusterDesigner.LOUIS_VUITTON,
+            text = Color.rgb(240, 237, 231), accent = Color.rgb(164, 191, 215)),
+        ClusterTheme(NOIR_HORIZON, "Noir Horizon", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.NOIR_HORIZON, designer = ClusterDesigner.LOUIS_VUITTON,
+            text = Color.rgb(240, 237, 231), accent = Color.rgb(133, 160, 177)),
+        ClusterTheme(CHROMATIC_NOIR, "Chromatic Noir", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.NOIR_HORIZON, designer = ClusterDesigner.LOUIS_VUITTON,
+            text = Color.rgb(240, 237, 231), accent = Color.rgb(147, 160, 196)),
+        ClusterTheme(SADDLE_HORIZON, "Saddle Horizon", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.SADDLE_HORIZON, designer = ClusterDesigner.HERMES,
+            text = Color.rgb(245, 223, 186), accent = Color.rgb(214, 173, 118)),
+        ClusterTheme(JADE_CANOPY, "Jade Canopy", ThemeCategory.CONCEPT,
+            layout = ClusterTheme.Layout.JADE_CANOPY, text = Color.rgb(247,251,251),
+            secondary = Color.rgb(171,194,196), accent = Color.rgb(158,225,211)),
         ClusterTheme(PANORAMIC_HORIZON, "Panoramic Horizon", ThemeCategory.CONCEPT,
             layout = ClusterTheme.Layout.PANORAMIC_HORIZON, text = Color.rgb(243, 248, 252),
             secondary = Color.rgb(197, 212, 223), accent = Color.rgb(135, 216, 239)),
@@ -533,6 +578,7 @@ internal object ClusterThemeFamilies {
     )
 
     fun key(theme: ClusterTheme): Any {
+        ClusterDesignerGallery.designer(theme)?.let { return it }
         val rawPackId = theme.id.takeIf { it.startsWith(ThemePacks.ID_PREFIX) }
             ?.removePrefix(ThemePacks.ID_PREFIX)
             ?.takeIf { it in packPaletteVariants }

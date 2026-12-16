@@ -41,6 +41,7 @@ internal class ThemedClusterView(
     val theme: ClusterTheme,
     private val connection: ClusterConnection,
     private val preview: Boolean = false,
+    private val h7FuelDoorLeft: Boolean = H7FuelDoorSide.leftForBuild(),
 ) : View(context) {
     private var attachedMapWindow = DiConnectViews.MapWindow.FULL
 
@@ -155,6 +156,17 @@ internal class ThemedClusterView(
             }
             ClusterTheme.Layout.JUNCTION_LENS -> {
                 drawJunctionLens(canvas,w,h,showMusic,preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.SADDLE_HORIZON, ClusterTheme.Layout.SCARLET_FOIL,
+            ClusterTheme.Layout.CHAMPAGNE_NOIR, ClusterTheme.Layout.PLATINUM_HORIZON,
+            ClusterTheme.Layout.NOIR_HORIZON -> {
+                drawLuxuryInspired(canvas,w,h,showMusic,preview || NavDemo.active ||
+                    ClusterThemeStore.directionsCard(context))
+                return
+            }
+            ClusterTheme.Layout.JADE_CANOPY -> {
+                drawJadeCanopy(canvas,w,h,showMusic,preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
                 return
             }
             ClusterTheme.Layout.PANORAMIC_HORIZON -> {
@@ -1886,7 +1898,83 @@ internal class ThemedClusterView(
         snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { "${it.roundToInt()} km" },
     ).joinToString("  ·  ")
 
+    private val saddleHorizonDashboard by lazy { SaddleHorizonDashboard(context,fuelDoorLeft=h7FuelDoorLeft) }
+    private val coutureDashboard by lazy { CoutureClusterDashboard(context, theme.layout == ClusterTheme.Layout.SCARLET_FOIL,h7FuelDoorLeft) }
+    private val metalLeatherHorizonDashboard by lazy {
+        MetalLeatherHorizonDashboard(theme.layout == ClusterTheme.Layout.NOIR_HORIZON,
+            if (theme.id == ClusterThemes.CHROMATIC_NOIR) NoirHorizonMaterial.Finish.CHROMATIC
+            else NoirHorizonMaterial.Finish.RESTRAINED,h7FuelDoorLeft)
+    }
+
+    private fun drawLuxuryInspired(canvas:Canvas,w:Float,h:Float,showMusic:Boolean,showGuidance:Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val next = guidance?.takeIf { showGuidance }
+        val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled || NavDemo.active } else null
+        val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
+        val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
+        val style = theme.layout
+        val metal = style == ClusterTheme.Layout.PLATINUM_HORIZON || style == ClusterTheme.Layout.NOIR_HORIZON
+        val media = if (title != null || artist != null) {
+            val bounds = if (metal) metalLeatherHorizonDashboard.mediaBox.at(w,h).let { RectF(it.left,it.top,it.right,it.bottom) }
+            else (if (style == ClusterTheme.Layout.SADDLE_HORIZON) SaddleHorizonLayout.media else coutureDashboard.media)
+                .scale(w,h).let { RectF(it.left,it.top,it.right,it.bottom) }
+            noteMusic(bounds)
+            PanoramicHorizonDashboard.Media(title,artist,music.artwork,progress())
+        } else null
+        val route = next?.let {
+            val (_,_,clock) = nineJourney(it)
+            PanoramicHorizonDashboard.Guidance(it.distanceMeters.takeIf { metres -> metres >= 0 }?.let(::distanceLabel),
+                nineRoad(it).takeIf(String::isNotBlank),clock?.let { value -> "$value ETA" })
+        }
+        val arrow: ((Canvas,RectF)->Unit)? = if (next != null && (supplied != null || next.icon != 0)) {
+            { target,box ->
+                if (supplied != null) target.drawBitmap(supplied,null,box,art)
+                else nineArrow(target,next,box,theme.accent)
+            }
+        } else null
+        val data = snapshot
+        val frame = PanoramicHorizonDashboard.Frame(speedKph=data?.speedKph,fuelPercent=data?.fuelPercent,
+            rangeKm=data?.rangeKm,outsideTempC=data?.outsideTempC,guidance=route,media=media)
+        val now = System.currentTimeMillis()
+        if (metal) metalLeatherHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
+        else if (style == ClusterTheme.Layout.SADDLE_HORIZON) saddleHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
+        else coutureDashboard.draw(canvas,w,h,frame,now,arrow)
+    }
+
     private val panoramicHorizonDashboard by lazy { PanoramicHorizonDashboard(context) }
+
+    private val jadeCanopyDashboard by lazy { JadeCanopyDashboard(context,h7FuelDoorLeft) }
+
+    private fun drawJadeCanopy(canvas: Canvas, w: Float, h: Float, showMusic: Boolean,
+                                    showGuidance: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val next = guidance?.takeIf { showGuidance }
+        val supplied = if (next != null) turnImage?.takeUnless { it.isRecycled || NavDemo.active } else null
+        val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
+        val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
+        val media = if (title != null || artist != null) {
+            noteMusic(RectF(730f*w/960f,82.5f*h/360f,940f*w/960f,287.5f*h/360f))
+            JadeCanopyDashboard.Media(title, artist, music.artwork, progress(), music.info.durationMillis)
+        } else null
+        val route = next?.let {
+            val (duration, distance, clock) = nineJourney(it)
+            val trip = listOfNotNull(
+                duration, distance, (clock ?: it.arrivalText?.takeIf(String::isNotBlank))?.lowercase(Locale.ENGLISH)
+            ).joinToString("  ·  ").takeIf(String::isNotBlank)
+            PanoramicHorizonDashboard.Guidance(it.distanceMeters.takeIf { metres -> metres >= 0 }?.let(::distanceLabel),
+                nineRoad(it).takeIf(String::isNotBlank), trip)
+        }
+        val arrow: ((Canvas, RectF) -> Unit)? = if (next != null && (supplied != null || next.icon != 0)) {
+            { target, box ->
+                if (supplied != null) target.drawBitmap(supplied, null, box, art)
+                else nineArrow(target, next, box, theme.accent)
+            }
+        } else null
+        val data = snapshot
+        jadeCanopyDashboard.draw(canvas, w, h, PanoramicHorizonDashboard.Frame(
+            speedKph = data?.speedKph, fuelPercent = data?.fuelPercent, rangeKm = data?.rangeKm,
+            outsideTempC = data?.outsideTempC, guidance = route), media, System.currentTimeMillis(), arrow = arrow)
+    }
 
     private fun drawPanoramicHorizon(canvas: Canvas, w: Float, h: Float, showMusic: Boolean,
                                     showGuidance: Boolean) {
