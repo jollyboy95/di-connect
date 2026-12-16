@@ -277,7 +277,8 @@ internal class ThemedClusterView(
         // The nine concept layouts place their own directions.
         if (isNine()) Unit
         else if (connection == ClusterConnection.CARPLAY) guidance?.takeIf { it.icon != 0 }?.let {
-            if (isConceptLayout()) drawDirections(canvas,w,h,it)
+            // Isar's shared map-side slot leaves its power and odometer unobscured.
+            if (isConceptLayout() || theme.layout == ClusterTheme.Layout.BAVARIAN) drawDirections(canvas,w,h,it)
             else drawCard(canvas,w,h,it)
         }
         // Android Auto: Di-Connect's own directions card, when switched on or while the preview runs.
@@ -3864,6 +3865,10 @@ internal class ThemedClusterView(
         runCatching { context.assets.open("cluster-themes/woodland-dawn.png").use { BitmapFactory.decodeStream(it) } }.getOrNull()
     }
 
+    private val forestAfterglowScenery: Bitmap? by lazy {
+        runCatching { context.assets.open("cluster-themes/woodland-afterglow.webp").use { BitmapFactory.decodeStream(it) } }.getOrNull()
+    }
+
     /** Static craftwork is cached; vehicle and guidance updates never repaint the texture. */
     private fun atelierBackdrop(canvas: Canvas, w: Float, h: Float, draw: (Canvas) -> Unit) {
         val key = (w.toLong() shl 32) or h.toLong()
@@ -4007,38 +4012,38 @@ internal class ThemedClusterView(
         atelierBackdrop(canvas,w,h) { base ->
             // Scenic left side; the phone owns the separate, correctly sized map on the right.
             fill.color=Color.rgb(22,47,32);base.drawRect(0f,0f,.54f*w,h,fill)
-            forestScenery?.let { scenery ->
+            (if (dusk) forestAfterglowScenery ?: forestScenery else forestScenery)?.let { scenery ->
                 base.save();base.clipRect(0f,0f,.56f*w,h)
                 val scale=maxOf(.56f*w/scenery.width,h/scenery.height);val bw=scenery.width*scale;val bh=scenery.height*scale
                 base.drawBitmap(scenery,null,RectF(.28f*w-bw/2,h/2-bh/2,.28f*w+bw/2,h/2+bh/2),art);base.restore()
             }
-            if(dusk) {fill.shader=null;fill.color=Color.argb(135,2,10,5);base.drawRect(0f,0f,.56f*w,h,fill)}
+            if(dusk && forestAfterglowScenery == null) {fill.shader=null;fill.color=Color.argb(135,2,10,5);base.drawRect(0f,0f,.56f*w,h,fill)}
             fill.alpha=255;fill.shader=LinearGradient(0f,.73f*h,0f,h,Color.TRANSPARENT,Color.argb(230,5,16,10),Shader.TileMode.CLAMP)
             base.drawRect(0f,.73f*h,.56f*w,h,fill);fill.shader=null
             val shell=Path().apply{moveTo(.065f*w,.59f*h);cubicTo(.035f*w,.32f*h,.10f*w,.12f*h,.21f*w,.14f*h);cubicTo(.30f*w,.11f*h,.40f*w,.22f*h,.39f*w,.40f*h);lineTo(.37f*w,.65f*h);lineTo(.10f*w,.68f*h);close()}
             base.save();base.translate(0f,.012f*h);fill.color=Color.argb(100,0,0,0);base.drawPath(shell,fill);base.restore()
-            fill.alpha=255;fill.shader=LinearGradient(0f,.15f*h,0f,.68f*h,if(dusk) intArrayOf(Color.rgb(47,61,44),Color.rgb(28,43,31),Color.rgb(13,26,20)) else intArrayOf(Color.WHITE,Color.rgb(245,241,213),Color.rgb(190,194,166)),null,Shader.TileMode.CLAMP)
+            fill.alpha=255;fill.shader=LinearGradient(0f,.15f*h,0f,.68f*h,if(dusk) intArrayOf(Color.rgb(43,55,49),Color.rgb(24,36,32),Color.rgb(11,21,17)) else intArrayOf(Color.rgb(248,244,231),Color.rgb(231,227,211),Color.rgb(192,191,171)),null,Shader.TileMode.CLAMP)
             base.drawPath(shell,fill);fill.shader=null
-            line.alpha=255;line.shader=LinearGradient(0f,.14f*h,0f,.68f*h,Color.rgb(254,234,174),Color.rgb(120,113,68),Shader.TileMode.CLAMP)
-            line.strokeWidth=.008f*h;base.drawPath(shell,line);line.shader=null
+            line.alpha=255;line.shader=LinearGradient(0f,.14f*h,0f,.68f*h,if(dusk) Color.rgb(205,179,132) else Color.rgb(222,198,151),Color.rgb(101,86,69),Shader.TileMode.CLAMP)
+            line.strokeWidth=.0035f*h;base.drawPath(shell,line);line.shader=null
             for(right in listOf(false,true)) {
                 val x=if(right) .35f*w else .09f*w
-                fill.alpha=255;fill.shader=RadialGradient(x,.43f*h,.13f*h,Color.rgb(70,88,41),Color.rgb(16,41,26),Shader.TileMode.CLAMP)
+                fill.alpha=255;fill.shader=RadialGradient(x,.43f*h,.13f*h,Color.rgb(57,77,58),Color.rgb(19,35,29),Shader.TileMode.CLAMP)
                 base.drawOval(RectF(x-.035f*w,.32f*h,x+.035f*w,.57f*h),fill);fill.shader=null
                 leaf(base,x-.01f*w,.57f*h,.043f*h,if(right) 20f else -35f)
                 leaf(base,x+.01f*w,.56f*h,.035f*h,if(right) -25f else 35f)
             }
             val timber=RectF(.085f*w,.64f*h,.405f*w,.855f*h)
-            materialPanel(base,timber,.045f*h,true,true)
+            materialPanel(base,timber,.028f*h,!dusk,true)
             // Long flowing grain, always static, with enough contrast for live media text.
-            base.save();val clip=Path().apply{addRoundRect(timber,.045f*h,.045f*h,Path.Direction.CW)};base.clipPath(clip)
+            base.save();val clip=Path().apply{addRoundRect(timber,.028f*h,.028f*h,Path.Direction.CW)};base.clipPath(clip)
             fill.alpha=255;fill.shader=LinearGradient(timber.left,timber.top,timber.right,timber.bottom,
-                if(dusk) intArrayOf(Color.rgb(76,60,39),Color.rgb(45,36,24),Color.rgb(84,65,42)) else intArrayOf(Color.rgb(225,203,160),Color.rgb(201,174,128),Color.rgb(234,216,178)),null,Shader.TileMode.CLAMP)
+                if(dusk) intArrayOf(Color.rgb(64,50,39),Color.rgb(43,33,27),Color.rgb(70,54,44)) else intArrayOf(Color.rgb(225,211,184),Color.rgb(209,191,155),Color.rgb(231,217,191)),null,Shader.TileMode.CLAMP)
             base.drawRect(RectF(timber.left+.003f*h,timber.top+.003f*h,timber.right-.003f*h,timber.bottom-.003f*h),fill);fill.shader=null
             for(i in 0..30) {
                 val yy=timber.top+i*timber.height()/30
                 val grain=Path().apply{moveTo(timber.left,yy);cubicTo(timber.left+timber.width()*.35f,yy-.01f*h,timber.left+timber.width()*.6f,yy+.012f*h,timber.right,yy)}
-                line.color=Color.argb(if(i%3==0) 46 else 18,123,91,42);line.strokeWidth=if(i%3==0) .0013f*h else .0008f*h;base.drawPath(grain,line)
+                line.color=Color.argb(if(i%3==0) 28 else 10,116,93,68);line.strokeWidth=if(i%3==0) .0013f*h else .0008f*h;base.drawPath(grain,line)
             };base.restore()
             leaf(base,.388f*w,.825f*h,.045f*h,40f)
         }
@@ -5655,8 +5660,8 @@ internal class ThemedClusterView(
             }
             fill.shader = LinearGradient(bavX(right, .17f, w), .4f * h,
                 bavX(right, .29f, w), .75f * h,
-                intArrayOf(Color.TRANSPARENT, alpha(if (right) theme.charge else theme.accent, 90),
-                    Color.argb(160, 213, 232, 242)), floatArrayOf(0f, .62f, 1f), Shader.TileMode.CLAMP)
+                intArrayOf(Color.TRANSPARENT, alpha(if (right) theme.charge else theme.accent, 65),
+                    alpha(if (right) theme.charge else theme.accent, 28)), floatArrayOf(0f, .62f, 1f), Shader.TileMode.CLAMP)
             canvas.drawPath(bevel, fill)
             fill.shader = null
 
@@ -5682,11 +5687,11 @@ internal class ThemedClusterView(
             // Brushed-metal rail outside, with a fine highlight and an accent edge.
             line.color = Color.BLACK; line.strokeWidth = 16f * s
             line.shader = LinearGradient(0f, bavTop * h, 0f, bavBottom * h,
-                intArrayOf(Color.rgb(64, 78, 94), Color.rgb(226, 233, 241), Color.rgb(118, 133, 150), Color.rgb(56, 68, 82)),
+                intArrayOf(Color.rgb(57, 71, 86), Color.rgb(157, 178, 196), Color.rgb(109, 130, 149), Color.rgb(54, 66, 80)),
                 floatArrayOf(0f, .45f, .62f, 1f), Shader.TileMode.CLAMP)
             canvas.drawPath(bavPath(right, w, h, bavTop - .01f, bavBottom + .01f, ::bavRail), line)
             line.shader = null
-            line.color = Color.argb(210, 242, 246, 250); line.strokeWidth = 1.6f * s
+            line.color = Color.argb(170, 228, 236, 243); line.strokeWidth = 1.3f * s
             canvas.drawPath(bavPath(right, w, h, bavTop, bavBottom) { bavRail(it) + .008f }, line)
             line.color = alpha(theme.accent, 150); line.strokeWidth = 2.4f * s
             canvas.drawPath(bavPath(right, w, h, bavTop + .03f, bavBottom - .03f) { bavRail(it) - .011f }, line)
