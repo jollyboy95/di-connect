@@ -1,7 +1,9 @@
 package com.shilapi.xcertplay
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -23,7 +25,7 @@ import java.util.TimeZone
 import kotlin.math.roundToInt
 
 /** Overlay study for the approved Panoramic Horizon. No map, telltales or sample data is drawn here. */
-internal class PanoramicHorizonDashboard(context: Context) {
+internal class PanoramicHorizonDashboard(context: Context, useRustMediaGlass: Boolean = true) {
     data class Guidance(val distance: String?, val road: String?, val trip: String?)
     data class Media(val title: String?, val artist: String?, val cover: Bitmap?, val progress: Float?)
     data class Frame(
@@ -46,6 +48,21 @@ internal class PanoramicHorizonDashboard(context: Context) {
         style = Paint.Style.STROKE
         strokeWidth = .65f
         color = Color.WHITE
+    }
+    private val mediaMaterialPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val mediaResources = context.resources
+    // Material is baked offline; leave map, live readouts and card placement to Canvas.
+    private val rustMediaGlass by lazy {
+        if (useRustMediaGlass) loadMediaMaterial(R.drawable.panoramic_horizon_media_glass) else null
+    }
+    private val rustWrappedMediaGlass by lazy {
+        if (useRustMediaGlass) loadMediaMaterial(R.drawable.panoramic_horizon_media_glass_wrapped) else null
+    }
+
+    private fun loadMediaMaterial(id: Int): Bitmap? = try {
+        BitmapFactory.decodeResource(mediaResources, id)
+    } catch (_: Resources.NotFoundException) {
+        null
     }
     private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val turnBox = RectF(36f, 50f, 252f, 113f)
@@ -165,8 +182,15 @@ internal class PanoramicHorizonDashboard(context: Context) {
         val width = mediaBox.right - x - 12f
         val label = title ?: artist.orEmpty()
         val wrapAt = title?.let { labelBreak(it, width, 14f) }
-        if (wrapAt == null) glass(canvas, mediaBox, mediaGlass, 14f)
-        else glass(canvas, wrappedMediaBox, wrappedMediaGlass, 14f)
+        if (wrapAt == null) {
+            val surface = rustMediaGlass
+            if (surface != null) canvas.drawBitmap(surface, null, mediaBox, mediaMaterialPaint)
+            else glass(canvas, mediaBox, mediaGlass, 14f)
+        } else {
+            val surface = rustWrappedMediaGlass
+            if (surface != null) canvas.drawBitmap(surface, null, wrappedMediaBox, mediaMaterialPaint)
+            else glass(canvas, wrappedMediaBox, wrappedMediaGlass, 14f)
+        }
         if (cover != null) {
             val fit = maxOf(coverSlot.width() / cover.width, coverSlot.height() / cover.height)
             coverDest.set(coverSlot.centerX() - cover.width * fit / 2f,
