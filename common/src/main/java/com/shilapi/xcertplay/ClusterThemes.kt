@@ -81,7 +81,7 @@ internal data class ClusterTheme(
         Layout.SCARLET_FOIL -> SCARLET_FOIL_WINDOW
         Layout.CHAMPAGNE_NOIR -> CHAMPAGNE_NOIR_WINDOW
         Layout.PLATINUM_HORIZON -> PLATINUM_HORIZON_WINDOW
-        Layout.NOIR_HORIZON -> NOIR_HORIZON_WINDOW
+        Layout.NOIR_HORIZON -> if (id == ClusterThemes.CHROMATIC_NOIR) CHROMATIC_ART_WINDOW else NOIR_HORIZON_WINDOW
         Layout.JADE_CANOPY -> JADE_CANOPY_WINDOW
         Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
         Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW
@@ -123,6 +123,10 @@ internal data class ClusterTheme(
             DiConnectViews.MapWindow(it.left/PlatinumHorizonLayout.W,it.right/PlatinumHorizonLayout.W,
                 it.top/PlatinumHorizonLayout.H,it.bottom/PlatinumHorizonLayout.H)
         }
+        // The live map extends behind the approved photograph's rounded wings. The
+        // existing provider safe-content hints keep its important region in the clear.
+        val CHROMATIC_ART_WINDOW = DiConnectViews.MapWindow(158f/960f,782f/960f,0f,1f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left=10,top=13,right=24,bottom=14))
         val JADE_CANOPY_WINDOW = DiConnectViews.MapWindow(0f,1f,.114f,.85f)
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
         val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)

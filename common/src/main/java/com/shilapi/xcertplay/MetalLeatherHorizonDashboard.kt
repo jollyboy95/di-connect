@@ -18,12 +18,19 @@ internal class MetalLeatherHorizonDashboard(
     private val noirFinish: NoirHorizonMaterial.Finish = NoirHorizonMaterial.Finish.RESTRAINED,
     private val fuelDoorLeft: Boolean=false,
     private val noirCalfskin: Bitmap? = null,
+    private val exactChromaticArt: Bitmap? = null,
 ) {
     private val a=PlatinumHorizonLayout
     private val n=NoirHorizonLayout
     private val aluminiumMaterial by lazy { PlatinumHorizonMaterial() }
     private val noirMaterial by lazy { NoirHorizonMaterial(noirCalfskin) }
     private val ink=TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val chromaticArtSlot=RectF()
+    private val chromaticCoverClip=android.graphics.Path()
+    private val chromaticClockDivider=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color=0xff55575a.toInt(); strokeWidth=.85f
+    }
+    private val progressInk=Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth=3.5f; strokeCap=Paint.Cap.ROUND }
     private val photo=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val backing=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=0xef171b22.toInt()}
     private val clock=SimpleDateFormat("h:mm a",Locale.ENGLISH)
@@ -48,7 +55,12 @@ internal class MetalLeatherHorizonDashboard(
 
     fun draw(c:Canvas,w:Float,h:Float,frame:PanoramicHorizonDashboard.Frame,now:Long,arrow:((Canvas,RectF)->Unit)?) {
         if(w<=0f || h<=0f) return
-        if(noir)noirMaterial.draw(c,w,h,noirFinish) else aluminiumMaterial.draw(c,w,h)
+        val exact = noir && noirFinish == NoirHorizonMaterial.Finish.CHROMATIC &&
+            exactChromaticArt?.isRecycled == false
+        if (exact) {
+            chromaticArtSlot.set(0f,0f,w,h)
+            c.drawBitmap(requireNotNull(exactChromaticArt),null,chromaticArtSlot,photo)
+        } else if(noir) noirMaterial.draw(c,w,h,noirFinish) else aluminiumMaterial.draw(c,w,h)
         val zone=TimeZone.getDefault()
         if(minute!=now/60000L || zoneId!=zone.id){
             minute=now/60000L; zoneId=zone.id; clock.timeZone=zone
@@ -57,24 +69,39 @@ internal class MetalLeatherHorizonDashboard(
         val save=c.save(); c.scale(w/a.W,h/a.H)
         val speed=if(noir)n.speed else a.speed
         val value=frame.speedKph?.takeIf{it.isFinite() && it>=0f}?.roundToInt()?.toString() ?: "—"
-        text(c,value,speed,speed.top+45f,43f,bold=true)
-        text(c,"km/h",speed,speed.bottom-3f,13f,quiet)
+        if (exact) {
+            text(c,value,speed.copy(left=54f,right=148f),163f,56f,fit=true)
+            text(c,"km/h",speed.copy(left=73f),185f,14f,quiet)
+        } else {
+            text(c,value,speed,speed.top+45f,43f,bold=true)
+            text(c,"km/h",speed,speed.bottom-3f,13f,quiet)
+        }
         val fuel=if(noir)n.fuel else a.fuel
         val percent=frame.fuelPercent?.takeIf{it.isFinite() && it in 0f..100f}?.roundToInt()?.let{"$it%"}
         val range=frame.rangeKm?.takeIf{it.isFinite() && it>=0f}?.roundToInt()?.let{"$it km"}
         val status=listOfNotNull(percent,range).joinToString(" · ")
         if(status.isNotBlank()) {
             val x=fuel.left-if(noir)13f else 11f
-            val y=fuel.top+11f
+            val y=if (exact) 240f else fuel.top+11f
             if(fuelDoorLeft) fuelDoorMarker.drawLeftOfPump(c,x,y+5f,4f,quiet)
             val icon=c.save()
             c.translate(x,y); if(!noir)c.scale(.80f,1f)
             c.drawPath(pump,pumpEdge); c.restoreToCount(icon)
-            text(c,status,fuel,fuel.top+22f,14f,fit=true)
+            if (exact) {
+                text(c,"FUEL:",fuel,232f,12f,quiet)
+                text(c,status,fuel,249f,13.5f,fit=true)
+            } else text(c,status,fuel,fuel.top+22f,14f,fit=true)
         }
         val timeBox=if(noir)n.clock else a.clock
         val temp=frame.outsideTempC?.takeIf(Float::isFinite)?.roundToInt()?.let{"$it°C"}
-        text(c,listOfNotNull(time,temp).joinToString(" · "),timeBox,timeBox.bottom-4f,12f,quiet,fit=true)
+        if (exact) {
+            val baseline=286f // Preserve clearance above the H7's stock speed-limit sign.
+            text(c,time,timeBox.copy(left=42f,right=98f),baseline,12f,quiet,fit=true)
+            if (temp != null) {
+                c.drawLine(102f,275f,102f,288f,chromaticClockDivider)
+                text(c,temp,timeBox.copy(left=114f,right=152f),baseline,12f,quiet,fit=true)
+            }
+        } else text(c,listOfNotNull(time,temp).joinToString(" · "),timeBox,timeBox.bottom-4f,12f,quiet,fit=true)
         frame.guidance?.let { nav ->
             val turn=if(noir)n.nextTurn else a.turn
             val label=listOfNotNull(nav.distance,nav.road).joinToString(" · ")
@@ -94,9 +121,27 @@ internal class MetalLeatherHorizonDashboard(
         frame.media?.let { media ->
             val art=if(noir)n.artwork else a.mediaArt
             val labels=if(noir)n.media else a.mediaText
-            media.cover?.takeUnless{it.isRecycled}?.let {slot.set(art.left,art.top,art.right,art.bottom);c.drawBitmap(it,null,slot,photo)}
-            media.title?.let{text(c,it,labels,labels.top+16f,15f,bold=true)}
-            media.artist?.let{text(c,it,labels,labels.top+34f,13f,quiet)}
+            media.cover?.takeUnless{it.isRecycled}?.let {
+                slot.set(art.left,art.top,art.right,art.bottom)
+                if (exact) {
+                    val clip=c.save()
+                    chromaticCoverClip.rewind()
+                    chromaticCoverClip.addRoundRect(slot,11f,11f,android.graphics.Path.Direction.CW)
+                    c.clipPath(chromaticCoverClip)
+                    c.drawBitmap(it,null,slot,photo)
+                    c.restoreToCount(clip)
+                } else c.drawBitmap(it,null,slot,photo)
+            }
+            media.title?.let{text(c,it,labels,labels.top+(if (exact) 19f else 16f),if (exact) 14f else 15f,bold=!exact)}
+            media.artist?.let{text(c,it,labels,labels.top+(if (exact) 37f else 34f),13f,quiet)}
+            if (exact) media.progress?.takeIf { it.isFinite() && it in 0f..1f }?.let { progress ->
+                progressInk.color=0xff30343a.toInt()
+                c.drawLine(732f,272f,932f,272f,progressInk)
+                if (progress > 0f) {
+                    progressInk.color=0xffe8d2af.toInt()
+                    c.drawLine(732f,272f,732f+200f*progress,272f,progressInk)
+                }
+            }
         }
         c.restoreToCount(save)
     }

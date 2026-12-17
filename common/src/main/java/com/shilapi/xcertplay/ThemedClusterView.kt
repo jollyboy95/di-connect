@@ -1906,7 +1906,9 @@ internal class ThemedClusterView(
             if (theme.id == ClusterThemes.CHROMATIC_NOIR) NoirHorizonMaterial.Finish.CHROMATIC
             else NoirHorizonMaterial.Finish.RESTRAINED,h7FuelDoorLeft,
             noirCalfskin = if (theme.layout == ClusterTheme.Layout.NOIR_HORIZON)
-                android.graphics.BitmapFactory.decodeResource(resources, R.drawable.noir_calfskin) else null)
+                android.graphics.BitmapFactory.decodeResource(resources, R.drawable.noir_calfskin) else null,
+            exactChromaticArt = if (theme.id == ClusterThemes.CHROMATIC_NOIR)
+                android.graphics.BitmapFactory.decodeResource(resources, R.drawable.private_chromatic_art) else null)
     }
 
     private val mapApertureRecess by lazy { MapApertureRecess() }
@@ -1918,7 +1920,7 @@ internal class ThemedClusterView(
         val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
         val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
         val style = theme.layout
-        if (showApertureRecess && (style == ClusterTheme.Layout.CHAMPAGNE_NOIR ||
+        if (showApertureRecess && theme.id != ClusterThemes.CHROMATIC_NOIR && (style == ClusterTheme.Layout.CHAMPAGNE_NOIR ||
                 style == ClusterTheme.Layout.NOIR_HORIZON)) {
             mapApertureRecess.draw(canvas,w.toInt(),h.toInt(),theme.projectionWindow,
                 noir = style == ClusterTheme.Layout.NOIR_HORIZON)

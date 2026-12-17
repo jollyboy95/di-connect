@@ -104,7 +104,12 @@ class LuxuryInspiredSmokeTest {
             val original=requireNotNull(ClusterThemes.byId(ClusterThemes.NOIR_HORIZON))
             val chromatic=requireNotNull(ClusterThemes.byId(ClusterThemes.CHROMATIC_NOIR))
             assertEquals(original.layout,chromatic.layout)
-            assertEquals(original.projectionWindow,chromatic.projectionWindow)
+            // The named styles still group together. This art-first variant needs
+            // extra projection under its curved wings; do not widen quiet Noir.
+            assertEquals(ClusterTheme.NOIR_HORIZON_WINDOW,original.projectionWindow)
+            assertEquals(ClusterTheme.CHROMATIC_ART_WINDOW,chromatic.projectionWindow)
+            assertTrue(chromatic.projectionWindow.width > original.projectionWindow.width)
+            assertNotNull(chromatic.projectionWindow.safeContent)
             assertNotEquals(original.id,chromatic.id)
             assertEquals(4,ClusterThemes.availableFor(aa).filter{it.category==ThemeCategory.LUXURY_INSPIRED}
                 .groupBy(ClusterThemeFamilies::key).size)
