@@ -25,7 +25,7 @@ class H7FuelDoorThemeIntegrationTest {
             Tip(ClusterThemes.CHAMPAGNE_NOIR,755,760,258),
             Tip(ClusterThemes.PLATINUM_HORIZON,557,561,201),
             Tip(ClusterThemes.NOIR_HORIZON,25,29,236),
-            Tip(ClusterThemes.CHROMATIC_NOIR,25,29,236),
+            Tip(ClusterThemes.CHROMATIC_NOIR,25,29,245),
             Tip(ClusterThemes.JADE_CANOPY,51,56,256)
         )
         val out=File("build/reports/gwm-cluster/h7-fuel-door").apply{mkdirs()}
