@@ -22,6 +22,7 @@ internal class MetalLeatherHorizonDashboard(
     private val fuelDoorLeft: Boolean=false,
     private val noirCalfskin: Bitmap? = null,
     private val exactChromaticArt: Bitmap? = null,
+    private val chromaticRoseInlay: Bitmap? = null,
 ) {
     private val a=PlatinumHorizonLayout
     private val n=NoirHorizonLayout
@@ -60,15 +61,16 @@ internal class MetalLeatherHorizonDashboard(
     private val chromaticStreet = PlatinumHorizonLayout.Box(548f,12f,782f,40f)
     // A separate ribbon whose centreline follows the lower-right stitched curve.
     private val chromaticArrivalPath = Path().apply {
-        moveTo(646f,308f)
-        cubicTo(663f,286f,681f,250f,692f,222f)
+        moveTo(656f,262f)
+        cubicTo(662f,243f,665f,223f,673f,204f)
+        cubicTo(680f,184f,692f,166f,697f,140f)
     }
     private val chromaticArrivalLength = android.graphics.PathMeasure(chromaticArrivalPath,false).length
     private val chromaticArrivalFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color=0xef171b22.toInt(); style=Paint.Style.STROKE; strokeWidth=19f; strokeCap=Paint.Cap.ROUND
+        color=0xef171b22.toInt(); style=Paint.Style.STROKE; strokeWidth=18f; strokeCap=Paint.Cap.ROUND
     }
     private val chromaticArrivalRim = Paint(chromaticArrivalFill).apply {
-        color=0xff8c755c.toInt(); strokeWidth=20.5f
+        color=0xff8c755c.toInt(); strokeWidth=19.5f
     }
     private val chromaticNavEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color=0xff8c755c.toInt(); style=Paint.Style.STROKE; strokeWidth=.7f
@@ -76,6 +78,7 @@ internal class MetalLeatherHorizonDashboard(
     private val chromaticNavInlay = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color=0xffb99c79.toInt(); strokeWidth=.8f
     }
+    private val chromaticInlaySlot=RectF(1746f,195f,1804f,252f)
     private val chromaticCoverClip=android.graphics.Path()
     private val chromaticClockDivider=Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color=0xff55575a.toInt(); strokeWidth=.85f
@@ -111,6 +114,7 @@ internal class MetalLeatherHorizonDashboard(
             val layer=c.save()
             c.scale(w/1920f,h/720f)
             c.drawPath(chromaticArtContour,chromaticArtPaint)
+            chromaticRoseInlay?.takeUnless { it.isRecycled }?.let { c.drawBitmap(it,null,chromaticInlaySlot,photo) }
             c.restoreToCount(layer)
         } else if(noir) noirMaterial.draw(c,w,h,noirFinish) else aluminiumMaterial.draw(c,w,h)
         val zone=TimeZone.getDefault()
