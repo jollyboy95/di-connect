@@ -25,6 +25,8 @@ class ChromaticArtFirstProofTest {
         val context=RuntimeEnvironment.getApplication()
         val theme=requireNotNull(ClusterThemes.byId(ClusterThemes.CHROMATIC_NOIR))
         val classic=requireNotNull(ClusterThemes.byId(ClusterThemes.NOIR_HORIZON))
+        val panoramic=requireNotNull(ClusterThemes.byId(ClusterThemes.PANORAMIC_HORIZON)).projectionWindow
+        assertSame(panoramic,theme.projectionWindow)
         assertNotEquals(classic.projectionWindow,theme.projectionWindow)
         assertTrue(theme.projectionWindow.valid)
         val plate=BitmapFactory.decodeResource(context.resources,R.drawable.private_chromatic_art)
@@ -60,7 +62,7 @@ class ChromaticArtFirstProofTest {
             val idle=render(false)
             val attached=map.copy(Bitmap.Config.ARGB_8888,true)
             val liveView=ThemedClusterView(context,theme,ClusterConnection.ANDROID_AUTO)
-            liveView.setMapWindow(theme.projectionWindow)
+            liveView.setMapWindow(panoramic)
             liveView.layout(0,0,w,h)
             liveView.draw(Canvas(attached))
             assertEquals("attached map reaches the factory gear area",map.getPixel(w/2,25*s),attached.getPixel(w/2,25*s))

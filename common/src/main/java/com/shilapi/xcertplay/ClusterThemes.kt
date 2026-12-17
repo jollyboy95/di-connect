@@ -90,7 +90,10 @@ internal data class ClusterTheme(
         Layout.SCARLET_FOIL -> SCARLET_FOIL_WINDOW
         Layout.CHAMPAGNE_NOIR -> CHAMPAGNE_NOIR_WINDOW
         Layout.PLATINUM_HORIZON -> PLATINUM_HORIZON_WINDOW
-        Layout.NOIR_HORIZON -> if (id == ClusterThemes.CHROMATIC_NOIR) CHROMATIC_ART_WINDOW else NOIR_HORIZON_WINDOW
+        // These two artwork layers use the same standard full cluster stream,
+        // including its default provider hints. The leather mask is independent.
+        Layout.PANORAMIC_HORIZON -> DiConnectViews.MapWindow.FULL
+        Layout.NOIR_HORIZON -> if (id == ClusterThemes.CHROMATIC_NOIR) DiConnectViews.MapWindow.FULL else NOIR_HORIZON_WINDOW
         Layout.JADE_CANOPY -> JADE_CANOPY_WINDOW
         Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
         Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW
@@ -154,10 +157,6 @@ internal data class ClusterTheme(
             DiConnectViews.MapWindow(it.left/PlatinumHorizonLayout.W,it.right/PlatinumHorizonLayout.W,
                 it.top/PlatinumHorizonLayout.H,it.bottom/PlatinumHorizonLayout.H)
         }
-        // Render the full panel beneath the photographed overlay. Rescale the
-        // existing provider hints to the panel so the wings do not cover its safe area.
-        val CHROMATIC_ART_WINDOW = DiConnectViews.MapWindow(0f,1f,
-            safeContent = DiConnectViews.MapWindow.SafeContent(left=23,top=13,right=34,bottom=14))
         val JADE_CANOPY_WINDOW = DiConnectViews.MapWindow(0f,1f,.114f,.85f)
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(.009f, .992f, .102f, .680f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 6, top = 15, right = 15, bottom = 15))

@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.andrerinas.openheadunit.DiConnectViews
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
 import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import java.io.File
@@ -104,12 +105,19 @@ class LuxuryInspiredSmokeTest {
             val original=requireNotNull(ClusterThemes.byId(ClusterThemes.NOIR_HORIZON))
             val chromatic=requireNotNull(ClusterThemes.byId(ClusterThemes.CHROMATIC_NOIR))
             assertEquals(original.layout,chromatic.layout)
-            // The named styles still group together. This art-first variant needs
-            // extra projection under its curved wings; do not widen quiet Noir.
+            // Test the real selected-theme callback that supplies the Android Auto
+            // session, not just the bitmap geometry. Quiet Noir stays separate.
+            DiConnectPlayViews.install(activity.applicationContext)
+            val requested = requireNotNull(DiConnectViews.clusterMapWindow)
+            ClusterThemeStore.select(activity,aa,ClusterThemes.PANORAMIC_HORIZON)
+            val panoramic = requested(activity)
+            ClusterThemeStore.select(activity,aa,ClusterThemes.CHROMATIC_NOIR)
+            assertSame(DiConnectViews.MapWindow.FULL,panoramic)
+            assertSame(panoramic,requested(activity))
+            assertSame(panoramic,chromatic.projectionWindow)
+            assertNull(panoramic.safeContent)
             assertEquals(ClusterTheme.NOIR_HORIZON_WINDOW,original.projectionWindow)
-            assertEquals(ClusterTheme.CHROMATIC_ART_WINDOW,chromatic.projectionWindow)
             assertTrue(chromatic.projectionWindow.width > original.projectionWindow.width)
-            assertNotNull(chromatic.projectionWindow.safeContent)
             assertNotEquals(original.id,chromatic.id)
             assertEquals(4,ClusterThemes.availableFor(aa).filter{it.category==ThemeCategory.LUXURY_INSPIRED}
                 .groupBy(ClusterThemeFamilies::key).size)
