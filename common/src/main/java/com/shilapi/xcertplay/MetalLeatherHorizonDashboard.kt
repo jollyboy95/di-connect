@@ -58,7 +58,9 @@ internal class MetalLeatherHorizonDashboard(
     }
     private val chromaticManeuver = PlatinumHorizonLayout.Box(301f,12f,412f,40f)
     private val chromaticStreet = PlatinumHorizonLayout.Box(548f,12f,782f,40f)
-    private val chromaticArrival = PlatinumHorizonLayout.Box(488f,305f,610f,329f)
+    // Just inside the stitched aperture, above the lower map-credit pocket.
+    private val chromaticArrival = PlatinumHorizonLayout.Box(618f,231f,706f,253f)
+    private val chromaticArrivalSlope = -53f
     private val chromaticNavEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color=0xff8c755c.toInt(); style=Paint.Style.STROKE; strokeWidth=.7f
     }
@@ -180,12 +182,15 @@ internal class MetalLeatherHorizonDashboard(
             nav.trip?.let {
                 val eta=if(exact) chromaticArrival else if(noir)n.arrival else a.arrival
                 if (exact) {
-                    chromaticNavFrame(c,eta,7f)
+                    val etaSave=c.save()
+                    c.rotate(chromaticArrivalSlope,(eta.left+eta.right)/2f,(eta.top+eta.bottom)/2f)
+                    chromaticNavFrame(c,eta,6f)
                     val label = TextUtils.ellipsize(it,ink.apply {
-                        textSize=13f; color=bright; typeface=Typeface.DEFAULT
-                    },eta.right-eta.left-16f,TextUtils.TruncateAt.END).toString()
+                        textSize=12f; color=bright; typeface=Typeface.DEFAULT
+                    },eta.right-eta.left-12f,TextUtils.TruncateAt.END).toString()
                     val x=(eta.left+eta.right-ink.measureText(label))/2f
-                    c.drawText(label,x,eta.top+17f,ink)
+                    c.drawText(label,x,eta.top+15f,ink)
+                    c.restoreToCount(etaSave)
                 } else {
                     fill(c,eta,7f)
                     text(c,it,eta.copy(left=eta.left+8f,right=eta.right-7f),eta.top+19f,13f)

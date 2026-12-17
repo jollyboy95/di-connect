@@ -78,13 +78,15 @@ class ChromaticArtFirstProofTest {
             assertNotEquals("right shoulder is still opaque",map.getPixel(850*s,100*s),active.getPixel(850*s,100*s))
             assertEquals("map replaces the wide matte above the left shoulder",map.getPixel(150*s,73*s),active.getPixel(150*s,73*s))
             assertTrue("the adjacent silver highlight is retained",Color.red(active.getPixel(150*s,84*s))>100)
-            for ((x,y) in listOf(320 to 25,555 to 25,555 to 318,490 to 315,608 to 315)) {
+            for ((x,y) in listOf(320 to 25,555 to 25,662 to 242,642 to 268,682 to 216)) {
                 assertNotEquals("live navigation at $x,$y",idle.getPixel(x*s,y*s),active.getPixel(x*s,y*s))
             }
             for(y in 330*s until 352*s) for(x in 440*s until 520*s)
                 assertEquals("centre READY area is untouched",idle.getPixel(x,y),active.getPixel(x,y))
             assertEquals("old top bar no longer draws",idle.getPixel(480*s,82*s),active.getPixel(480*s,82*s))
-            assertEquals("old ETA left edge no longer draws",idle.getPixel(382*s,315*s),active.getPixel(382*s,315*s))
+            for ((x,y) in listOf(382 to 315,546 to 317,642 to 216,682 to 268)) {
+                assertEquals("ETA keeps clear of old and off-diagonal positions",idle.getPixel(x*s,y*s),active.getPixel(x*s,y*s))
+            }
             for(y in 271*s until 294*s)for(x in 578*s until 625*s)
                 assertEquals("fixture credit gutter",map.getPixel(x,y),active.getPixel(x,y))
             assertTrue("speed is live",(113*s until 165*s).any { y -> (54*s until 130*s).any { x -> idle.getPixel(x,y)!=active.getPixel(x,y) } })
