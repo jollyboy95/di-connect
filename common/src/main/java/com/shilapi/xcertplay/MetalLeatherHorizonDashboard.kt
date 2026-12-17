@@ -1,9 +1,12 @@
 package com.shilapi.xcertplay
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
@@ -25,7 +28,29 @@ internal class MetalLeatherHorizonDashboard(
     private val aluminiumMaterial by lazy { PlatinumHorizonMaterial() }
     private val noirMaterial by lazy { NoirHorizonMaterial(noirCalfskin) }
     private val ink=TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val chromaticArtSlot=RectF()
+    // Preserve the approved plate bytes. Mask only the leftover matte above the
+    // two finished shoulders, with the original badge as an island over the map.
+    private val chromaticArtContour by lazy {
+        Path().apply {
+            fillType=Path.FillType.EVEN_ODD
+            addRect(-2f,-3f,1922f,722f,Path.Direction.CW)
+            moveTo(-1f,-2f)
+            lineTo(1921f,-2f)
+            lineTo(1921f,70f)
+            cubicTo(1801f,84f,1650f,100f,1580f,113f)
+            cubicTo(1530f,122f,1490f,145f,1463f,179f)
+            lineTo(345f,179f)
+            cubicTo(324f,148f,269f,119f,199f,113f)
+            cubicTo(130f,107f,64f,112f,-1f,116f)
+            close()
+            addRoundRect(25f,14f,394f,101f,9f,9f,Path.Direction.CW)
+        }
+    }
+    private val chromaticArtPaint by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader=BitmapShader(requireNotNull(exactChromaticArt),Shader.TileMode.CLAMP,Shader.TileMode.CLAMP)
+        }
+    }
     private val chromaticCoverClip=android.graphics.Path()
     private val chromaticClockDivider=Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color=0xff55575a.toInt(); strokeWidth=.85f
@@ -58,8 +83,10 @@ internal class MetalLeatherHorizonDashboard(
         val exact = noir && noirFinish == NoirHorizonMaterial.Finish.CHROMATIC &&
             exactChromaticArt?.isRecycled == false
         if (exact) {
-            chromaticArtSlot.set(0f,0f,w,h)
-            c.drawBitmap(requireNotNull(exactChromaticArt),null,chromaticArtSlot,photo)
+            val layer=c.save()
+            c.scale(w/1920f,h/720f)
+            c.drawPath(chromaticArtContour,chromaticArtPaint)
+            c.restoreToCount(layer)
         } else if(noir) noirMaterial.draw(c,w,h,noirFinish) else aluminiumMaterial.draw(c,w,h)
         val zone=TimeZone.getDefault()
         if(minute!=now/60000L || zoneId!=zone.id){

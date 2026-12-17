@@ -123,10 +123,10 @@ internal data class ClusterTheme(
             DiConnectViews.MapWindow(it.left/PlatinumHorizonLayout.W,it.right/PlatinumHorizonLayout.W,
                 it.top/PlatinumHorizonLayout.H,it.bottom/PlatinumHorizonLayout.H)
         }
-        // The live map extends behind the approved photograph's rounded wings. The
-        // existing provider safe-content hints keep its important region in the clear.
-        val CHROMATIC_ART_WINDOW = DiConnectViews.MapWindow(158f/960f,782f/960f,0f,1f,
-            safeContent = DiConnectViews.MapWindow.SafeContent(left=10,top=13,right=24,bottom=14))
+        // Render the full panel beneath the photographed overlay. Rescale the
+        // existing provider hints to the panel so the wings do not cover its safe area.
+        val CHROMATIC_ART_WINDOW = DiConnectViews.MapWindow(0f,1f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left=23,top=13,right=34,bottom=14))
         val JADE_CANOPY_WINDOW = DiConnectViews.MapWindow(0f,1f,.114f,.85f)
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(0f, 1f, .13f, .67f)
         val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(0f, .64f)

@@ -37,6 +37,11 @@ class ChromaticArtFirstProofTest {
         for(w in listOf(960,1920)){
             val h=w*3/8
             val s=w/960
+            val bounds=theme.projectionWindow.pixels(w,h)
+            assertEquals(0,bounds.left)
+            assertEquals(0,bounds.top)
+            assertEquals(w,bounds.right)
+            assertEquals(h,bounds.bottom)
             val map=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
             ClusterThemePreview.drawMap(Canvas(map),w.toFloat(),h.toFloat(),theme.projectionWindow)
             val sampleCover=Bitmap.createBitmap(48,48,Bitmap.Config.ARGB_8888).apply{eraseColor(0xff6b5378.toInt())}
@@ -53,6 +58,23 @@ class ChromaticArtFirstProofTest {
             }
             val active=render(true)
             val idle=render(false)
+            val attached=map.copy(Bitmap.Config.ARGB_8888,true)
+            val liveView=ThemedClusterView(context,theme,ClusterConnection.ANDROID_AUTO)
+            liveView.setMapWindow(theme.projectionWindow)
+            liveView.layout(0,0,w,h)
+            liveView.draw(Canvas(attached))
+            assertEquals("attached map reaches the factory gear area",map.getPixel(w/2,25*s),attached.getPixel(w/2,25*s))
+            assertEquals("the attached renderer uses the same original badge",idle.getPixel(100*s,26*s),attached.getPixel(100*s,26*s))
+            attached.recycle()
+            // Outside the plaque, the live map must touch the top pixel and
+            // join the old opening without a dark horizontal strip.
+            for(y in 0 until 45*s)for(x in 205*s until 700*s)
+                assertEquals("continuous top map at $x,$y",map.getPixel(x,y),active.getPixel(x,y))
+            assertNotEquals("original badge stays opaque",map.getPixel(100*s,26*s),active.getPixel(100*s,26*s))
+            assertNotEquals("right shoulder is still opaque",map.getPixel(850*s,100*s),active.getPixel(850*s,100*s))
+            assertTrue("DiConnect ETA stays live",(303*s until 329*s).any { y ->
+                (373*s until 489*s).any { x -> active.getPixel(x,y)!=idle.getPixel(x,y) }
+            })
             for(y in 271*s until 294*s)for(x in 578*s until 625*s)
                 assertEquals("fixture credit gutter",map.getPixel(x,y),active.getPixel(x,y))
             assertTrue("speed is live",(113*s until 165*s).any { y -> (54*s until 130*s).any { x -> idle.getPixel(x,y)!=active.getPixel(x,y) } })
