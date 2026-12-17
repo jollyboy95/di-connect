@@ -13,12 +13,19 @@ internal object H7FuelDoorSide {
     private val maker = Regex("(?:^|[^a-z0-9])(?:haval|gwm|great[ _-]?wall)(?=$|[^a-z0-9])",RegexOption.IGNORE_CASE)
     private val modelId = Regex("(?:^|[^a-z0-9])(?:h7|b11)(?=$|[^a-z0-9])",RegexOption.IGNORE_CASE)
 
+    // Exact firmware identity from the read-only H7 head unit survey: B11 is not
+    // a standalone token in this build. Do not generalise the suffix to other builds.
+    private val surveyedBuild = Regex(
+        "(?:^|[^a-z0-9])GW35OVBPU1G091203B11(?=$|[^a-z0-9])", RegexOption.IGNORE_CASE
+    )
+
     fun leftForBuild(): Boolean = leftForIdentity(Build.MANUFACTURER,Build.BRAND,Build.MODEL,
         Build.DEVICE,Build.PRODUCT,Build.DISPLAY,Build.FINGERPRINT)
 
     internal fun leftForIdentity(vararg hints: String?): Boolean {
         val identity=hints.filterNotNull().joinToString(" ")
-        return maker.containsMatchIn(identity) && modelId.containsMatchIn(identity)
+        return maker.containsMatchIn(identity) &&
+            (modelId.containsMatchIn(identity) || surveyedBuild.containsMatchIn(identity))
     }
 }
 

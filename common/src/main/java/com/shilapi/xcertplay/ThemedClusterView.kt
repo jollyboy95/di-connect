@@ -2016,7 +2016,7 @@ internal class ThemedClusterView(
         panoramicHorizonDashboard.draw(canvas, w, h, PanoramicHorizonDashboard.Frame(
             speedKph = data?.speedKph, fuelPercent = data?.fuelPercent, rangeKm = data?.rangeKm,
             odometerKm = data?.odometerKm, outsideTempC = data?.outsideTempC,
-            guidance = route, media = media), System.currentTimeMillis(), arrow = arrow)
+            guidance = route, media = media, fuelDoorLeft = h7FuelDoorLeft), System.currentTimeMillis(), arrow = arrow)
     }
 
     private fun drawPanoramaGt(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {

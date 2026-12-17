@@ -36,6 +36,7 @@ internal class PanoramicHorizonDashboard(context: Context, useRustMediaGlass: Bo
         val outsideTempC: Float? = null,
         val guidance: Guidance? = null,
         val media: Media? = null,
+        val fuelDoorLeft: Boolean = false,
     )
 
     private val face = runCatching {
@@ -43,6 +44,7 @@ internal class PanoramicHorizonDashboard(context: Context, useRustMediaGlass: Bo
     }.getOrNull() ?: Typeface.create("sans-serif", Typeface.BOLD)
     private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val readoutInkBounds = Rect()
+    private val fuelDoorMarker = FuelDoorMarker()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -157,6 +159,7 @@ internal class PanoramicHorizonDashboard(context: Context, useRustMediaGlass: Bo
         val fuelText = listOfNotNull(percent?.let { "${it.roundToInt()}%" },
             range?.let { "${number.format(it.roundToInt())} km" }).joinToString("  ·  ")
         if (fuelText.isNotEmpty()) {
+            if (frame.fuelDoorLeft) fuelDoorMarker.drawLeftOfPump(canvas, 49f, 321f, 4f, WHITE)
             text(canvas, "Fuel", 49f, 324f, 9f, 30f, SOFT)
             text(canvas, fuelText, 80f, 324f, 13f, 116f, WHITE)
         }

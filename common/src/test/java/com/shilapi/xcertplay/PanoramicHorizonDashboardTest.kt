@@ -138,6 +138,30 @@ class PanoramicHorizonDashboardTest {
         }
     }
 
+    @Test fun h7FuelDoorArrowOnlyChangesPixelsLeftOfTheLiveFuelLabel() {
+        for ((w,h) in sizes()) {
+            fun render(frame: PanoramicHorizonDashboard.Frame) =
+                Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also {
+                    PanoramicHorizonDashboard(app).draw(Canvas(it),w.toFloat(),h.toFloat(),frame,time,zone = utc)
+                }
+            val generic = render(live)
+            val h7 = render(live.copy(fuelDoorLeft = true))
+            val onlyOdo = live.copy(fuelPercent = null, rangeKm = null)
+            val noFuelGeneric = render(onlyOdo)
+            val noFuelH7 = render(onlyOdo.copy(fuelDoorLeft = true))
+            val region = RectF(41f,317f,49f,325f)
+            assertFalse(select(generic,region).contentEquals(select(h7,region)))
+            assertArrayEquals(select(noFuelGeneric,region),select(noFuelH7,region))
+            val s = w / 960
+            val genericPixels = select(generic,RectF(0f,0f,960f,360f))
+            val h7Pixels = select(h7,RectF(0f,0f,960f,360f))
+            for (i in genericPixels.indices) if (genericPixels[i] != h7Pixels[i]) {
+                assertTrue(i % w in 41*s until 49*s && i / w in 317*s until 325*s)
+            }
+            listOf(generic,h7,noFuelGeneric,noFuelH7).forEach(Bitmap::recycle)
+        }
+    }
+
     @Test fun twelveHourClockDoesNotDependOnSystemClockPreference() {
         val dashboard = PanoramicHorizonDashboard(app)
         for ((timestamp,wanted) in listOf("00:05" to "12:05 am","12:05" to "12:05 pm","17:38" to "5:38 pm")) {
