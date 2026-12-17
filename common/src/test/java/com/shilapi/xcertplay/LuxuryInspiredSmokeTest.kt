@@ -64,7 +64,13 @@ class LuxuryInspiredSmokeTest {
                 assertFalse(live.sameAs(idle))
                 val slots=when(id){
                     ClusterThemes.PLATINUM_HORIZON -> with(PlatinumHorizonLayout){listOf(speed,fuel,turn,arrival,mediaArt,mediaText)}
-                    ClusterThemes.NOIR_HORIZON,ClusterThemes.CHROMATIC_NOIR -> with(NoirHorizonLayout){listOf(speed,fuel,nextTurn,arrival,artwork,media)}
+                    ClusterThemes.NOIR_HORIZON -> with(NoirHorizonLayout){listOf(speed,fuel,nextTurn,arrival,artwork,media)}
+                    ClusterThemes.CHROMATIC_NOIR -> with(NoirHorizonLayout) {
+                        listOf(speed,fuel,artwork,media,
+                            PlatinumHorizonLayout.Box(302f,13f,411f,39f),
+                            PlatinumHorizonLayout.Box(549f,13f,781f,39f),
+                            PlatinumHorizonLayout.Box(489f,306f,609f,328f))
+                    }
                     else -> emptyList()
                 }
                 for(b in slots)assertTrue("$id live slot $b", (b.top.toInt()*s until b.bottom.toInt()*s).any{yy->
