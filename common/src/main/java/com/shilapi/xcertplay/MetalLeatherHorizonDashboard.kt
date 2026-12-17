@@ -39,9 +39,14 @@ internal class MetalLeatherHorizonDashboard(
             lineTo(1921f,70f)
             cubicTo(1801f,84f,1650f,100f,1580f,113f)
             cubicTo(1530f,122f,1490f,145f,1463f,179f)
-            lineTo(345f,179f)
-            cubicTo(324f,148f,269f,119f,199f,113f)
-            cubicTo(130f,107f,64f,112f,-1f,116f)
+            // Follow the top of the original silver shoulder, retaining a
+            // narrow dark lip which rejoins the untouched aperture below it.
+            lineTo(400f,179f)
+            lineTo(400f,244f)
+            lineTo(373f,244f)
+            cubicTo(358f,216f,345f,201f,322f,176f)
+            cubicTo(278f,132f,234f,113f,169f,115f)
+            cubicTo(116f,112f,53f,116f,-1f,119f)
             close()
             addRoundRect(25f,14f,394f,101f,9f,9f,Path.Direction.CW)
         }

@@ -72,6 +72,8 @@ class ChromaticArtFirstProofTest {
                 assertEquals("continuous top map at $x,$y",map.getPixel(x,y),active.getPixel(x,y))
             assertNotEquals("original badge stays opaque",map.getPixel(100*s,26*s),active.getPixel(100*s,26*s))
             assertNotEquals("right shoulder is still opaque",map.getPixel(850*s,100*s),active.getPixel(850*s,100*s))
+            assertEquals("map replaces the wide matte above the left shoulder",map.getPixel(150*s,73*s),active.getPixel(150*s,73*s))
+            assertTrue("the adjacent silver highlight is retained",Color.red(active.getPixel(150*s,84*s))>100)
             assertTrue("DiConnect ETA stays live",(303*s until 329*s).any { y ->
                 (373*s until 489*s).any { x -> active.getPixel(x,y)!=idle.getPixel(x,y) }
             })
