@@ -59,11 +59,10 @@ internal class MetalLeatherHorizonDashboard(
     }
     private val chromaticManeuver = PlatinumHorizonLayout.Box(301f,12f,412f,40f)
     private val chromaticStreet = PlatinumHorizonLayout.Box(548f,12f,782f,40f)
-    // A separate ribbon whose centreline follows the lower-right stitched curve.
+    // Straight along the direction of the marked edge; no bending of the text or bar.
     private val chromaticArrivalPath = Path().apply {
-        moveTo(656f,262f)
-        cubicTo(662f,243f,665f,223f,673f,204f)
-        cubicTo(680f,184f,692f,166f,697f,140f)
+        moveTo(658f,254f)
+        lineTo(695f,146f)
     }
     private val chromaticArrivalLength = android.graphics.PathMeasure(chromaticArrivalPath,false).length
     private val chromaticArrivalFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
