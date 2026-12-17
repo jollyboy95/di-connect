@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1920 720" width="1920" height="720">
+<defs>
+ <path id="panel" d="M1622 0H1920V720H1097C1218 650 1276 541 1312 441C1371 281 1450 132 1622 0Z"/>
+ <linearGradient id="leather" x2=".72" y2="1"><stop stop-color="#343437"/><stop offset=".46" stop-color="#171719"/><stop offset="1" stop-color="#0c0c0d"/></linearGradient>
+ <radialGradient id="puff"><stop stop-color="#66686a" stop-opacity=".19"/><stop offset=".76" stop-color="#3e4042" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".24"/></radialGradient>
+ <pattern id="quilt" height="108" width="108" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+  <rect width="108" height="108" rx="6" fill="url(#puff)"/>
+  <path d="M0 1H108M1 0V108" stroke="#000" stroke-opacity=".65" stroke-width="2"/>
+  <path d="M0 4H108M4 0V108" stroke="#848487" stroke-opacity=".33" stroke-width="1" stroke-dasharray="1.5 3"/>
+ </pattern>
+ <radialGradient id="matte"><stop offset=".6" stop-color="#101012"/><stop offset="1" stop-color="#101012" stop-opacity="0"/></radialGradient>
+ <linearGradient id="gold" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#62462c"/><stop offset=".17" stop-color="#b6925f"/><stop offset=".47" stop-color="#fff0c9"/><stop offset=".7" stop-color="#9a7750"/><stop offset=".91" stop-color="#e5cb9c"/><stop offset="1" stop-color="#6f5335"/></linearGradient>
+</defs>
+<use xlink:href="#panel" fill="url(#leather)"/>
+<use xlink:href="#panel" fill="url(#quilt)"/>
+<ellipse cx="1700" cy="410" rx="245" ry="245" fill="url(#matte)"/>
+<path d="M1622 0C1450 132 1371 281 1312 441C1276 541 1218 650 1097 720" fill="none" stroke="#382c21" stroke-width="8"/>
+<path d="M1622 0C1450 132 1371 281 1312 441C1276 541 1218 650 1097 720" fill="none" stroke="url(#gold)" stroke-width="4"/>
+<path d="M1614 0C1453 122 1371 263 1305 430C1260 544 1184 626 998 720" fill="none" stroke="url(#gold)" opacity=".57" stroke-width="2"/>
+<path d="M1453 485H1860" stroke="#ab9373" stroke-opacity=".42"/>
+</svg>

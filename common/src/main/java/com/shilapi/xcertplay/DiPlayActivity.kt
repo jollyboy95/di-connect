@@ -7079,7 +7079,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             // Use the same compatibility filter for search and favourites as for category browsing.
             // A variant result gets its own preview, even if it normally appears as a swatch.
             searching -> families.flatten()
-                .filter { it.name.contains(themesQuery, ignoreCase = true) }.map { listOf(it) }
+                .filter { ClusterDesignerGallery.matches(it, themesQuery) }.map { listOf(it) }
             themesFavouritesOnly -> families.flatten().filter { it.id in favourites }.map { listOf(it) }
             else -> families.filter { it.first().category == shown }
         }
@@ -7239,6 +7239,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun themeCategoryName(category: ThemeCategory) = when (category) {
         ThemeCategory.EVERYDAY -> R.string.di_connect_theme_category_everyday
         ThemeCategory.TECH -> R.string.di_connect_theme_category_tech
+        ThemeCategory.LUXURY_INSPIRED -> R.string.di_connect_theme_category_luxury_inspired
         ThemeCategory.LUXURY -> R.string.di_connect_theme_category_luxury
         ThemeCategory.SPORT -> R.string.di_connect_theme_category_sport
         ThemeCategory.NIGHT -> R.string.di_connect_theme_category_night
@@ -7266,7 +7267,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             isFocusable = true
             isSelected = selected
             foreground = focusRing((layoutCornerRadius() * 1.35f / resources.displayMetrics.density).roundToInt())
-            contentDescription = theme.name
+            contentDescription = ClusterDesignerGallery.accessibilityLabel(theme)
             setOnClickListener { chooseTheme(theme, connection) }
         }
         val conceptArt = ClusterThemeGalleryArtwork.drawableFor(theme.id, connection)
@@ -7331,7 +7332,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         card.addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(column().apply {
-                addView(label(theme.name, 17, TEXT, true))
+                val designer = ClusterDesignerGallery.designer(theme)
+                addView(label(designer?.displayName ?: theme.name, 17, TEXT, true))
+                if (designer != null) addView(label(theme.name, 14, MUTED, false))
                 if (conceptArt != null) addView(label(getString(R.string.di_connect_theme_concept_art), 13, MUTED, false))
                 if (selected) addView(label(getString(R.string.di_connect_theme_in_use), 14, ACCENT, true))
             }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -7345,8 +7348,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 if (i > 0) swatches.addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
                 val current = variant.id == theme.id
                 val accent = variant.accent or 0xFF000000.toInt()
+                val namedStyle = ClusterDesignerGallery.designer(variant) != null
                 val swatch = android.widget.TextView(this).apply {
-                    text = "${i + 1}"
+                    text = if (namedStyle) variant.name else "${i + 1}"
+                    if (namedStyle) setPadding(dp(12),0,dp(12),0)
                     gravity = Gravity.CENTER
                     textSize = 15f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -7365,7 +7370,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     setOnClickListener { chooseTheme(variant, connection) }
                 }
                 if (current) selectedSwatch = swatch
-                swatches.addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)))
+                swatches.addView(swatch, LinearLayout.LayoutParams(if (namedStyle) -2 else dp(48), dp(48)))
             }
             card.addView(themeOptionStrip(swatches, selectedSwatch),
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })

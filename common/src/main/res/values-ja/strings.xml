@@ -1141,6 +1141,7 @@
     <string name="di_connect_theme_category_everyday">デイリー</string>
     <string name="di_connect_theme_category_tech">テック風</string>
     <string name="di_connect_theme_category_luxury">高級車風</string>
+    <string name="di_connect_theme_category_luxury_inspired">ラグジュアリー風</string>
     <string name="di_connect_theme_category_sport">スポーツ</string>
     <string name="di_connect_theme_category_night">ナイト</string>
     <string name="di_connect_theme_category_signature">シグネチャー</string>

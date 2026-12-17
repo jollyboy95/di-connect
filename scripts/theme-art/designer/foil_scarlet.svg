@@ -1,0 +1,28 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 720" width="1920" height="720">
+<defs>
+  <path id="hull" d="M0 17H471C388 45 283 104 307 170C335 247 493 459 663 675H0Z"/>
+  <linearGradient id="steel" x2=".78" y2=".83">
+    <stop stop-color="#a8acb0"/><stop offset=".14" stop-color="#f6f8f9"/>
+    <stop offset=".22" stop-color="#888d93"/><stop offset=".38" stop-color="#282a2d"/>
+    <stop offset=".59" stop-color="#222426"/><stop offset=".79" stop-color="#393b3e"/>
+    <stop offset="1" stop-color="#161719"/>
+  </linearGradient>
+  <linearGradient id="rim" x2=".6" y2=".92">
+    <stop stop-color="#440007"/><stop offset=".27" stop-color="#fb2336"/>
+    <stop offset=".42" stop-color="#810513"/><stop offset=".71" stop-color="#db1021"/>
+    <stop offset="1" stop-color="#570810"/>
+  </linearGradient>
+  <linearGradient id="rail" x2=".1" y2="1"><stop stop-color="#505458"/><stop offset=".4" stop-color="#2d3033"/><stop offset="1" stop-color="#141619"/></linearGradient>
+  <pattern id="brush" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(46)">
+    <path d="M0 0V4M2 0V4" stroke="#fff" stroke-width=".7" opacity=".13"/>
+  </pattern>
+</defs>
+<!-- The provider map, glyphs, and optional private badge are separate layers. -->
+<path fill="url(#rim)" d="M0 17H524C418 46 325 103 344 170C372 244 498 464 663 675H0Z"/>
+<use xlink:href="#hull" fill="url(#steel)"/>
+<use xlink:href="#hull" fill="url(#brush)" opacity=".38"/>
+<path d="M471 17C388 45 283 104 307 170C335 247 493 459 663 675" fill="none" stroke="#fbfdff" stroke-opacity=".75" stroke-width="2"/>
+<path d="M839 644C891 629 893 540 948 530H1919V644Z" fill="url(#rail)" stroke="#9c9fa3" stroke-width="1"/>
+<path d="M839 644C891 629 893 540 948 530H971C918 544 918 632 863 644Z" fill="url(#rim)"/>
+<path d="M72 490H436" stroke="#dddfe1" stroke-opacity=".42"/>
+</svg>

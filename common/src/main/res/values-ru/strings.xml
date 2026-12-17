@@ -1025,6 +1025,7 @@
     <string name="di_connect_theme_category_everyday">На каждый день</string>
     <string name="di_connect_theme_category_tech">В стиле гаджетов</string>
     <string name="di_connect_theme_category_luxury">В стиле премиум-авто</string>
+    <string name="di_connect_theme_category_luxury_inspired">Вдохновлено роскошью</string>
     <string name="di_connect_theme_category_sport">Спорт</string>
     <string name="di_connect_theme_category_night">Ночь</string>
     <string name="di_connect_theme_category_signature">Фирменные</string>
