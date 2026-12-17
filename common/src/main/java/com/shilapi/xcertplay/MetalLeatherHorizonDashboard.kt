@@ -58,9 +58,18 @@ internal class MetalLeatherHorizonDashboard(
     }
     private val chromaticManeuver = PlatinumHorizonLayout.Box(301f,12f,412f,40f)
     private val chromaticStreet = PlatinumHorizonLayout.Box(548f,12f,782f,40f)
-    // Just inside the stitched aperture, above the lower map-credit pocket.
-    private val chromaticArrival = PlatinumHorizonLayout.Box(618f,231f,706f,253f)
-    private val chromaticArrivalSlope = -53f
+    // A separate ribbon whose centreline follows the lower-right stitched curve.
+    private val chromaticArrivalPath = Path().apply {
+        moveTo(646f,308f)
+        cubicTo(663f,286f,681f,250f,692f,222f)
+    }
+    private val chromaticArrivalLength = android.graphics.PathMeasure(chromaticArrivalPath,false).length
+    private val chromaticArrivalFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color=0xef171b22.toInt(); style=Paint.Style.STROKE; strokeWidth=19f; strokeCap=Paint.Cap.ROUND
+    }
+    private val chromaticArrivalRim = Paint(chromaticArrivalFill).apply {
+        color=0xff8c755c.toInt(); strokeWidth=20.5f
+    }
     private val chromaticNavEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color=0xff8c755c.toInt(); style=Paint.Style.STROKE; strokeWidth=.7f
     }
@@ -180,18 +189,15 @@ internal class MetalLeatherHorizonDashboard(
                 }
             }
             nav.trip?.let {
-                val eta=if(exact) chromaticArrival else if(noir)n.arrival else a.arrival
                 if (exact) {
-                    val etaSave=c.save()
-                    c.rotate(chromaticArrivalSlope,(eta.left+eta.right)/2f,(eta.top+eta.bottom)/2f)
-                    chromaticNavFrame(c,eta,6f)
-                    val label = TextUtils.ellipsize(it,ink.apply {
-                        textSize=12f; color=bright; typeface=Typeface.DEFAULT
-                    },eta.right-eta.left-12f,TextUtils.TruncateAt.END).toString()
-                    val x=(eta.left+eta.right-ink.measureText(label))/2f
-                    c.drawText(label,x,eta.top+15f,ink)
-                    c.restoreToCount(etaSave)
+                    c.drawPath(chromaticArrivalPath,chromaticArrivalRim)
+                    c.drawPath(chromaticArrivalPath,chromaticArrivalFill)
+                    ink.textSize=12f; ink.color=bright; ink.typeface=Typeface.DEFAULT
+                    val label = TextUtils.ellipsize(it,ink,chromaticArrivalLength-10f,TextUtils.TruncateAt.END).toString()
+                    val offset=(chromaticArrivalLength-ink.measureText(label))/2f
+                    c.drawTextOnPath(label,chromaticArrivalPath,offset,4f,ink)
                 } else {
+                    val eta=if(noir)n.arrival else a.arrival
                     fill(c,eta,7f)
                     text(c,it,eta.copy(left=eta.left+8f,right=eta.right-7f),eta.top+19f,13f)
                 }

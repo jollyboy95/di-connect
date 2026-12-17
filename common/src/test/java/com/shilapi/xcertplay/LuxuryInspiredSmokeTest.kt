@@ -69,7 +69,7 @@ class LuxuryInspiredSmokeTest {
                         listOf(speed,fuel,artwork,media,
                             PlatinumHorizonLayout.Box(302f,13f,411f,39f),
                             PlatinumHorizonLayout.Box(549f,13f,781f,39f),
-                            PlatinumHorizonLayout.Box(654f,235f,670f,250f))
+                            PlatinumHorizonLayout.Box(664f,258f,678f,273f))
                     }
                     else -> emptyList()
                 }
