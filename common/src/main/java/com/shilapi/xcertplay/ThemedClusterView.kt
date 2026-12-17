@@ -1943,7 +1943,9 @@ internal class ThemedClusterView(
             noirCalfskin = if (theme.layout == ClusterTheme.Layout.NOIR_HORIZON)
                 android.graphics.BitmapFactory.decodeResource(resources, R.drawable.noir_calfskin) else null,
             exactChromaticArt = if (theme.id == ClusterThemes.CHROMATIC_NOIR)
-                android.graphics.BitmapFactory.decodeResource(resources, R.drawable.private_chromatic_art) else null)
+                android.graphics.BitmapFactory.decodeResource(resources, R.drawable.private_chromatic_art) else null,
+            chromaticRoseInlay = if (theme.id == ClusterThemes.CHROMATIC_NOIR)
+                android.graphics.BitmapFactory.decodeResource(resources, R.drawable.chromatic_rose_inlay) else null)
     }
 
     private val mapApertureRecess by lazy { MapApertureRecess() }

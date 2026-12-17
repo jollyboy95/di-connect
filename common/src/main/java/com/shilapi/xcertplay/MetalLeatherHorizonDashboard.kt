@@ -22,6 +22,7 @@ internal class MetalLeatherHorizonDashboard(
     private val fuelDoorLeft: Boolean=false,
     private val noirCalfskin: Bitmap? = null,
     private val exactChromaticArt: Bitmap? = null,
+    private val chromaticRoseInlay: Bitmap? = null,
 ) {
     private val a=PlatinumHorizonLayout
     private val n=NoirHorizonLayout
@@ -56,6 +57,27 @@ internal class MetalLeatherHorizonDashboard(
             shader=BitmapShader(requireNotNull(exactChromaticArt),Shader.TileMode.CLAMP,Shader.TileMode.CLAMP)
         }
     }
+    private val chromaticManeuver = PlatinumHorizonLayout.Box(301f,12f,412f,40f)
+    private val chromaticStreet = PlatinumHorizonLayout.Box(548f,12f,782f,40f)
+    // Straight along the direction of the marked edge; no bending of the text or bar.
+    private val chromaticArrivalPath = Path().apply {
+        moveTo(658f,254f)
+        lineTo(695f,146f)
+    }
+    private val chromaticArrivalLength = android.graphics.PathMeasure(chromaticArrivalPath,false).length
+    private val chromaticArrivalFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color=0xef171b22.toInt(); style=Paint.Style.STROKE; strokeWidth=18f; strokeCap=Paint.Cap.ROUND
+    }
+    private val chromaticArrivalRim = Paint(chromaticArrivalFill).apply {
+        color=0xff8c755c.toInt(); strokeWidth=19.5f
+    }
+    private val chromaticNavEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color=0xff8c755c.toInt(); style=Paint.Style.STROKE; strokeWidth=.7f
+    }
+    private val chromaticNavInlay = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color=0xffb99c79.toInt(); strokeWidth=.8f
+    }
+    private val chromaticInlaySlot=RectF(1746f,195f,1804f,252f)
     private val chromaticCoverClip=android.graphics.Path()
     private val chromaticClockDivider=Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color=0xff55575a.toInt(); strokeWidth=.85f
@@ -91,6 +113,7 @@ internal class MetalLeatherHorizonDashboard(
             val layer=c.save()
             c.scale(w/1920f,h/720f)
             c.drawPath(chromaticArtContour,chromaticArtPaint)
+            chromaticRoseInlay?.takeUnless { it.isRecycled }?.let { c.drawBitmap(it,null,chromaticInlaySlot,photo) }
             c.restoreToCount(layer)
         } else if(noir) noirMaterial.draw(c,w,h,noirFinish) else aluminiumMaterial.draw(c,w,h)
         val zone=TimeZone.getDefault()
@@ -135,19 +158,52 @@ internal class MetalLeatherHorizonDashboard(
             }
         } else text(c,listOfNotNull(time,temp).joinToString(" · "),timeBox,timeBox.bottom-4f,12f,quiet,fit=true)
         frame.guidance?.let { nav ->
-            val turn=if(noir)n.nextTurn else a.turn
-            val label=listOfNotNull(nav.distance,nav.road).joinToString(" · ")
-            if(label.isNotBlank() || arrow!=null){
-                fill(c,turn,9f)
-                val left=if(arrow!=null) {
-                    slot.set(turn.left+10f,turn.top+8f,turn.left+30f,turn.bottom-8f)
-                    arrow(c,slot); turn.left+38f
-                } else turn.left+12f
-                text(c,label,turn.copy(left=left,right=turn.right-9f),turn.top+24f,15f,bold=true)
+            if (exact) {
+                val move=nav.distance?.takeIf { it.isNotBlank() }
+                val road=nav.road?.takeIf { it.isNotBlank() }
+                if (move != null || arrow != null) {
+                    val b=chromaticManeuver
+                    chromaticNavFrame(c,b,7f)
+                    if (arrow != null) {
+                        slot.set(b.left+9f,b.top+5f,b.left+27f,b.bottom-5f)
+                        arrow(c,slot)
+                    }
+                    if (move != null) {
+                        if (arrow != null) c.drawLine(b.left+31f,b.top+6f,b.left+31f,b.bottom-6f,chromaticNavInlay)
+                        text(c,move,b.copy(left=b.left+(if(arrow!=null)39f else 11f),right=b.right-8f),
+                            b.top+19f,14f,fit=true)
+                    }
+                }
+                if (road != null) {
+                    val b=chromaticStreet
+                    chromaticNavFrame(c,b,7f)
+                    text(c,road,b.copy(left=b.left+11f,right=b.right-10f),b.top+19f,14f,fit=true)
+                }
+            } else {
+                val turn=if(noir)n.nextTurn else a.turn
+                val label=listOfNotNull(nav.distance,nav.road).joinToString(" · ")
+                if(label.isNotBlank() || arrow!=null){
+                    fill(c,turn,9f)
+                    val left=if(arrow!=null) {
+                        slot.set(turn.left+10f,turn.top+8f,turn.left+30f,turn.bottom-8f)
+                        arrow(c,slot); turn.left+38f
+                    } else turn.left+12f
+                    text(c,label,turn.copy(left=left,right=turn.right-9f),turn.top+24f,15f,bold=true)
+                }
             }
             nav.trip?.let {
-                val eta=if(noir)n.arrival else a.arrival
-                fill(c,eta,7f); text(c,it,eta.copy(left=eta.left+8f,right=eta.right-7f),eta.top+19f,13f)
+                if (exact) {
+                    c.drawPath(chromaticArrivalPath,chromaticArrivalRim)
+                    c.drawPath(chromaticArrivalPath,chromaticArrivalFill)
+                    ink.textSize=12f; ink.color=bright; ink.typeface=Typeface.DEFAULT
+                    val label = TextUtils.ellipsize(it,ink,chromaticArrivalLength-10f,TextUtils.TruncateAt.END).toString()
+                    val offset=(chromaticArrivalLength-ink.measureText(label))/2f
+                    c.drawTextOnPath(label,chromaticArrivalPath,offset,4f,ink)
+                } else {
+                    val eta=if(noir)n.arrival else a.arrival
+                    fill(c,eta,7f)
+                    text(c,it,eta.copy(left=eta.left+8f,right=eta.right-7f),eta.top+19f,13f)
+                }
             }
         }
         frame.media?.let { media ->
@@ -176,6 +232,12 @@ internal class MetalLeatherHorizonDashboard(
             }
         }
         c.restoreToCount(save)
+    }
+
+    private fun chromaticNavFrame(c:Canvas,b:PlatinumHorizonLayout.Box,r:Float){
+        slot.set(b.left,b.top,b.right,b.bottom)
+        c.drawRoundRect(slot,r,r,backing)
+        c.drawRoundRect(slot,r,r,chromaticNavEdge)
     }
 
     private fun fill(c:Canvas,b:PlatinumHorizonLayout.Box,r:Float){
