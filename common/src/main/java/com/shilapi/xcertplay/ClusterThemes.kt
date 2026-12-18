@@ -157,7 +157,10 @@ internal data class ClusterTheme(
             DiConnectViews.MapWindow(it.left/PlatinumHorizonLayout.W,it.right/PlatinumHorizonLayout.W,
                 it.top/PlatinumHorizonLayout.H,it.bottom/PlatinumHorizonLayout.H)
         }
-        val JADE_CANOPY_WINDOW = DiConnectViews.MapWindow(0f,1f,.114f,.85f)
+        // One live picture extends behind the approved glass. The carved opening is
+        // decorative alpha, not a crop or a replacement for the provider's credit.
+        val JADE_CANOPY_WINDOW = DiConnectViews.MapWindow(132f/960f,758f/960f,48f/360f,330f/360f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left=15,top=20,right=9,bottom=15))
         val PANORAMA_GT_WINDOW = DiConnectViews.MapWindow(.009f, .992f, .102f, .680f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 6, top = 15, right = 15, bottom = 15))
         val RALLY_WORKS_WINDOW = DiConnectViews.MapWindow(.006f, .658f, .167f, .828f,

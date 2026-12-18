@@ -26,8 +26,8 @@ class JadeCanopyDashboardTest {
         assertTrue(theme.availableFor(ClusterConnection.ANDROID_AUTO))
         assertFalse(theme.availableFor(ClusterConnection.CARPLAY))
         assertTrue(theme.projectionWindow.valid)
-        assertEquals(0f, theme.projectionWindow.left, 0f)
-        assertEquals(1f, theme.projectionWindow.right, 0f)
+        assertEquals(132f/960f, theme.projectionWindow.left, 0f)
+        assertEquals(758f/960f, theme.projectionWindow.right, 0f)
         val baseline = Color.rgb(20,84,131)
         for (w in listOf(960, 1920)) {
             val h = w*3/8
@@ -54,12 +54,25 @@ class JadeCanopyDashboardTest {
                     }
                 }
             val scale = w/960
+            val plate = android.graphics.BitmapFactory.decodeResource(app.resources,
+                com.shilapi.xcertplay.host.R.drawable.cluster_jade_canopy)
+            val edge = theme.projectionWindow.pixels(1920,720)
+            for (x in edge.left..edge.right) {
+                assertEquals("top texture edge",255,Color.alpha(plate.getPixel(x,edge.top)))
+                assertEquals("bottom texture edge",255,Color.alpha(plate.getPixel(x,edge.bottom-1)))
+            }
+            for (y in edge.top..edge.bottom) {
+                assertEquals("left texture edge",255,Color.alpha(plate.getPixel(edge.left,y)))
+                assertEquals("right texture edge",255,Color.alpha(plate.getPixel(edge.right-1,y)))
+            }
+            assertEquals("no detached opening below the media pane",255,Color.alpha(plate.getPixel(1750,598)))
+            plate.recycle()
             val active = render(true,true)
             val idle = render(false,true)
             val mapOnly = render(false,true,false)
             val neutral = render(true,false)
             val idleNeutral = render(false,false)
-            for (box in listOf(intArrayOf(483,114,716,292),intArrayOf(813,290,954,306))) {
+            for (box in listOf(intArrayOf(330,123,676,269),intArrayOf(641,269,705,290))) {
                 for (y in box[1]*scale until box[3]*scale)
                     for (x in box[0]*scale until box[2]*scale)
                         assertEquals("Provider pixel $x,$y @ $w", mapOnly.getPixel(x,y),active.getPixel(x,y))
