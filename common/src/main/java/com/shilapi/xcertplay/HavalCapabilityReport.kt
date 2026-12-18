@@ -37,6 +37,7 @@ internal object HavalCapabilityReport {
         appendLine("Connection and startup timeline")
         appendLine("Service started, peer link, handshake and read-loop request are separate observations.")
         appendLine("TCP does not identify the car hotspot or its band. A read-loop request does not prove a video frame.")
+        appendLine("Wireless CarPlay TCP accepted and session active do not prove phone association or video display.")
         appendLine("An unobserved stage is unknown, not a failure.")
         append(timeline.report())
     }

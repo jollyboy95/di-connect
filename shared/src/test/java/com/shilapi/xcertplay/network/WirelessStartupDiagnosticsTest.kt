@@ -8,6 +8,37 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WirelessStartupDiagnosticsTest {
+    @Test fun typedMilestonesArePositiveOnlyOncePerObserverAndNeverAfterClose() {
+        val events = mutableListOf<WirelessStartupDiagnostics.Milestone>()
+        val first = WirelessStartupDiagnostics({ "" }, {}, onMilestone = { events.add(it) })
+        first.controlProgress("iap2 tx=0x4301 carplay-start-session")
+        assertTrue("A request alone proves neither stage", events.isEmpty())
+        first.connectionAccepted()
+        first.connectionAccepted()
+        first.sessionActive()
+        first.sessionActive()
+        first.close()
+        val closed = WirelessStartupDiagnostics({ "" }, {}, onMilestone = { events.add(it) })
+        closed.close()
+        closed.connectionAccepted()
+        closed.sessionActive()
+        assertEquals(listOf(WirelessStartupDiagnostics.Milestone.TCP_ACCEPTED,
+            WirelessStartupDiagnostics.Milestone.SESSION_ACTIVE), events)
+        val replacement = WirelessStartupDiagnostics({ "" }, {}, onMilestone = { events.add(it) })
+        replacement.connectionAccepted()
+        replacement.close()
+        assertEquals(listOf(WirelessStartupDiagnostics.Milestone.TCP_ACCEPTED,
+            WirelessStartupDiagnostics.Milestone.SESSION_ACTIVE,
+            WirelessStartupDiagnostics.Milestone.TCP_ACCEPTED), events)
+    }
+
+    @Test fun milestoneObserverCannotInterruptStartup() {
+        val diagnostics = WirelessStartupDiagnostics({ "" }, {}, onMilestone = { error("observer failure") })
+        diagnostics.connectionAccepted()
+        diagnostics.sessionActive()
+        assertTrue(diagnostics.summary().contains("tcpAccepted=1 sessionActive=true"))
+        diagnostics.close()
+    }
     @Test fun observerExportsSummaryAndAllFourSnapshotLinesSeparately() {
         val sampled = CountDownLatch(4)
         val logs = java.util.concurrent.CopyOnWriteArrayList<String>()

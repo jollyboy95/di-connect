@@ -35,3 +35,7 @@ See the full [competitor and branch audit](COMPETITOR-AUDIT.md) and [progress re
 - Confirm Isar Drive's new odometer line clears its power scale and optional media. Confirm both Woodland palettes keep their odometer on the left and leave the live map, lower-right provider area and factory zones unchanged.
 - No new vehicle signals are needed. A missing odometer remains absent; take the value from the validated display snapshot. Protect the existing fuel, range, music and factory guidance displays.
 - Android Auto HUD compact arrival layout is already covered by the existing no-kilometres regression on the signed baseline. No additional HUD implementation is needed for that issue.
+
+## Wireless CarPlay milestone semantics
+
+In the development timeline, `CARPLAY_WIRELESS TCP_ACCEPTED` identifies accepted transport and `SESSION_ACTIVE` identifies an active CarPlay protocol session. They are not proof of hotspot association, operating band, or an on-screen frame. Without a positive observation, leave the stage unknown. When a safe test build is available, compare Auto and manual 5 GHz while parked, without saving identifiers or collecting credentials.

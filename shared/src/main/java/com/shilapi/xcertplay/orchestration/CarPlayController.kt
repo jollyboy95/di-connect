@@ -61,6 +61,7 @@ import com.shilapi.xcertplay.network.WirelessReceiveDiagnostics
 import com.shilapi.xcertplay.network.WirelessStartupPolicy
 import com.shilapi.xcertplay.network.WirelessStartupException
 import com.shilapi.xcertplay.network.WirelessStartupFailure
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline
 import com.shilapi.xcertplay.network.WirelessStartupDiagnostics
 import com.shilapi.xcertplay.transport.BlockingDuplexByteStream
 import com.shilapi.xcertplay.transport.BluetoothLinkCheck
@@ -1363,6 +1364,17 @@ class CarPlayController(
                         receiveDiagnostics.snapshot()
                 },
                 log = { message -> if (!isStaleWirelessRun(generation)) debugLog(message) },
+                onMilestone = { milestone ->
+                    if (!isStaleWirelessRun(generation)) {
+                        ConnectionTimeline.current.record(
+                            ConnectionTimeline.Source.CARPLAY_WIRELESS,
+                            when (milestone) {
+                                WirelessStartupDiagnostics.Milestone.TCP_ACCEPTED -> ConnectionTimeline.State.TCP_ACCEPTED
+                                WirelessStartupDiagnostics.Milestone.SESSION_ACTIVE -> ConnectionTimeline.State.SESSION_ACTIVE
+                            },
+                        )
+                    }
+                },
             )
             wirelessDiagnostics = diagnostics
             onStatus(
@@ -1409,7 +1421,7 @@ class CarPlayController(
                         identity = identity,
                         pairings = pairings,
                         mfi = mfi,
-                        listener = wirelessSessionListener(generation, watchdog),
+                        listener = wirelessSessionListener(generation, watchdog, diagnostics),
                         listenerIdentity = watchdog.listener,
                         media = media,
                         additionalBindAddresses = hotspotInfo.hostAddresses.filter { it != hostAddress },
@@ -1703,13 +1715,17 @@ class CarPlayController(
         }
     }
 
-    private fun wirelessSessionListener(generation: Int, watchdog: FirstTcpWatchdog): AirPlaySessionListener =
+    private fun wirelessSessionListener(
+        generation: Int,
+        watchdog: FirstTcpWatchdog,
+        diagnostics: WirelessStartupDiagnostics,
+    ): AirPlaySessionListener =
         object : AirPlaySessionListener by sessionListener {
             private var reportedFrameSession: AirPlaySession? = null
 
             override fun onTcpAccepted(event: AirPlayTcpAccepted) {
                 if (isStaleWirelessRun(generation)) return
-                if (watchdog.accepted(event)) wirelessDiagnostics?.connectionAccepted()
+                if (watchdog.accepted(event)) diagnostics.connectionAccepted()
             }
 
             override fun onTransportError(message: String) {
@@ -1720,10 +1736,8 @@ class CarPlayController(
 
             override fun onSessionActive(session: AirPlaySession) {
                 if (isStaleWirelessRun(generation) || !watchdog.sessionEstablished()) return
-                wirelessDiagnostics?.let {
-                    it.sessionActive()
-                    it.close()
-                }
+                diagnostics.sessionActive()
+                diagnostics.close()
                 wirelessConnectionProof.activate(generation, session)
                 // Keep wirelessActiveReported false until maybeCompleteWirelessHandoff() closes
                 // the Bluetooth bootstrap after the tunneled iAP2 channel is ready.

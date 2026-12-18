@@ -297,3 +297,7 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
 - Keep r30146191’s corrected Isar media width. Check both projection render paths, both dashboard sizes, present and missing values, no fabricated live readouts, and the existing protected zones before normal signed preview. Software captures do not verify an actual H7.
 
 - The cross-projection matrix reproduced an existing Isar CarPlay turn card over the kW and odometer. Use the existing Isar centre-map slot under the gear notch for this theme only, with pixel checks to protect the readouts and ensure guidance still draws. Android Auto and all map framing are unchanged.
+
+## Wireless CarPlay evidence follow-up (19 Dec)
+
+Development candidate exposes only positively observed TCP acceptance and active protocol session through the bounded timeline, from the existing generation-guarded startup observer. No polling, transport, credentials or pairing changes. H7 hardware, phone association, radio band and visible picture remain unverified.
