@@ -7018,12 +7018,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             galleryWidth >= 545f -> 2
             else -> 1
         }
-        // Group finishes within the category people use to browse them.
+        // Keep established design families, with separate category placement for Neon Ribbon.
         val available = ClusterThemes.availableFor(connection).filter { it.id != "split-test" }
         val families = available.groupBy(ClusterThemeFamilies::key).values
         val categoryFamilies = ClusterThemeFamilies.browseByCategory(available)
         val categories = ThemeCategory.entries.filter { it in categoryFamilies }
-        val selectedFamilyCategory = available.firstOrNull { it.id == selected.id }?.category
+        val selectedFamilyCategory = categoryFamilies.entries.firstOrNull { (_, tiles) ->
+            tiles.any { family -> family.any { it.id == selected.id } }
+        }?.key
         val shown = themesCategory?.takeIf { it in categories }
             ?: selectedFamilyCategory ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
         val favourites = ClusterThemeStore.favourites(this)

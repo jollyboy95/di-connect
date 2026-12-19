@@ -583,11 +583,10 @@ internal object ClusterThemeFamilies {
         "forest", "candy-deck", "glacier", "midnight-dials", "racing-green", "lava", "sunset-orbit"
     )
 
-    /** A shared renderer must not move a finish out of its own category. */
+    /** Neon Ribbon is a Night entry, not a Sport swatch. Other established families stay intact. */
     fun browseByCategory(themes: List<ClusterTheme>): Map<ThemeCategory, List<List<ClusterTheme>>> =
-        themes.groupBy { it.category }.mapValues { (_, sameCategory) ->
-            sameCategory.groupBy(::key).values.toList()
-        }
+        themes.groupBy { if (it.id == "neon-ribbon") listOf(key(it), it.category) else key(it) }
+            .values.groupBy { it.first().category }
 
     fun key(theme: ClusterTheme): Any {
         ClusterDesignerGallery.designer(theme)?.let { return it }

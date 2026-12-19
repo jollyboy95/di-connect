@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE)
 class ClusterThemeFamilyTest {
-    @Test fun categoryBrowsingRetainsSameCategoryFinishesAndKeepsCrossCategoryStylesReachable() {
+    @Test fun categoryBrowsingKeepsNeonRibbonUnderNightWithoutRegroupingOtherFinishes() {
         val themes = ClusterThemes.builtIn
         for (connection in ClusterConnection.entries) {
             val available = themes.filter { it.availableFor(connection) }
@@ -25,6 +25,8 @@ class ClusterThemeFamilyTest {
             assertEquals(listOf("vector", "solar"), family(ThemeCategory.TECH, "vector").map { it.id })
             assertEquals(listOf("ribbon"), family(ThemeCategory.SPORT, "ribbon").map { it.id })
             assertEquals(listOf("neon-ribbon"), family(ThemeCategory.NIGHT, "neon-ribbon").map { it.id })
+            assertEquals(listOf("grand-tourer", "twin-turbo", "midnight-sapphire").toSet(),
+                family(ThemeCategory.LUXURY, "midnight-sapphire").map { it.id }.toSet())
             if (connection == ClusterConnection.ANDROID_AUTO) {
                 assertEquals(3, family(ThemeCategory.LUXURY_INSPIRED, ClusterThemes.CHROMATIC_NOIR).size)
             } else {
