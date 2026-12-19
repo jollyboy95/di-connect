@@ -583,6 +583,12 @@ internal object ClusterThemeFamilies {
         "forest", "candy-deck", "glacier", "midnight-dials", "racing-green", "lava", "sunset-orbit"
     )
 
+    /** A shared renderer must not move a finish out of its own category. */
+    fun browseByCategory(themes: List<ClusterTheme>): Map<ThemeCategory, List<List<ClusterTheme>>> =
+        themes.groupBy { it.category }.mapValues { (_, sameCategory) ->
+            sameCategory.groupBy(::key).values.toList()
+        }
+
     fun key(theme: ClusterTheme): Any {
         ClusterDesignerGallery.designer(theme)?.let { return it }
         val rawPackId = theme.id.takeIf { it.startsWith(ThemePacks.ID_PREFIX) }

@@ -11,6 +11,28 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], manifest = Config.NONE)
 class ClusterThemeFamilyTest {
+    @Test fun categoryBrowsingRetainsSameCategoryFinishesAndKeepsCrossCategoryStylesReachable() {
+        val themes = ClusterThemes.builtIn
+        for (connection in ClusterConnection.entries) {
+            val available = themes.filter { it.availableFor(connection) }
+            val categories = ClusterThemeFamilies.browseByCategory(available)
+            assertEquals(available.map { it.id }.sorted(),
+                categories.values.flatten().flatten().map { it.id }.sorted())
+            fun family(category: ThemeCategory, id: String) =
+                categories.getValue(category).single { variants -> variants.any { it.id == id } }
+            assertEquals(listOf("horizon", "coastline", "eucalypt-tour"),
+                family(ThemeCategory.EVERYDAY, "horizon").map { it.id })
+            assertEquals(listOf("vector", "solar"), family(ThemeCategory.TECH, "vector").map { it.id })
+            assertEquals(listOf("ribbon"), family(ThemeCategory.SPORT, "ribbon").map { it.id })
+            assertEquals(listOf("neon-ribbon"), family(ThemeCategory.NIGHT, "neon-ribbon").map { it.id })
+            if (connection == ClusterConnection.ANDROID_AUTO) {
+                assertEquals(3, family(ThemeCategory.LUXURY_INSPIRED, ClusterThemes.CHROMATIC_NOIR).size)
+            } else {
+                assertEquals(null, categories[ThemeCategory.LUXURY_INSPIRED])
+            }
+        }
+    }
+
     @Test fun sameGeometryPackPalettesJoinBuiltInFamiliesWithoutLosingTheirIds() {
         val pack = sequenceOf(File("../_integration/themes.json"), File("_integration/themes.json"))
             .first { it.isFile }.readText().let(ThemePacks::parse).associateBy { it.id }
