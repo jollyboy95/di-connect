@@ -1203,6 +1203,7 @@ internal class ThemedClusterView(
                 }
             }
         }
+        drawImportedOdo(canvas,w,h,.243f,.889f,.140f,muted)
         canvas.restoreToCount(saved)
     }
 
@@ -1216,6 +1217,8 @@ internal class ThemedClusterView(
             if (musicEnabled && (music.info.elapsedMillis ?: -1L) >= 0L) progress() else null,
             ::nineArrow,
         )
+        drawImportedOdo(canvas,width.toFloat(),height.toFloat(),.220f,.889f,.145f,
+            Color.rgb(211,225,237))
     }
 
     /** Design B uses an independent left wing, not a box floating over the route. Test only. */
@@ -1983,7 +1986,7 @@ internal class ThemedClusterView(
         } else null
         val data = snapshot
         val frame = PanoramicHorizonDashboard.Frame(speedKph=data?.speedKph,fuelPercent=data?.fuelPercent,
-            rangeKm=data?.rangeKm,outsideTempC=data?.outsideTempC,guidance=route,media=media)
+            rangeKm=data?.rangeKm,odometerKm=data?.odometerKm,outsideTempC=data?.outsideTempC,guidance=route,media=media)
         val now = System.currentTimeMillis()
         if (metal) metalLeatherHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
         else if (style == ClusterTheme.Layout.SADDLE_HORIZON) saddleHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
@@ -2022,7 +2025,7 @@ internal class ThemedClusterView(
         val data = snapshot
         jadeCanopyDashboard.draw(canvas, w, h, PanoramicHorizonDashboard.Frame(
             speedKph = data?.speedKph, fuelPercent = data?.fuelPercent, rangeKm = data?.rangeKm,
-            outsideTempC = data?.outsideTempC, guidance = route), media, System.currentTimeMillis(), arrow = arrow)
+            odometerKm = data?.odometerKm, outsideTempC = data?.outsideTempC, guidance = route), media, System.currentTimeMillis(), arrow = arrow)
     }
 
     private fun drawPanoramicHorizon(canvas: Canvas, w: Float, h: Float, showMusic: Boolean,
@@ -3094,6 +3097,11 @@ internal class ThemedClusterView(
                 if (showTiming && timing != null) roadbookText(canvas, timing, right, y + .009f * h,
                     timeSize, theme.secondary, width = timeWidth, align = Paint.Align.RIGHT, tabular = true)
             }
+        }
+        // On the solid console below media, short of the fixed lower-right telltales.
+        StandardClusterVehicleReadouts.from(snapshot).odometer?.let { odo ->
+            roadbookText(canvas, odo, .748f*w, .911f*h, .031f*h, theme.secondary,
+                width = .128f*w, tabular = true)
         }
     }
 
@@ -4307,6 +4315,14 @@ internal class ThemedClusterView(
         return end
     }
 
+    /** A dedicated layout slot; do not substitute trip or range for missing telemetry. */
+    private fun drawImportedOdo(canvas: Canvas, w: Float, h: Float,
+        left: Float, baseline: Float, width: Float, colour: Int) {
+        StandardClusterVehicleReadouts.from(snapshot).odometer?.let {
+            studioText(canvas,it,left*w,baseline*h,.028f*h,colour,width=width*w)
+        }
+    }
+
     private fun nineOdo(canvas: Canvas, right: Float, y: Float, size: Float) {
         val odo = snapshot?.odometerKm?.let { NumberFormat.getIntegerInstance().format(it.roundToInt()) } ?: "—"
         val value = "$odo km"
@@ -4536,6 +4552,7 @@ internal class ThemedClusterView(
                 if (showCard) nineMusicTall(canvas, RectF(.785f * w, .13f * h, .975f * w, .72f * h), withAlpha(theme.text, 50))
                 nav?.let { nineTurnCard(canvas, RectF(.215f * w, .70f * h, .475f * w, .90f * h), it, edge = withAlpha(theme.text, 50)) }
                 nineRange(canvas, .975f * w, .935f * h, .042f * h, Paint.Align.RIGHT, pump = true)
+                drawImportedOdo(canvas,w,h,.639f,.918f,.145f,theme.secondary)
                 nineHeader(canvas, w, h, timeCentre = true)
             }
             ClusterTheme.Layout.SPORT_ARC -> {
@@ -4557,6 +4574,7 @@ internal class ThemedClusterView(
                     nineTurnContent(canvas, RectF(.015f * w, .17f * h, .26f * w, .80f * h), it, NineJourney.STACK, .035f * h)
                 }
                 nineRange(canvas, .29f * w, .945f * h, .046f * h, Paint.Align.RIGHT)
+                drawImportedOdo(canvas,w,h,.305f,.881f,.125f,theme.secondary)
                 nineHeader(canvas, w, h, tempLeft = false)
             }
             ClusterTheme.Layout.HORIZON_BAR -> {
@@ -4630,6 +4648,7 @@ internal class ThemedClusterView(
                     nineGlass(canvas, ninePath, box.top, box.bottom, withAlpha(Color.rgb(90, 170, 255), 130))
                     nineTurnContent(canvas, RectF(box.left + .03f * w, box.top, box.right, box.bottom), it, NineJourney.TIME_AND_CLOCK, .03f * h)
                 }
+                drawImportedOdo(canvas,w,h,.289f,.918f,.140f,theme.secondary)
                 nineHeader(canvas, w, h)
             }
             ClusterTheme.Layout.VERTICAL_STACK -> {

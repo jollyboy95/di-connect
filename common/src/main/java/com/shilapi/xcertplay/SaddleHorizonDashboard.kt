@@ -128,6 +128,9 @@ internal class SaddleHorizonDashboard(context: Context, usePhotoRail: Boolean = 
             }
             n.trip?.let{text(c,it,l.arrival.left,304f,19f,147f,cream)}
         }
+        StandardClusterVehicleReadouts.formatOdometer(data.odometerKm)?.let { odo ->
+            text(c, odo, l.arrival.left, 329f, 13f, 147f, cream)
+        }
         data.media?.let { media ->
             val cover=media.cover?.takeUnless{it.isRecycled}
             if(cover!=null) { slot.set(863f,281f,905f,323f); c.drawBitmap(cover,null,slot,photo) }

@@ -74,6 +74,11 @@ internal class CoutureClusterDashboard(context: Context, private val foil: Boole
             c.restoreToCount(icon)
             text(c, status, x + 25f, 265f, 19f, 145f, white)
         }
+        StandardClusterVehicleReadouts.formatOdometer(data.odometerKm)?.let { odo ->
+            val x = if (foil) 57f else 832f
+            val y = if (foil) 286f else 297f
+            text(c, odo, x, y, 14f, 145f, white, centred = !foil)
+        }
         val temp = data.outsideTempC?.takeIf { it.isFinite() }?.roundToInt()?.let { "$it°C" }
         text(c, listOfNotNull(time, temp).joinToString("   │   "), 57f, if (foil) 323f else 336f, 16f, 185f, dim)
 

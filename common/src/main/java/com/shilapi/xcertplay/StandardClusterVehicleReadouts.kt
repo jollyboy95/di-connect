@@ -10,9 +10,12 @@ internal data class StandardClusterVehicleReadouts(
     val range: String?,
 ) {
     companion object {
+        fun formatOdometer(km: Float?): String? =
+            km?.takeIf { it.isFinite() && it >= 0f }
+                ?.let { "ODO ${NumberFormat.getIntegerInstance().format(it.roundToInt())} km" }
+
         fun from(data: GwmVehicleData.Snapshot?) = StandardClusterVehicleReadouts(
-            odometer = data?.odometerKm?.takeIf { it.isFinite() && it >= 0f }
-                ?.let { "ODO ${NumberFormat.getIntegerInstance().format(it.roundToInt())} km" },
+            odometer = formatOdometer(data?.odometerKm),
             fuel = data?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }
                 ?.let { "FUEL ${it.roundToInt()}%" },
             range = data?.rangeKm?.takeIf { it.isFinite() && it >= 0f }
