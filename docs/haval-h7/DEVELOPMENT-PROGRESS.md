@@ -301,3 +301,10 @@ The original reviewed commit `251aae76ca35c5f4055f980950f548f5113684c9` and uplo
 ## Wireless CarPlay evidence follow-up (19 Dec)
 
 Development candidate exposes only positively observed TCP acceptance and active protocol session through the bounded timeline, from the existing generation-guarded startup observer. No polling, transport, credentials or pairing changes. H7 hardware, phone association, radio band and visible picture remain unverified.
+
+## Odometer coverage for all themes (19 Dec)
+
+Every selectable dashboard must display actual total distance when the vehicle provides a valid odometer. Do not substitute trip distance, estimated range, artwork values or stale/missing data. Keep the existing compatibility filters, layouts, map attribution, navigation, media and factory indicators.
+
+- Apply the real odometer to the three LV styles, Prada, Chanel, Hermès, Jade Canopy, Roadbook and the affected importable legacy layouts. Verify both supported display sizes and each compatible projection with missing, present and changing mileage. No artwork or vehicle behaviour changes.
+- Inspect the real downloadable catalogue for Zen, Sport and Industrial. Compare the source-only layout additions with live vehicle mileage and factory indicator clearance when parked; software rendering alone does not verify the H7.

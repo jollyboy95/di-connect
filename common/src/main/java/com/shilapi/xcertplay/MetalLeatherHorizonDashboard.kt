@@ -147,6 +147,12 @@ internal class MetalLeatherHorizonDashboard(
                 text(c,status,fuel,249f,13.5f,fit=true)
             } else text(c,status,fuel,fuel.top+22f,14f,fit=true)
         }
+        StandardClusterVehicleReadouts.formatOdometer(frame.odometerKm)?.let { odometer ->
+            // Keep mileage in the fuel panel, off the map and below the fuel value.
+            val odometerBox = fuel.copy(right = fuel.right + 8f)
+            val baseline = if (exact) 265f else fuel.top + 44f
+            text(c, odometer, odometerBox, baseline, 12f, quiet, fit = true)
+        }
         val timeBox=if(noir)n.clock else a.clock
         val temp=frame.outsideTempC?.takeIf(Float::isFinite)?.roundToInt()?.let{"$it°C"}
         if (exact) {

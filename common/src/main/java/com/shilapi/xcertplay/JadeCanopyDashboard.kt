@@ -82,6 +82,9 @@ internal class JadeCanopyDashboard(context: Context,private val fuelDoorLeft:Boo
             c.translate(58f,251f); c.drawPath(pump,pumpEdge); c.restoreToCount(icon)
             text(c,status,148f,262f,17f,155f,clear,Paint.Align.CENTER)
         }
+        StandardClusterVehicleReadouts.formatOdometer(frame.odometerKm)?.let { odo ->
+            text(c, odo, 149f, 280f, 12f, 100f, clear, Paint.Align.CENTER)
+        }
         text(c, clock, 28f, 329f, 16f, 85f, muted)
         frame.outsideTempC?.takeIf(Float::isFinite)?.roundToInt()?.let { text(c, "$it°C", 119f, 329f, 16f, 76f, muted) }
 
