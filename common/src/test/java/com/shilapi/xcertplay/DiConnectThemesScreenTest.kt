@@ -401,6 +401,40 @@ class DiConnectThemesScreenTest {
     }
 
     @Test
+    fun neonRibbonOpensUnderNightAndDoesNotAppearAsASportSwatch() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, ClusterConnection.ANDROID_AUTO, ClusterThemes.MODERN)
+            ClusterThemeStore.select(activity, ClusterConnection.CARPLAY, "neon-ribbon")
+            ClusterThemeStore.setFavourites(activity, mapOf("neon-ribbon" to true))
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            fun tap(text: String) = assertTrue(views(activity).filterIsInstance<TextView>()
+                .first { it.isClickable && it.text.toString() == text }.performClick())
+            fun cards() = views(activity).filterIsInstance<android.widget.LinearLayout>()
+                .filter { it.isFocusable }
+            tap(activity.getString(R.string.di_connect_carplay))
+            tap(activity.getString(R.string.di_connect_theme_category_sport))
+            assertTrue(cards().any { it.contentDescription?.toString() == "Ribbon" })
+            assertTrue(views(activity).none { it.contentDescription?.toString() == "Neon Ribbon" })
+            tap(activity.getString(R.string.di_connect_theme_open_in_use, "Neon Ribbon"))
+            val night = activity.getString(R.string.di_connect_theme_category_night)
+            assertTrue(views(activity).filterIsInstance<TextView>()
+                .any { it.isSelected && it.text.toString() == night })
+            assertTrue(cards().any { it.isSelected && it.contentDescription?.toString() == "Neon Ribbon" })
+            tap(activity.getString(R.string.di_connect_theme_favourites))
+            assertTrue(cards().any { it.contentDescription?.toString() == "Neon Ribbon" })
+            assertEquals("neon-ribbon", ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
+            assertEquals(ClusterThemes.MODERN, ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
+            assertEquals(setOf("neon-ribbon"), ClusterThemeStore.favourites(activity))
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "ar-rSA-ldrtl-w480dp-h320dp-land-xhdpi")
     fun galleryActionLabelsFitAtLargeTextSize() {
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)

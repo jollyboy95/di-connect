@@ -7018,15 +7018,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             galleryWidth >= 545f -> 2
             else -> 1
         }
-        // One category at a time, picked from a row of buttons, so the gallery is not one long scroll.
-        // Themes that share a design (layout, speed style, map window) and differ only in colour
-        // show as one tile with numbered colour dots; the family sits in its first theme's category.
-        val families = ClusterThemes.availableFor(connection).filter { it.id != "split-test" }
-            .groupBy { ClusterThemeFamilies.key(it) }.values.toList()
-        val categories = ThemeCategory.entries.filter { c -> families.any { it.first().category == c } }
-        // Variants can belong to another category than their gallery tile.
-        val selectedFamilyCategory = families.firstOrNull { family -> family.any { it.id == selected.id } }
-            ?.firstOrNull()?.category
+        // Keep established design families, with separate category placement for Neon Ribbon.
+        val available = ClusterThemes.availableFor(connection).filter { it.id != "split-test" }
+        val families = available.groupBy(ClusterThemeFamilies::key).values
+        val categoryFamilies = ClusterThemeFamilies.browseByCategory(available)
+        val categories = ThemeCategory.entries.filter { it in categoryFamilies }
+        val selectedFamilyCategory = categoryFamilies.entries.firstOrNull { (_, tiles) ->
+            tiles.any { family -> family.any { it.id == selected.id } }
+        }?.key
         val shown = themesCategory?.takeIf { it in categories }
             ?: selectedFamilyCategory ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
         val favourites = ClusterThemeStore.favourites(this)
@@ -7081,7 +7080,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             searching -> families.flatten()
                 .filter { ClusterDesignerGallery.matches(it, themesQuery) }.map { listOf(it) }
             themesFavouritesOnly -> families.flatten().filter { it.id in favourites }.map { listOf(it) }
-            else -> families.filter { it.first().category == shown }
+            else -> shown?.let { categoryFamilies[it] }.orEmpty()
         }
         val heading = when {
             searching -> getString(R.string.di_connect_theme_search_results, themesQuery)

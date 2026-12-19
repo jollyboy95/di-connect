@@ -656,6 +656,11 @@ internal object ClusterThemeFamilies {
         "forest", "candy-deck", "glacier", "midnight-dials", "racing-green", "lava", "sunset-orbit"
     )
 
+    /** Neon Ribbon is a Night entry, not a Sport swatch. Other established families stay intact. */
+    fun browseByCategory(themes: List<ClusterTheme>): Map<ThemeCategory, List<List<ClusterTheme>>> =
+        themes.groupBy { if (it.id == "neon-ribbon") listOf(key(it), it.category) else key(it) }
+            .values.groupBy { it.first().category }
+
     fun key(theme: ClusterTheme): Any {
         ClusterDesignerGallery.designer(theme)?.let { return it }
         val rawPackId = theme.id.takeIf { it.startsWith(ThemePacks.ID_PREFIX) }
