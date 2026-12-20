@@ -308,3 +308,9 @@ Every selectable dashboard must display actual total distance when the vehicle p
 
 - Apply the real odometer to the three LV styles, Prada, Chanel, Hermès, Jade Canopy, Roadbook and the affected importable legacy layouts. Verify both supported display sizes and each compatible projection with missing, present and changing mileage. No artwork or vehicle behaviour changes.
 - Inspect the real downloadable catalogue for Zen, Sport and Industrial. Compare the source-only layout additions with live vehicle mileage and factory indicator clearance when parked; software rendering alone does not verify the H7.
+
+## Vector and Solar visual refresh (candidate)
+
+- Approved art is used as isolated decorative dial and card components; the illustrative roads and readings are not shipped. Vector and Solar keep their existing theme IDs and full-map projection choices.
+- Keep the app directions card behind the existing Android Auto setting and CarPlay turn hook. A saved custom directions offset keeps the original positioning and card path. Downloadable ARCS themes keep the old renderer.
+- Check native 960×360 and 1920×720 output in both projection modes, live and unavailable readings, map attribution, stock indicator clearance, preferences and gallery preview. The software fixture is not an H7 test. No new updater build is implied by this source candidate.

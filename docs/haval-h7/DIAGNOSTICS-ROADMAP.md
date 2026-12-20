@@ -39,3 +39,7 @@ See the full [competitor and branch audit](COMPETITOR-AUDIT.md) and [progress re
 ## Wireless CarPlay milestone semantics
 
 In the development timeline, `CARPLAY_WIRELESS TCP_ACCEPTED` identifies accepted transport and `SESSION_ACTIVE` identifies an active CarPlay protocol session. They are not proof of hotspot association, operating band, or an on-screen frame. Without a positive observation, leave the stage unknown. When a safe test build is available, compare Auto and manual 5 GHz while parked, without saving identifiers or collecting credentials.
+
+### Connection comparison checkpoint
+
+For a parked comparison on the same H7 and phone, distinguish the saved Auto band, the radio frequency reported independently by the existing read-only path, any phone join the phone itself confirms, projection startup, and actual display. A successful transport or session marker alone does not establish hotspot association or that a map appeared. Use a naturally encountered Auto failure and the existing manual 5 GHz workaround; do not automate a radio, pairing or vehicle-setting change. Avoid including network names, credentials, device identifiers or routes in notes.

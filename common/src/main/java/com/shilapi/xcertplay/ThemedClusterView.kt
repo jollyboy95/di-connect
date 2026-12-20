@@ -215,7 +215,8 @@ internal class ThemedClusterView(
             ClusterTheme.Layout.DECK -> drawDeck(canvas, w, h, showMusic)
             ClusterTheme.Layout.RIBBONS -> drawRibbons(canvas, w, h, showMusic)
             ClusterTheme.Layout.ORBIT -> drawOrbit(canvas, w, h, showMusic)
-            ClusterTheme.Layout.ARCS -> drawArcs(canvas, w, h, showMusic)
+            ClusterTheme.Layout.ARCS -> if (usesApprovedArcs) drawApprovedArcs(canvas,w,h,showMusic)
+                else drawArcs(canvas,w,h,showMusic)
             ClusterTheme.Layout.PERFORMANCE -> drawPerformance(canvas, w, h, showMusic)
             ClusterTheme.Layout.SPLIT -> drawSplit(canvas, w, h, showMusic)
             ClusterTheme.Layout.CENTRE -> drawCentre(canvas, w, h, showMusic)
@@ -256,12 +257,16 @@ internal class ThemedClusterView(
         if (isNine()) Unit
         else if (connection == ClusterConnection.CARPLAY) guidance?.takeIf { it.icon != 0 }?.let {
             // Isar's shared map-side slot leaves its power and odometer unobscured.
-            if (isConceptLayout() || theme.layout == ClusterTheme.Layout.BAVARIAN) drawDirections(canvas,w,h,it)
+            if (usesApprovedArcsDirections()) drawApprovedArcsDirections(canvas,w,h,it)
+            else if (isConceptLayout() || theme.layout == ClusterTheme.Layout.BAVARIAN) drawDirections(canvas,w,h,it)
             else drawCard(canvas,w,h,it)
         }
         // Android Auto: Di-Connect's own directions card, when switched on or while the preview runs.
         else if (preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
-            guidance?.takeIf { it.icon != 0 }?.let { drawDirections(canvas, w, h, it) }
+            guidance?.takeIf { it.icon != 0 }?.let {
+                if (usesApprovedArcsDirections()) drawApprovedArcsDirections(canvas,w,h,it)
+                else drawDirections(canvas,w,h,it)
+            }
     }
 
     // ---- type and panels ------------------------------------------------------------------
@@ -797,13 +802,14 @@ internal class ThemedClusterView(
         }
     }
 
-    private fun drawPump(canvas: Canvas, left: Float, top: Float, size: Float) {
+    private fun drawPump(canvas: Canvas, left: Float, top: Float, size: Float, includeArrow: Boolean = true) {
         line.shader = null; line.color = theme.text; line.strokeWidth = size * .09f
         rect.set(left, top, left + size * .62f, top + size); canvas.drawRoundRect(rect, size * .1f, size * .1f, line)
         fill.shader = null; fill.color = theme.text
         canvas.drawRect(left + size * .15f, top + size * .17f, left + size * .47f, top + size * .38f, fill)
         canvas.drawLine(left + size * .62f, top + size * .3f, left + size * .86f, top + size * .46f, line)
         canvas.drawLine(left + size * .86f, top + size * .46f, left + size * .86f, top + size * .86f, line)
+        if (!includeArrow) return
         // The H7's filler is on the left; keep the direction visible in every pump style.
         val arrow = Path().apply {
             moveTo(left - size * .55f, top + size * .5f)
@@ -1591,6 +1597,116 @@ internal class ThemedClusterView(
     // ---- arcs -------------------------------------------------------------------------------
 
     /** A speed ring with brackets of light beside it: power on the inner arc, fuel on the outer. */
+
+    private val usesApprovedArcs get() = theme.layout == ClusterTheme.Layout.ARCS &&
+        (theme.id == "vector" || theme.id == "solar")
+    private val approvedArcsStage = ArtworkThemeStage(960f, 360f)
+    private val approvedArcsPlate by lazy {
+        val id = if (theme.id == "vector") R.drawable.vector_approved_plate else R.drawable.solar_approved_plate
+        ArtworkThemeOverlay(resources, id, RectF(0f, 0f, 960f, 360f))
+    }
+
+    /** The real full map is below this stage. Sample maps and readouts never enter the art. */
+    private fun drawApprovedArcs(canvas: Canvas, w: Float, h: Float, showMusic: Boolean) {
+        if (!approvedArcsPlate.available) { drawArcs(canvas,w,h,showMusic); return }
+        val data = snapshot
+        val power = kwNow()?.takeIf { it.isFinite() }
+        val fuel = data?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }
+        val range = data?.rangeKm?.takeIf { it.isFinite() && it >= 0f }
+        val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
+        val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
+        val cover = if (title != null || artist != null) music.artwork?.takeUnless { it.isRecycled } else null
+        if (title != null || artist != null)
+            noteMusic(RectF(726f*w/960f,44f*h/360f,851f*w/960f,139f*h/360f))
+        approvedArcsStage.draw(canvas,w,h,decorate = {
+            arcArtwork(canvas,0f,0f,601f,276f)
+            if (title != null || artist != null) arcArtwork(canvas,723f,42f,853f,140f)
+        }, live = { _, _ ->
+            val centre = Paint.Align.CENTER
+            val clock = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+            studioText(canvas, clock, 572f, 26f, 12f, width=76f, align=Paint.Align.RIGHT)
+            data?.outsideTempC?.takeIf { it.isFinite() }?.let {
+                studioText(canvas,"${it.roundToInt()}°C",409f,26f,12f,width=60f)
+            }
+            val speed = data?.speedKph?.takeIf { it.isFinite() && it >= 0f }
+            studioText(canvas,speed?.roundToInt()?.toString() ?: "—",114.5f,193f,56f,
+                weight=300,width=120f,align=centre)
+            studioText(canvas,"km/h",114.5f,209f,10f,theme.secondary,width=70f,align=centre)
+            power?.let {
+                studioText(canvas,GwmAndroidAutoClusterView.formatKw(it),114.5f,142f,10f,
+                    kwColor(it),width=99f,align=centre)
+                val frac=(it/GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW).coerceIn(-1f,1f)
+                line.shader=null; line.strokeWidth=3.5f; line.strokeCap=Paint.Cap.ROUND; line.color=kwColor(it)
+                canvas.drawArc(15f,74f,213f,272f,0f,-49f*frac,false,line)
+            }
+            fuel?.let {
+                line.shader=null; line.strokeWidth=3.5f; line.strokeCap=Paint.Cap.ROUND
+                line.color=if(it<15f) Color.rgb(255,159,10) else FUEL_GOLD
+                canvas.drawArc(-2f,56f,230f,288f,48f,-96f*it/100f,false,line)
+            }
+            val fuelLabel=listOfNotNull(fuel?.let { "${it.roundToInt()}%" },range?.let { "${it.roundToInt()} km" })
+            if (fuelLabel.isNotEmpty()) {
+                drawPump(canvas,177f,261f,13f,includeArrow=h7FuelDoorLeft)
+                val saved=canvas.save()
+                canvas.rotate(-90f,271f,172f)
+                studioText(canvas,fuelLabel.joinToString("  ·  "),271f,176f,12f,width=100f,align=centre)
+                canvas.restoreToCount(saved)
+            }
+            // Outside the provider-credit band and the factory centre/right indicators.
+            data?.odometerKm?.takeIf { it.isFinite() && it >= 0f }?.let {
+                val total = NumberFormat.getIntegerInstance().format(it.roundToInt())
+                studioText(canvas,"ODO  $total km",245f,321f,13f,theme.text,width=135f,align=Paint.Align.RIGHT)
+            }
+            if (title != null || artist != null) {
+                cover?.let { canvas.drawBitmap(it,null,RectF(769f,54f,808f,93f),art) }
+                val primaryY = if (cover != null) 114f else 85f
+                studioText(canvas,title ?: artist.orEmpty(),789f,primaryY,12f,width=112f,align=centre)
+                if (title != null && artist != null)
+                    studioText(canvas,artist,789f,primaryY+13f,10f,theme.secondary,width=108f,align=centre)
+            }
+        })
+        if (title != null || artist != null) {
+            progress()?.let {
+                // The helper uses physical display height to size the live waveform.
+                val y = (if (cover != null) 99f else 112f) * h / 360f
+                wavyProgress(canvas, 766f*w/960f, 812f*w/960f, y, it)
+            }
+        }
+    }
+
+    private fun arcArtwork(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float) {
+        val saved = canvas.save()
+        try { canvas.clipRect(left,top,right,bottom); approvedArcsPlate.draw(canvas) }
+        finally { canvas.restoreToCount(saved) }
+    }
+
+    // A manually positioned card keeps its existing generic slot and offset semantics.
+    private fun usesApprovedArcsDirections() = usesApprovedArcs && approvedArcsPlate.available &&
+        ClusterThemeStore.guidanceOffset(context, theme.id) == (0 to 0)
+
+    /** Invoked only after the shared connection-specific directions gate has accepted the turn. */
+    private fun drawApprovedArcsDirections(canvas: Canvas, w: Float, h: Float, next: ClusterTurnGuidance) {
+        val parts = journeyParts(next)
+        approvedArcsStage.draw(canvas,w,h,decorate={
+            arcArtwork(canvas,668f,147f,935f,226f)
+            if (parts.isNotEmpty()) arcArtwork(canvas,668f,228f,935f,261f)
+        },live={ _, _ ->
+            val glyphBounds=RectF(692f,170f,716f,194f)
+            val bitmap=turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            if (bitmap != null) canvas.drawBitmap(bitmap,null,glyphBounds,art)
+            else nineArrow(canvas,next,glyphBounds,theme.accent)
+            val distance=next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
+            if (distance != null) studioText(canvas,distance,729f,183f,20f,weight=600,width=186f)
+            val road=nineRoad(next)
+            if (road.isNotBlank())
+                studioText(canvas,road,729f,if (distance != null) 201f else 187f,13f,width=190f)
+            parts.forEachIndexed { i, value ->
+                val bw=244f/parts.size
+                studioText(canvas,value,679f+bw*(i+.5f),249f,11f,width=bw-8f,align=Paint.Align.CENTER)
+            }
+        })
+    }
+
     private fun drawArcs(canvas: Canvas, w: Float, h: Float, showMusic: Boolean) {
         val s = h / 720f
         val data = snapshot
