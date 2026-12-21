@@ -14,7 +14,10 @@ internal class WirelessStartupDiagnostics(
     private val log: (String) -> Unit,
     private val intervalMillis: Long = 10_000,
     private val nowNs: () -> Long = System::nanoTime,
+    private val onMilestone: (Milestone) -> Unit = {},
 ) : Closeable {
+    enum class Milestone { TCP_ACCEPTED, SESSION_ACTIVE }
+
     private val closed = AtomicBoolean(false)
     private val startedNanos = nowNs()
     private var authenticated = false
@@ -46,12 +49,26 @@ internal class WirelessStartupDiagnostics(
     }
 
     @Synchronized fun connectionAccepted() {
+        val first = tcpAccepted == 0
         tcpAccepted++
         if (firstTcpAfterStartMs == null) {
             firstStartRequestNs?.let { firstTcpAfterStartMs = elapsedMillis(it) }
         }
+        if (first) emitMilestone(Milestone.TCP_ACCEPTED)
     }
-    @Synchronized fun sessionActive() { sessionActive = true }
+
+    @Synchronized fun sessionActive() {
+        val first = !sessionActive
+        sessionActive = true
+        if (first) emitMilestone(Milestone.SESSION_ACTIVE)
+    }
+
+    private fun emitMilestone(milestone: Milestone) {
+        if (closed.get()) return
+        try { onMilestone(milestone) } catch (_: RuntimeException) {
+            // Read-only reporting must not affect startup or teardown.
+        }
+    }
 
     @Synchronized fun summary(): String {
         val waitingFor = when {

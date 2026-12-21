@@ -8,11 +8,13 @@ import java.util.TimeZone
 /** In-memory, bounded, process-local observations. No arbitrary strings or transport actions. */
 class ConnectionTimeline(private val capacity: Int = 120, private val now: () -> Long = System::currentTimeMillis) {
     init { require(capacity > 0) }
-    enum class Source { LOCAL_ADB, BOOT, CARPLAY_SERVICE, ANDROID_AUTO_SERVICE, GWM_HOME, GWM_ANDROID_AUTO }
+    enum class Source { LOCAL_ADB, BOOT, CARPLAY_SERVICE, CARPLAY_WIRELESS, ANDROID_AUTO_SERVICE, ANDROID_AUTO_PROJECTION, GWM_HOME, GWM_ANDROID_AUTO }
     enum class State { ATTEMPT, CONNECTED, RECONNECTED, FAILED, DISCONNECTED, STARTING, STARTED,
-        STOP_REQUESTED, RECEIVED, DISABLED, LAUNCH_REQUESTED, AVAILABLE, UNAVAILABLE }
+        STOP_REQUESTED, RECEIVED, DISABLED, LAUNCH_REQUESTED, AVAILABLE, UNAVAILABLE,
+        USB_LINK_READY, NEARBY_LINK_READY, TCP_LINK_READY,
+        HANDSHAKE_COMPLETED, HANDSHAKE_NOT_COMPLETED, READ_LOOP_REQUESTED, TCP_ACCEPTED, SESSION_ACTIVE }
     enum class Reason { APPROVAL_REQUIRED, UNSUPPORTED_PROTOCOL, TIMEOUT, IO, CANCELLED,
-        CLIENT_CLOSED, NOT_REACHABLE, PERMISSION_DENIED, NO_READINGS, START_REJECTED }
+        CLIENT_CLOSED, NOT_REACHABLE, PERMISSION_DENIED, NO_READINGS, START_REJECTED, PEER_SILENT }
 
     data class Event(val timestampMillis: Long, val source: Source, val state: State, val reason: Reason?)
     private val events = ArrayDeque<Event>()

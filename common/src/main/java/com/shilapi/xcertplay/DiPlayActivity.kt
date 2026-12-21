@@ -7609,7 +7609,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             },
             androidAutoFresh = com.andrerinas.openheadunit.DiConnectAndroidAuto.observedVehicleReadings(now),
         )
-        val report = HavalCapabilityReport.report(evidence).lineSequence()
+        val report = HavalCapabilityReport.report(evidence, hotspot = HotspotBandGuard.cachedObservation()).lineSequence()
             .mapNotNull(DiagnosticRedactor::redact).joinToString("\n")
         val body = label(report, 13, TEXT).apply {
             setPadding(dp(24), dp(12), dp(24), dp(12))

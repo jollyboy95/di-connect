@@ -12,7 +12,8 @@ internal object HavalCapabilityReport {
     data class Evidence(val homeFresh: Set<VehicleReading>, val androidAutoFresh: Set<VehicleReading>)
 
 
-    fun report(evidence: Evidence, timeline: ConnectionTimeline = ConnectionTimeline.current): String = buildString {
+    fun report(evidence: Evidence, timeline: ConnectionTimeline = ConnectionTimeline.current,
+               hotspot: HotspotBandGuard.Observation? = null): String = buildString {
         appendLine("DiConnect | Connection and vehicle capabilities")
         appendLine("Read-only report. Timeline is limited to the current app process; times are UTC.")
         appendLine("No new queries or commands were sent for this report.")
@@ -34,7 +35,15 @@ internal object HavalCapabilityReport {
         appendLine(row("Seat heating", Status.UNKNOWN, "H7 head-unit survey: no response; not proof of no support"))
         appendLine(row("Remote vehicle commands via diagnostics", Status.UNSUPPORTED, "DiConnect read-only report design"))
         appendLine()
+        appendLine("Last hotspot band check (cached, not current connection)")
+        appendLine(hotspot?.report() ?: "No completed band check observed in this app process.")
+        appendLine("This does not establish whether a phone joined the car hotspot.")
+        appendLine()
         appendLine("Connection and startup timeline")
+        appendLine("Service started, peer link, handshake and read-loop request are separate observations.")
+        appendLine("TCP does not identify the car hotspot or its band. A read-loop request does not prove a video frame.")
+        appendLine("Wireless CarPlay TCP accepted and session active do not prove phone association or video display.")
+        appendLine("An unobserved stage is unknown, not a failure.")
         append(timeline.report())
     }
 

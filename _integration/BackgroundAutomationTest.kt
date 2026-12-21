@@ -114,4 +114,35 @@ class BackgroundAutomationTest {
         assertTrue(single.copy(iface = "bridge0", bridgedRadios = 2).diagnostic().contains("(Both)"))
         assertTrue(single.copy(bridgedRadios = null).diagnostic().startsWith("5 GHz only could not be confirmed"))
     }
+    @Test
+    fun reportsConfiguredAutoSeparatelyFromTheObservedRadio() {
+        val auto = HotspotBandGuard.parseAp(singleFiveGhz.replace("apBand: 1", "apBand: -1"))
+            .copy(bridgedRadios = 0)
+        assertTrue(auto.diagnostic().startsWith("5 GHz only could not be confirmed"))
+        assertTrue(auto.diagnostic().contains("configured band Auto"))
+        assertTrue(auto.diagnostic().contains("observed 5745 MHz, channel 149"))
+    }
+
+    @Test
+    fun anUnobservedOrUnrecognisedFrequencyIsNotReportedAsRunningOrOff() {
+        val observed = HotspotBandGuard.parseAp(singleFiveGhz).copy(bridgedRadios = 0)
+        assertTrue(observed.copy(frequency = null).diagnostic().contains("running frequency unreported"))
+        for (freq in listOf(5000, 5179, 5955, 7000)) {
+            val state = observed.copy(frequency = freq)
+            assertFalse("frequency $freq is not confirmed 5 GHz", state.fiveGhzOnly)
+            assertTrue(state.diagnostic().startsWith("5 GHz only could not be confirmed"))
+        }
+        assertTrue(observed.copy(frequency = 2437).diagnostic().startsWith("not running on 5 GHz only"))
+        assertTrue(observed.copy(bridgedRadios = 2).diagnostic().startsWith("not running on 5 GHz only"))
+    }
+    @Test
+    fun emptyOrFailedBridgeReadIsNotEvidenceOfDirectWlan() {
+        assertNull(HotspotBandGuard.parseRadioTopology(null))
+        assertNull(HotspotBandGuard.parseRadioTopology(""))
+        assertNull(HotspotBandGuard.parseRadioTopology("ls: Permission denied"))
+        assertNull(HotspotBandGuard.parseRadioTopology("DICONNECT_AP_BRIDGE_OK"))
+        assertEquals(0, HotspotBandGuard.parseRadioTopology("DICONNECT_AP_DIRECT"))
+        assertEquals(2, HotspotBandGuard.parseRadioTopology("wlan1\nwlan2\nDICONNECT_AP_BRIDGE_OK"))
+        assertFalse(HotspotBandGuard.parseAp(singleFiveGhz).copy(bridgedRadios = 1).fiveGhzOnly)
+    }
 }

@@ -1,4 +1,5 @@
 package com.andrerinas.openheadunit.connection
+
 import android.app.Application
 import android.content.Context
 import android.hardware.usb.UsbDevice
@@ -16,6 +17,10 @@ import com.andrerinas.openheadunit.main.BackgroundNotification
 import com.andrerinas.openheadunit.ssl.SingleKeyKeyManager
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.HeadUnitScreenConfig
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.Reason
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.Source
+import com.shilapi.xcertplay.diagnostics.ConnectionTimeline.State
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import com.andrerinas.openheadunit.decoder.AudioDecoder
@@ -275,6 +280,7 @@ class CommManager(
 
             if (_connection?.connect() ?: false) {
                 settings.saveLastConnection(type = Settings.CONNECTION_TYPE_USB, usbDevice = UsbDeviceCompat.getUniqueName(device))
+                recordProjection(State.USB_LINK_READY)
                 _connectionState.emit(ConnectionState.Connected)
             } else {
                 _connectionState.emit(ConnectionState.Disconnected())
@@ -325,6 +331,7 @@ class CommManager(
                 if (socket !is NearbySocket) {
                     settings.saveLastConnection(type = Settings.CONNECTION_TYPE_WIFI, ip = socket.inetAddress?.hostAddress ?: "")
                 }
+                recordProjection(if (socket is NearbySocket) State.NEARBY_LINK_READY else State.TCP_LINK_READY)
                 _connectionState.emit(ConnectionState.Connected)
             } else {
                 _connectionState.emit(ConnectionState.Disconnected())
@@ -356,6 +363,7 @@ class CommManager(
 
             if (_connection?.connect() ?: false) {
                 settings.saveLastConnection(type = Settings.CONNECTION_TYPE_WIFI, ip = ip)
+                recordProjection(State.TCP_LINK_READY)
                 _connectionState.emit(ConnectionState.Connected)
             } else {
                 _connectionState.emit(ConnectionState.Disconnected())
@@ -369,6 +377,11 @@ class CommManager(
     // -----------------------------------------------------------------------------------------
     // Transport lifecycle
     // -----------------------------------------------------------------------------------------
+
+    // Fixed enums only. These are owner-side observations, not a stock-AP diagnosis.
+    private fun recordProjection(state: State, reason: Reason? = null) {
+        ConnectionTimeline.current.record(Source.ANDROID_AUTO_PROJECTION, state, reason)
+    }
 
     /**
      * Phase 1: runs the SSL handshake over the current connection.
@@ -428,9 +441,11 @@ class CommManager(
                     sessionReachedHandshake = true
                     videoDecoder.framesRenderedThisSession = 0L
                     silentPeerFailures = 0
+                    recordProjection(State.HANDSHAKE_COMPLETED)
                     _connectionState.emit(ConnectionState.HandshakeComplete)
                 } else {
                     val silent = transport?.lastHandshakeFailure == AapTransport.HandshakeFailure.PEER_SILENT
+                    recordProjection(State.HANDSHAKE_NOT_COMPLETED, if (silent) Reason.PEER_SILENT else null)
                     noteHandshakeOutcome(silent)
                     _connectionState.emit(
                         ConnectionState.Error(if (silent) ERROR_HANDSHAKE_PEER_SILENT else "Handshake failed")
@@ -528,6 +543,7 @@ class CommManager(
                 }
             }
             transport.startReading()
+            recordProjection(State.READ_LOOP_REQUESTED)
             _connectionState.emit(ConnectionState.TransportStarted)
         } catch (e: Exception) {
             _connectionState.emit(ConnectionState.Error("Start reading failed: ${e.message}"))
