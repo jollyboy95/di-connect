@@ -7343,11 +7343,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (family.size > 1) {
             val swatches = row().apply { gravity = Gravity.CENTER_VERTICAL }
             var selectedSwatch: View? = null
+            // The refreshed ARC designs have distinct artwork, not just a palette.
+            // Name the choices so Vector and Solar can be identified before selecting them.
+            val namedArcStyles = ClusterThemeFamilies.key(theme) == "arcs"
             family.forEachIndexed { i, variant ->
                 if (i > 0) swatches.addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
                 val current = variant.id == theme.id
                 val accent = variant.accent or 0xFF000000.toInt()
-                val namedStyle = ClusterDesignerGallery.designer(variant) != null
+                val namedStyle = namedArcStyles || ClusterDesignerGallery.designer(variant) != null
                 val swatch = android.widget.TextView(this).apply {
                     text = if (namedStyle) variant.name else "${i + 1}"
                     if (namedStyle) setPadding(dp(12),0,dp(12),0)
@@ -7358,7 +7361,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     val lightContrast = androidx.core.graphics.ColorUtils.calculateContrast(Color.WHITE, accent)
                     setTextColor(if (darkContrast >= lightContrast) Color.BLACK else Color.WHITE)
                     background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        if (namedArcStyles) {
+                            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                            cornerRadius = dp(24).toFloat()
+                        } else shape = android.graphics.drawable.GradientDrawable.OVAL
                         setColor(accent)
                         setStroke(dp(if (current) 3 else 1), if (current) TEXT else BORDER)
                     }

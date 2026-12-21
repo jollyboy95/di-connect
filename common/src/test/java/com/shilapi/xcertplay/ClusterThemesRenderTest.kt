@@ -56,7 +56,33 @@ class ClusterThemesRenderTest {
             } else assertTrue("${theme.id} on $connection draws its instruments", drawn > 500)
             // Google's card is hidden with the turn-card flag, so every Android Auto theme draws
             // Di-Connect's own directions somewhere; nothing needs keeping clear for Google.
-            if (connection == ClusterConnection.ANDROID_AUTO && theme.layout == ClusterTheme.Layout.WIDE_STAGE) {
+            val approvedRibbon = theme.id in setOf("ribbon", "neon-ribbon")
+            if (approvedRibbon) {
+                // The two approved Ribbon designs place the live turn information
+                // in a split top bar on both connections, rather than covering the
+                // old right-hand provider window. Compare against no guidance so
+                // static art alone cannot satisfy this assertion.
+                view.setGuidance(null)
+                val idle = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                idle.eraseColor(background)
+                view.draw(Canvas(idle))
+                fun changes(left: Int, top: Int, right: Int, bottom: Int): Int {
+                    var n = 0
+                    for (y in top * 2 until bottom * 2 step 2)
+                        for (x in left * 2 until right * 2 step 2)
+                            if (bitmap.getPixel(x, y) != idle.getPixel(x, y)) n++
+                    return n
+                }
+                assertTrue("${theme.id} $connection draws the turn and distance", changes(305, 7, 430, 32) > 20)
+                assertTrue("${theme.id} $connection draws the street", changes(532, 7, 762, 32) > 20)
+                for ((x, y) in listOf(801 to 187, 739 to 162, 480 to 173, 920 to 341)) {
+                    assertEquals("${theme.id} $connection preserves the map at $x,$y", background,
+                        bitmap.getPixel(x * 2, y * 2))
+                    assertEquals("${theme.id} $connection preserves the idle map at $x,$y", background,
+                        idle.getPixel(x * 2, y * 2))
+                }
+                idle.recycle()
+            } else if (connection == ClusterConnection.ANDROID_AUTO && theme.layout == ClusterTheme.Layout.WIDE_STAGE) {
                 assertNotEquals("Wide Stage draws directions on the upper left", background,
                     bitmap.getPixel((width * .16f).toInt(), (height * .21f).toInt()))
                 assertEquals("Wide Stage keeps the right provider area clear", background,
@@ -79,7 +105,7 @@ class ClusterThemesRenderTest {
                 assertNotEquals("${theme.id} draws directions on the right", background,
                     bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
             }
-            if (connection == ClusterConnection.CARPLAY && theme.layout !in conceptLayouts) {
+            if (!approvedRibbon && connection == ClusterConnection.CARPLAY && theme.layout !in conceptLayouts) {
                 assertNotEquals("${theme.id} draws the CarPlay directions card", background,
                     bitmap.getPixel((width * .77f).toInt(), (height * .45f).toInt()))
             }

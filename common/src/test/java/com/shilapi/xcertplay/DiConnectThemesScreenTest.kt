@@ -551,6 +551,38 @@ class DiConnectThemesScreenTest {
 
     @Test
     @Config(qualifiers = "en-w480dp-h320dp-land-xhdpi")
+    fun refreshedArcChoicesShowStyleNamesAndPreserveIndependentSelections() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            val aa = ClusterConnection.ANDROID_AUTO
+            val cp = ClusterConnection.CARPLAY
+            ClusterThemeStore.setSameForBoth(activity, false)
+            ClusterThemeStore.select(activity, aa, "vector")
+            ClusterThemeStore.select(activity, cp, ClusterThemes.GLASS)
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            fun style(name: String) = views(activity).filterIsInstance<TextView>().single {
+                it.contentDescription?.toString() == name && it.parent.parent is HorizontalScrollView
+            }
+            assertEquals("Vector", style("Vector").text.toString())
+            assertEquals("Solar", style("Solar").text.toString())
+            assertTrue(style("Vector").isSelected)
+            assertTrue(style("Solar").performClick())
+            assertTrue(style("Solar").isSelected)
+            assertEquals("solar", ClusterThemeStore.selected(activity, aa).id)
+            assertEquals(ClusterThemes.GLASS, ClusterThemeStore.selected(activity, cp).id)
+            assertTrue(style("Vector").performClick())
+            assertEquals("vector", ClusterThemeStore.selected(activity, aa).id)
+        } finally {
+            controller.pause().stop().destroy()
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-w480dp-h320dp-land-xhdpi")
     fun newSwatchesAreReachableAndKeepProjectionChoicesIndependent() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()

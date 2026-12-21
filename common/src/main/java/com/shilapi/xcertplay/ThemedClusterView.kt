@@ -248,7 +248,8 @@ internal class ThemedClusterView(
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
             ClusterTheme.Layout.DECK -> drawDeck(canvas, w, h, showMusic)
-            ClusterTheme.Layout.RIBBONS -> drawRibbons(canvas, w, h, showMusic)
+            ClusterTheme.Layout.RIBBONS -> if (usesApprovedRibbons) drawApprovedRibbons(canvas, w, h, showMusic)
+                else drawRibbons(canvas, w, h, showMusic)
             ClusterTheme.Layout.ORBIT -> drawOrbit(canvas, w, h, showMusic)
             ClusterTheme.Layout.ARCS -> if (usesApprovedArcs) drawApprovedArcs(canvas,w,h,showMusic)
                 else drawArcs(canvas,w,h,showMusic)
@@ -292,14 +293,16 @@ internal class ThemedClusterView(
         if (isNine()) Unit
         else if (connection == ClusterConnection.CARPLAY) guidance?.takeIf { it.icon != 0 }?.let {
             // Isar's shared map-side slot leaves its power and odometer unobscured.
-            if (usesApprovedArcsDirections()) drawApprovedArcsDirections(canvas,w,h,it)
+            if (usesApprovedRibbonsDirections()) drawApprovedRibbonsDirections(canvas,w,h,it)
+            else if (usesApprovedArcsDirections()) drawApprovedArcsDirections(canvas,w,h,it)
             else if (isConceptLayout() || theme.layout == ClusterTheme.Layout.BAVARIAN) drawDirections(canvas,w,h,it)
             else drawCard(canvas,w,h,it)
         }
         // Android Auto: Di-Connect's own directions card, when switched on or while the preview runs.
         else if (preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
             guidance?.takeIf { it.icon != 0 }?.let {
-                if (usesApprovedArcsDirections()) drawApprovedArcsDirections(canvas,w,h,it)
+                if (usesApprovedRibbonsDirections()) drawApprovedRibbonsDirections(canvas,w,h,it)
+                else if (usesApprovedArcsDirections()) drawApprovedArcsDirections(canvas,w,h,it)
                 else drawDirections(canvas,w,h,it)
             }
     }
@@ -1578,6 +1581,145 @@ internal class ThemedClusterView(
         drawHeader(canvas, w, h)
         data?.let { drawBottomRow(canvas, w, h, it) }
         if (showMusic) drawMusicLine(canvas, w, h)
+    }
+
+    // The new artwork replaces only the two existing built-in IDs. Imported
+    // RIBBONS themes continue through the original renderer.
+    private val usesApprovedRibbons get() = theme.layout == ClusterTheme.Layout.RIBBONS &&
+        (theme.id == "ribbon" || theme.id == "neon-ribbon")
+    private val ribbonStage = ArtworkThemeStage(960f, 360f)
+    private val ribbonPlate by lazy {
+        ArtworkThemeOverlay(resources, if (theme.id == "ribbon") R.drawable.ribbon_approved_plate
+            else R.drawable.neon_ribbon_approved_plate, RectF(0f, 0f, 960f, 360f),
+            protectedPockets=listOf(RectF(0f,253f,65f,279f),RectF(918f,330f,960f,360f)),
+            feather=18f)
+    }
+
+    private fun drawApprovedRibbons(canvas: Canvas, w: Float, h: Float, showMusic: Boolean) {
+        if (!ribbonPlate.available) { drawRibbons(canvas,w,h,showMusic); return }
+        val data = snapshot
+        val neon = theme.id == "neon-ribbon"
+        val cx = if (neon) 156f else 151f
+        val cy = if (neon) 163f else 173f
+        val speed = data?.speedKph?.takeIf { it.isFinite() && it >= 0f }
+        val kw = kwNow()?.takeIf { it.isFinite() }
+        val f = ((kw ?: 0f) / GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW).coerceIn(-1f,1f)
+        val fuel = data?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }
+        val range = data?.rangeKm?.takeIf { it.isFinite() && it >= 0f }
+        val title = music.info.title?.takeIf { showMusic && it.isNotBlank() }
+        val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
+        val cover = if (title != null || artist != null) music.artwork?.takeUnless { it.isRecycled } else null
+        if (title != null || artist != null)
+            noteMusic(RectF(699f*w/960f,264f*h/360f,914f*w/960f,329f*h/360f))
+        ribbonStage.draw(canvas,w,h,decorate={
+            // The cached matte preserves provider attribution pockets with
+            // softly feathered trim. The projection viewport remains untouched.
+            ribbonPlate.draw(canvas)
+        },live={ sx,sy ->
+            val centre=Paint.Align.CENTER
+            canvas.withUniformInstrumentScale(sx,sy,cx,cy) {
+                // Seven live bands: propulsion on the outer four, regeneration on
+                // the inner three. Missing or zero current never illuminates a band.
+                line.shader=null; line.strokeCap=Paint.Cap.ROUND
+                for (i in 0 until 7) {
+                    val radius=70f+i*3.1f
+                    val warm=i>=3
+                    val colour=if (warm) theme.accent else theme.charge
+                    val oval=RectF(cx-radius,cy-radius,cx+radius,cy+radius)
+                    line.strokeWidth=1f; line.color=withAlpha(colour,36)
+                    canvas.drawArc(oval,292f,-192f,false,line)
+                    if ((warm && f>0f) || (!warm && f<0f)) {
+                        line.strokeWidth=1.7f; line.color=colour
+                        canvas.drawArc(oval,100f+192f*kotlin.math.abs(f),-192f*kotlin.math.abs(f),false,line)
+                    }
+                }
+                // Real speed ticks, separately from the artwork and energy.
+                val radius=94f
+                for (v in 0..200 step 10) {
+                    val angle=Math.toRadians(112.0+136.0*v/200.0)
+                    val a=cos(angle).toFloat(); val b=sin(angle).toFloat()
+                    val major=v%50==0
+                    line.strokeWidth=if(major) 2.5f else 1.5f
+                    line.color=if(speed!=null && v<=speed) (if(neon) theme.charge else theme.accent)
+                        else withAlpha(theme.text,62)
+                    val tick=if(major) 6f else 4f
+                    canvas.drawLine(cx+a*radius,cy+b*radius,cx+a*(radius-tick),cy+b*(radius-tick),line)
+                }
+                studioText(canvas,speed?.roundToInt()?.toString() ?: "—",cx,cy+9f,55f,
+                    weight=600,width=112f,align=centre)
+                studioText(canvas,"km/h",cx,cy+29f,12f,theme.secondary,width=70f,align=centre)
+                kw?.let { studioText(canvas,GwmAndroidAutoClusterView.formatKw(it),cx,cy+47f,11f,
+                    kwColor(it),width=100f,align=centre) }
+            }
+            // The factory gear remains in its own layer at the top centre.
+            val clock=SimpleDateFormat("h:mm a",Locale.getDefault()).format(Date())
+            studioText(canvas,clock,865f,24f,12f,width=89f,align=Paint.Align.RIGHT)
+            data?.outsideTempC?.takeIf { it.isFinite() }?.let {
+                studioText(canvas,"${it.roundToInt()}°C",934f,24f,12f,width=58f,align=Paint.Align.RIGHT)
+            }
+            if(fuel!=null || range!=null) {
+                drawPump(canvas,34f,329f,15f,includeArrow=h7FuelDoorLeft)
+                if(fuel!=null) {
+                    fill.shader=null; fill.color=withAlpha(theme.text,55)
+                    canvas.drawRoundRect(RectF(57f,333f,112f,340f),3f,3f,fill)
+                    fill.color=if(fuel<15f) Color.rgb(255,159,10) else if(neon) theme.charge else theme.accent
+                    if(fuel>0f) canvas.drawRoundRect(RectF(57f,333f,57f+55f*fuel/100f,340f),3f,3f,fill)
+                    studioText(canvas,"${fuel.roundToInt()}%",122f,342f,11f,width=39f)
+                }
+                range?.let { studioText(canvas,"${it.roundToInt()} km",167f,342f,12f,width=74f) }
+            }
+            data?.odometerKm?.takeIf { it.isFinite() && it>=0f }?.let {
+                studioText(canvas,"ODO  ${NumberFormat.getIntegerInstance().format(it.roundToInt())} km",
+                    252f,342f,12f,width=162f)
+            }
+            if(title!=null || artist!=null) {
+                val x=if(cover!=null) 763f else 717f
+                cover?.let {
+                    val bounds=RectF(711f,275f,750f,314f)
+                    val saved=canvas.save()
+                    val rounded=Path().apply { addRoundRect(bounds,5f,5f,Path.Direction.CW) }
+                    canvas.clipPath(rounded); canvas.drawBitmap(it,null,bounds,art); canvas.restoreToCount(saved)
+                }
+                studioText(canvas,title ?: artist.orEmpty(),x,287f,12f,width=906f-x)
+                if(title!=null && artist!=null) studioText(canvas,artist,x,302f,10f,theme.secondary,width=906f-x)
+                progress()?.let { done ->
+                    line.shader=null; line.strokeWidth=3f; line.strokeCap=Paint.Cap.ROUND
+                    line.color=withAlpha(theme.text,65); canvas.drawLine(x,316f,906f,316f,line)
+                    line.color=if(neon) theme.accent else Color.rgb(255,200,110)
+                    canvas.drawLine(x,316f,x+(906f-x)*done,316f,line)
+                }
+            }
+        })
+    }
+
+    private fun usesApprovedRibbonsDirections() = usesApprovedRibbons && ribbonPlate.available &&
+        ClusterThemeStore.guidanceOffset(context,theme.id)==(0 to 0)
+
+    /** Shared connection-specific gate already accepted this turn. Keep the factory D free. */
+    private fun drawApprovedRibbonsDirections(canvas: Canvas,w: Float,h: Float,next: ClusterTurnGuidance) {
+        ribbonStage.draw(canvas,w,h,decorate={
+            fill.shader=null; fill.color=Color.argb(178,6,11,18)
+            canvas.drawRoundRect(RectF(300f,4f,431f,33f),7f,7f,fill)
+            canvas.drawRoundRect(RectF(525f,4f,765f,33f),7f,7f,fill)
+        },live={ _,_ ->
+            val glyphBounds=RectF(308f,8f,330f,29f)
+            val bitmap=turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            if(bitmap!=null) canvas.drawBitmap(bitmap,null,glyphBounds,art)
+            else nineArrow(canvas,next,glyphBounds,theme.accent)
+            next.distanceMeters.takeIf { it>=0 }?.let {
+                studioText(canvas,distanceLabel(it),338f,24f,13f,width=88f)
+            }
+            nineRoad(next).takeIf { it.isNotBlank() }?.let {
+                studioText(canvas,it,536f,23f,13f,width=219f)
+            }
+            val parts=journeyParts(next)
+            if(parts.isNotEmpty()) {
+                val box=RectF(525f,38f,765f,56f)
+                fill.shader=null; fill.color=Color.argb(170,6,11,18)
+                canvas.drawRoundRect(box,5f,5f,fill)
+                studioText(canvas,parts.joinToString("  ·  "),box.centerX(),51f,10f,width=228f,align=Paint.Align.CENTER)
+            }
+        })
     }
 
     // ---- orbit ------------------------------------------------------------------------------
