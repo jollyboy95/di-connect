@@ -31,7 +31,7 @@ internal object HotspotBandGuard {
     /** In-memory snapshot of the last completed existing check, not a current radio query. */
     fun cachedObservation(): Observation? = latestObservation
 
-    enum class Outcome { READ, ADB_UNAVAILABLE, ERROR }
+    enum class Outcome { READ, AMBIGUOUS, ADB_UNAVAILABLE, ERROR }
     enum class Band(val title: String) {
         AUTO("Auto"), TWO_GHZ("2.4 GHz"), FIVE_OR_BOTH("5 GHz or Both"),
         UNREPORTED("unreported"), UNRECOGNISED("unrecognised")
@@ -59,6 +59,7 @@ internal object HotspotBandGuard {
             val detail = when (outcome) {
                 Outcome.ADB_UNAVAILABLE -> "Local ADB unavailable; no band evidence from this check."
                 Outcome.ERROR -> "Band check unsuccessful; no band evidence from this check."
+                Outcome.AMBIGUOUS -> "Multiple access-point fields were returned; no single-radio band evidence from this check."
                 Outcome.READ -> "Configured band: ${band.title}; observed frequency: " +
                     (frequencyMhz?.let { "$it MHz" } ?: "unreported") +
                     "; radio topology: ${topology.title}; ${fiveGhz.title}."
@@ -68,6 +69,7 @@ internal object HotspotBandGuard {
     }
 
     internal fun observation(state: ApState, completedUtcMillis: Long): Observation {
+        if (state.ambiguous) return Observation(completedUtcMillis, Outcome.AMBIGUOUS)
         val knownBand = when (state.band) {
             -1 -> Band.AUTO
             0 -> Band.TWO_GHZ
@@ -94,14 +96,16 @@ internal object HotspotBandGuard {
      * The hotspot as the shell sees it: saved band (-1 any, 0 2.4 GHz, 1 5 GHz or Both on this car),
      * running frequency, AP interface, and how many radios that interface bridges (null: not read).
      */
-    internal data class ApState(val band: Int?, val frequency: Int?, val iface: String?, val bridgedRadios: Int? = null) {
+    internal data class ApState(val band: Int?, val frequency: Int?, val iface: String?, val bridgedRadios: Int? = null,
+                                val ambiguous: Boolean = false) {
         val channel: Int? get() = frequency?.let { channelOf(it) }
         private val onFiveGhz: Boolean get() = (frequency ?: 0) in 5160..5885 && channel != null
         /** Auto and unreadable topology are not evidence that only the 5 GHz radio is enabled. */
-        val fiveGhzOnly: Boolean get() = band == 1 && onFiveGhz &&
+        val fiveGhzOnly: Boolean get() = !ambiguous && band == 1 && onFiveGhz &&
             iface?.startsWith("wlan") == true && bridgedRadios == 0
 
         fun diagnostic() = when {
+            ambiguous -> "5 GHz only could not be confirmed: multiple access-point fields"
             fiveGhzOnly -> "5 GHz only"
             (bridgedRadios ?: 0) >= 2 || (channel != null && (frequency ?: 0) in 2412..2484) ->
                 "not running on 5 GHz only"
@@ -117,11 +121,19 @@ internal object HotspotBandGuard {
             (bridgedRadios?.takeIf { it >= 2 }?.let { " bridging $it radios (Both)" } ?: "")
     }
 
-    internal fun parseAp(dump: String) = ApState(
-        Regex("""mApConfig\.apBand:\s*(-?\d+)""").find(dump)?.groupValues?.get(1)?.toIntOrNull(),
-        Regex("""mReportedFrequency:\s*(\d+)""").find(dump)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 },
-        Regex("""mApInterfaceName:\s*([A-Za-z0-9_.-]+)""").find(dump)?.groupValues?.get(1),
-    )
+    // The filtered shell output loses AP record boundaries. Never pair first matches
+    // across multiple records; even repeated identical fields can refer to different APs.
+    internal fun parseAp(dump: String): ApState {
+        // Count labels, including malformed or empty values, before interpreting them.
+        if (listOf("mApConfig.apBand:", "mReportedFrequency:", "mApInterfaceName:").any { label ->
+                Regex(Regex.escape(label)).findAll(dump).take(2).count() > 1
+            }) return ApState(null, null, null, ambiguous = true)
+        return ApState(
+            Regex("""mApConfig\.apBand:\s*(-?\d+)""").find(dump)?.groupValues?.get(1)?.toIntOrNull(),
+            Regex("""mReportedFrequency:\s*(\d+)""").find(dump)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 },
+            Regex("""mApInterfaceName:\s*([A-Za-z0-9_.-]+)""").find(dump)?.groupValues?.get(1),
+        )
+    }
 
     /** Members of `/sys/class/net/<iface>/brif` that are radios; 0 when the interface is not a bridge. */
     internal fun bridgedRadios(brifListing: String): Int =
