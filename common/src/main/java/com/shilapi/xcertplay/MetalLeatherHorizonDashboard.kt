@@ -23,6 +23,7 @@ internal class MetalLeatherHorizonDashboard(
     private val noirCalfskin: Bitmap? = null,
     private val exactChromaticArt: Bitmap? = null,
     private val chromaticRoseInlay: Bitmap? = null,
+    private val exactQuietArt: ArtworkThemeOverlay? = null,
 ) {
     private val a=PlatinumHorizonLayout
     private val n=NoirHorizonLayout
@@ -109,11 +110,17 @@ internal class MetalLeatherHorizonDashboard(
         if(w<=0f || h<=0f) return
         val exact = noir && noirFinish == NoirHorizonMaterial.Finish.CHROMATIC &&
             exactChromaticArt?.isRecycled == false
+        val quietPhoto = !exact && exactQuietArt?.available == true
         if (exact) {
             val layer=c.save()
             c.scale(w/1920f,h/720f)
             c.drawPath(chromaticArtContour,chromaticArtPaint)
             chromaticRoseInlay?.takeUnless { it.isRecycled }?.let { c.drawBitmap(it,null,chromaticInlaySlot,photo) }
+            c.restoreToCount(layer)
+        } else if (quietPhoto) {
+            val layer=c.save()
+            c.scale(w/960f,h/360f)
+            requireNotNull(exactQuietArt).draw(c)
             c.restoreToCount(layer)
         } else if(noir) noirMaterial.draw(c,w,h,noirFinish) else aluminiumMaterial.draw(c,w,h)
         val zone=TimeZone.getDefault()
@@ -127,6 +134,10 @@ internal class MetalLeatherHorizonDashboard(
         if (exact) {
             text(c,value,speed.copy(left=54f,right=148f),163f,56f,fit=true)
             text(c,"km/h",speed.copy(left=73f),185f,14f,quiet)
+        } else if (quietPhoto) {
+            val speedFace = if (noir) speed.copy(left=49f,right=142f) else speed.copy(left=581f,right=668f)
+            centerText(c,value,speedFace,if (noir) 163f else 115f,58f)
+            centerText(c,"km/h",speedFace,if (noir) 185f else 135f,14f,quiet)
         } else {
             text(c,value,speed,speed.top+45f,43f,bold=true)
             text(c,"km/h",speed,speed.bottom-3f,13f,quiet)
@@ -136,8 +147,16 @@ internal class MetalLeatherHorizonDashboard(
         val range=frame.rangeKm?.takeIf{it.isFinite() && it>=0f}?.roundToInt()?.let{"$it km"}
         val status=listOfNotNull(percent,range).joinToString(" · ")
         if(status.isNotBlank()) {
-            val x=fuel.left-if(noir)13f else 11f
-            val y=if (exact) 240f else fuel.top+11f
+            val x = when {
+                quietPhoto && noir -> fuel.left - 15f
+                quietPhoto -> 577f
+                else -> fuel.left - if (noir) 13f else 11f
+            }
+            val y=when {
+                exact || (quietPhoto && noir) -> 240f
+                quietPhoto -> 194f
+                else -> fuel.top+11f
+            }
             if(fuelDoorLeft) fuelDoorMarker.drawLeftOfPump(c,x,y+5f,4f,quiet)
             val icon=c.save()
             c.translate(x,y); if(!noir)c.scale(.80f,1f)
@@ -145,11 +164,15 @@ internal class MetalLeatherHorizonDashboard(
             if (exact) {
                 text(c,"FUEL:",fuel,232f,12f,quiet)
                 text(c,status,fuel,249f,13.5f,fit=true)
+            } else if (quietPhoto) {
+                val statusBox=if (noir) fuel.copy(left=43f,right=148f) else fuel.copy(left=598f,right=671f)
+                text(c,"FUEL:",statusBox,if (noir) 232f else 199f,if (noir) 12f else 9.5f,quiet)
+                text(c,status,statusBox,if (noir) 249f else 212f,if (noir) 13.5f else 11f,fit=true)
             } else text(c,status,fuel,fuel.top+22f,14f,fit=true)
         }
         StandardClusterVehicleReadouts.formatOdometer(frame.odometerKm)?.let { odometer ->
             // Keep mileage in the fuel panel, off the map and below the fuel value.
-            val odometerBox = fuel.copy(right = fuel.right + 8f)
+            val odometerBox = if (quietPhoto && noir) fuel.copy(left=84f,right=170f) else fuel.copy(right = fuel.right + 8f)
             val baseline = if (exact) 265f else fuel.top + 44f
             text(c, odometer, odometerBox, baseline, 12f, quiet, fit = true)
         }
@@ -161,6 +184,16 @@ internal class MetalLeatherHorizonDashboard(
             if (temp != null) {
                 c.drawLine(102f,275f,102f,288f,chromaticClockDivider)
                 text(c,temp,timeBox.copy(left=114f,right=152f),baseline,12f,quiet,fit=true)
+            }
+        } else if (quietPhoto) {
+            val baseline=286f
+            val clock=if (noir) timeBox.copy(left=70f,right=119f) else timeBox.copy(left=576f,right=624f)
+            val tempBox=if (noir) timeBox.copy(left=127f,right=170f) else timeBox.copy(left=640f,right=668f)
+            centerText(c,time,clock,baseline,12f,quiet)
+            if (temp != null) {
+                val rule=if (noir) 122f else 629f
+                c.drawLine(rule,276f,rule,289f,chromaticClockDivider)
+                centerText(c,temp,tempBox,baseline,12f,quiet)
             }
         } else text(c,listOfNotNull(time,temp).joinToString(" · "),timeBox,timeBox.bottom-4f,12f,quiet,fit=true)
         frame.guidance?.let { nav ->
@@ -217,7 +250,7 @@ internal class MetalLeatherHorizonDashboard(
             val labels=if(noir)n.media else a.mediaText
             media.cover?.takeUnless{it.isRecycled}?.let {
                 slot.set(art.left,art.top,art.right,art.bottom)
-                if (exact) {
+                if (exact || quietPhoto) {
                     val clip=c.save()
                     chromaticCoverClip.rewind()
                     chromaticCoverClip.addRoundRect(slot,11f,11f,android.graphics.Path.Direction.CW)
@@ -226,14 +259,31 @@ internal class MetalLeatherHorizonDashboard(
                     c.restoreToCount(clip)
                 } else c.drawBitmap(it,null,slot,photo)
             }
-            media.title?.let{text(c,it,labels,labels.top+(if (exact) 19f else 16f),if (exact) 14f else 15f,bold=!exact)}
-            media.artist?.let{text(c,it,labels,labels.top+(if (exact) 37f else 34f),13f,quiet)}
+            if (quietPhoto && !noir) {
+                media.title?.let { centerText(c,it,labels.copy(left=716f,right=880f),218f,15f) }
+                media.artist?.let { centerText(c,it,labels.copy(left=716f,right=880f),237f,13f,quiet) }
+            } else {
+                val light=exact || quietPhoto
+                media.title?.let{text(c,it,labels,labels.top+(if (light) 19f else 16f),if (light) 14f else 15f,bold=!light)}
+                media.artist?.let{text(c,it,labels,labels.top+(if (light) 37f else 34f),13f,quiet)}
+            }
             if (exact) media.progress?.takeIf { it.isFinite() && it in 0f..1f }?.let { progress ->
                 progressInk.color=0xff30343a.toInt()
                 c.drawLine(732f,272f,932f,272f,progressInk)
                 if (progress > 0f) {
                     progressInk.color=0xffe8d2af.toInt()
                     c.drawLine(732f,272f,732f+200f*progress,272f,progressInk)
+                }
+            }
+            if (quietPhoto) media.progress?.takeIf { it.isFinite() && it in 0f..1f }?.let { progress ->
+                val from=if (noir) 732f else 714f
+                val to=if (noir) 932f else 880f
+                val y=if (noir) 272f else 259f
+                progressInk.color=0xff30343a.toInt()
+                c.drawLine(from,y,to,y,progressInk)
+                if (progress > 0f) {
+                    progressInk.color=0xffe8d2af.toInt()
+                    c.drawLine(from,y,from+(to-from)*progress,y,progressInk)
                 }
             }
         }
@@ -244,6 +294,18 @@ internal class MetalLeatherHorizonDashboard(
         slot.set(b.left,b.top,b.right,b.bottom)
         c.drawRoundRect(slot,r,r,backing)
         c.drawRoundRect(slot,r,r,chromaticNavEdge)
+    }
+
+    private fun centerText(c: Canvas,label: String,b: PlatinumHorizonLayout.Box,y: Float,size: Float,
+                           color: Int = bright) {
+        ink.textSize=size
+        ink.color=color
+        ink.typeface=Typeface.DEFAULT
+        val width=b.right-b.left
+        val measured=ink.measureText(label)
+        if(measured>width)ink.textSize=(size*width/measured).coerceAtLeast(10f)
+        val rendered=TextUtils.ellipsize(label,ink,width,TextUtils.TruncateAt.END).toString()
+        c.drawText(rendered,b.left+(width-ink.measureText(rendered))/2f,y,ink)
     }
 
     private fun fill(c:Canvas,b:PlatinumHorizonLayout.Box,r:Float){

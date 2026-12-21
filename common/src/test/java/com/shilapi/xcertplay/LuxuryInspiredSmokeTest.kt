@@ -112,7 +112,7 @@ class LuxuryInspiredSmokeTest {
             val chromatic=requireNotNull(ClusterThemes.byId(ClusterThemes.CHROMATIC_NOIR))
             assertEquals(original.layout,chromatic.layout)
             // Test the real selected-theme callback that supplies the Android Auto
-            // session, not just the bitmap geometry. Quiet Noir stays separate.
+            // session, not just the bitmap geometry. All three Vuitton designs are separate overlays.
             DiConnectPlayViews.install(activity.applicationContext)
             val requested = requireNotNull(DiConnectViews.clusterMapWindow)
             ClusterThemeStore.select(activity,aa,ClusterThemes.PANORAMIC_HORIZON)
@@ -122,8 +122,11 @@ class LuxuryInspiredSmokeTest {
             assertSame(panoramic,requested(activity))
             assertSame(panoramic,chromatic.projectionWindow)
             assertNull(panoramic.safeContent)
-            assertEquals(ClusterTheme.NOIR_HORIZON_WINDOW,original.projectionWindow)
-            assertTrue(chromatic.projectionWindow.width > original.projectionWindow.width)
+            assertSame(panoramic,original.projectionWindow)
+            ClusterThemeStore.select(activity,aa,ClusterThemes.NOIR_HORIZON)
+            assertSame(panoramic,requested(activity))
+            ClusterThemeStore.select(activity,aa,ClusterThemes.PLATINUM_HORIZON)
+            assertSame(panoramic,requested(activity))
             assertNotEquals(original.id,chromatic.id)
             assertEquals(4,ClusterThemes.availableFor(aa).filter{it.category==ThemeCategory.LUXURY_INSPIRED}
                 .groupBy(ClusterThemeFamilies::key).size)

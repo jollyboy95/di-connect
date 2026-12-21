@@ -89,11 +89,15 @@ internal data class ClusterTheme(
         Layout.SADDLE_HORIZON -> SADDLE_HORIZON_WINDOW
         Layout.SCARLET_FOIL -> SCARLET_FOIL_WINDOW
         Layout.CHAMPAGNE_NOIR -> CHAMPAGNE_NOIR_WINDOW
-        Layout.PLATINUM_HORIZON -> PLATINUM_HORIZON_WINDOW
+        Layout.PLATINUM_HORIZON -> if (id == ClusterThemes.PLATINUM_HORIZON) DiConnectViews.MapWindow.FULL else PLATINUM_HORIZON_WINDOW
         // These two artwork layers use the same standard full cluster stream,
         // including its default provider hints. The leather mask is independent.
         Layout.PANORAMIC_HORIZON -> DiConnectViews.MapWindow.FULL
-        Layout.NOIR_HORIZON -> if (id == ClusterThemes.CHROMATIC_NOIR) DiConnectViews.MapWindow.FULL else NOIR_HORIZON_WINDOW
+        Layout.NOIR_HORIZON -> when (id) {
+            ClusterThemes.CHROMATIC_NOIR -> DiConnectViews.MapWindow.FULL
+            ClusterThemes.NOIR_HORIZON -> DiConnectViews.MapWindow.FULL
+            else -> NOIR_HORIZON_WINDOW
+        }
         Layout.JADE_CANOPY -> JADE_CANOPY_WINDOW
         Layout.PANORAMA_GT -> PANORAMA_GT_WINDOW
         Layout.RALLY_WORKS -> RALLY_WORKS_WINDOW

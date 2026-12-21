@@ -54,7 +54,7 @@ class MapApertureRecessTest {
                     assertTrue("$id $w changed a non-shoulder pixel $x,$y",y in map.top until map.bottom && (left||right))
                     changed++
                 }
-                if(id in setOf(ClusterThemes.CHROMATIC_NOIR,ClusterThemes.SCARLET_FOIL,ClusterThemes.JADE_CANOPY)) {
+                if(id in setOf(ClusterThemes.CHROMATIC_NOIR,ClusterThemes.NOIR_HORIZON,ClusterThemes.SCARLET_FOIL,ClusterThemes.JADE_CANOPY)) {
                     // Chromatic's original photographed plate now supplies its own
                     // recess. This fallback shader must not modify the live map or artwork.
                     assertEquals("$id does not use the fallback recess",0,changed)
