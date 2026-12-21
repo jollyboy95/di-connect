@@ -31,7 +31,8 @@ class DesignerOdometerRenderTest {
                 val w = 960 * scale
                 val h = 360 * scale
                 for (connection in ClusterConnection.entries.filter(theme::availableFor)) {
-                    val view = ThemedClusterView(app, theme, connection)
+                    // Only mileage changes between these renders, not time.
+                    val view = ThemedClusterView(app, theme, connection, luxuryWallClockMillis = { 1_800_000_000_000L })
                     view.setMapWindow(theme.projectionWindow)
                     view.layout(0, 0, w, h)
                     view.setGuidance(ClusterTurnGuidance(3, 0, 400, "Pacific Hwy",

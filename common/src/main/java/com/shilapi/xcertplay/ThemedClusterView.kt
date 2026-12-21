@@ -43,6 +43,7 @@ internal class ThemedClusterView(
     private val preview: Boolean = false,
     private val h7FuelDoorLeft: Boolean = H7FuelDoorSide.leftForBuild(),
     private val showApertureRecess: Boolean = true,
+    private val luxuryWallClockMillis: () -> Long = System::currentTimeMillis,
 ) : View(context) {
     private var attachedMapWindow = DiConnectViews.MapWindow.FULL
 
@@ -2191,7 +2192,7 @@ internal class ThemedClusterView(
         val artist = music.info.artist?.takeIf { showMusic && it.isNotBlank() }
         val style = theme.layout
         if (showApertureRecess && theme.id != ClusterThemes.CHROMATIC_NOIR && theme.id != ClusterThemes.NOIR_HORIZON &&
-            (style == ClusterTheme.Layout.CHAMPAGNE_NOIR ||
+            ((style == ClusterTheme.Layout.CHAMPAGNE_NOIR && theme.projectionWindow.safeContent == null) ||
                 style == ClusterTheme.Layout.NOIR_HORIZON)) {
             mapApertureRecess.draw(canvas,w.toInt(),h.toInt(),theme.projectionWindow,
                 noir = style == ClusterTheme.Layout.NOIR_HORIZON)
@@ -2218,7 +2219,9 @@ internal class ThemedClusterView(
         val data = snapshot
         val frame = PanoramicHorizonDashboard.Frame(speedKph=data?.speedKph,fuelPercent=data?.fuelPercent,
             rangeKm=data?.rangeKm,odometerKm=data?.odometerKm,outsideTempC=data?.outsideTempC,guidance=route,media=media)
-        val now = System.currentTimeMillis()
+        // Render the same live wall time by default; the injectable clock is
+        // useful for deterministic native pixel comparisons across minute boundaries.
+        val now = luxuryWallClockMillis()
         if (metal) metalLeatherHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
         else if (style == ClusterTheme.Layout.SADDLE_HORIZON) saddleHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
         else coutureDashboard.draw(canvas,w,h,frame,now,arrow)

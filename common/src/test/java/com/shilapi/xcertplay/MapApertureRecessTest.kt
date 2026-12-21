@@ -54,7 +54,7 @@ class MapApertureRecessTest {
                     assertTrue("$id $w changed a non-shoulder pixel $x,$y",y in map.top until map.bottom && (left||right))
                     changed++
                 }
-                if(id in setOf(ClusterThemes.CHROMATIC_NOIR,ClusterThemes.NOIR_HORIZON,ClusterThemes.SCARLET_FOIL,ClusterThemes.JADE_CANOPY)) {
+                if(id in setOf(ClusterThemes.CHAMPAGNE_NOIR,ClusterThemes.CHROMATIC_NOIR,ClusterThemes.NOIR_HORIZON,ClusterThemes.SCARLET_FOIL,ClusterThemes.JADE_CANOPY)) {
                     // Chromatic's original photographed plate now supplies its own
                     // recess. This fallback shader must not modify the live map or artwork.
                     assertEquals("$id does not use the fallback recess",0,changed)
@@ -72,6 +72,34 @@ class MapApertureRecessTest {
                 }
                 before.recycle();after.recycle()
             }
+        }
+    }
+
+    @Test fun legacyFallbackChangesOnlyItsOutsideShoulder() {
+        val window = com.andrerinas.openheadunit.DiConnectViews.MapWindow(0f,.645f,0f,.728f)
+        for(w in listOf(960,1920)) {
+            val h=w*3/8
+            val scale=w/960
+            val map=window.pixels(w,h)
+            val before=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+            before.eraseColor(Color.BLACK)
+            val c=Canvas(before)
+            val mapFill=android.graphics.Paint().apply { color=Color.rgb(24,31,37) }
+            c.drawRect(map.left.toFloat(),map.top.toFloat(),map.right.toFloat(),map.bottom.toFloat(),mapFill)
+            val after=before.copy(Bitmap.Config.ARGB_8888,true)
+            MapApertureRecess().draw(Canvas(after),w,h,window,noir=false)
+            var changed=0
+            for(y in 0 until h) for(x in 0 until w) {
+                if(before.getPixel(x,y)==after.getPixel(x,y)) continue
+                assertTrue("legacy recess changed a non-shoulder pixel $x,$y",x in map.right until map.right+50*scale && y in map.top until map.bottom)
+                changed++
+            }
+            assertTrue("legacy right edge still softens",changed>200*scale)
+            val y=145*scale
+            val initialJump=abs(Color.red(before.getPixel(map.right-1,y))-Color.red(before.getPixel(map.right,y)))
+            val finalJump=abs(Color.red(after.getPixel(map.right-1,y))-Color.red(after.getPixel(map.right,y)))
+            assertTrue("legacy gradient eases the map-to-shoulder join",finalJump<initialJump)
+            before.recycle();after.recycle()
         }
     }
 }
