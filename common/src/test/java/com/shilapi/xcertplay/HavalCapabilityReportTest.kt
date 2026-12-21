@@ -92,4 +92,15 @@ class HavalCapabilityReportTest {
         val empty = HotspotBandGuard.observation(HotspotBandGuard.ApState(null,null,null), 16L).report()
         assertTrue(empty.contains("Configured band: unreported; observed frequency: unreported; radio topology: unreported"))
     }
+    @Test fun ambiguousAccessPointFieldsDoNotAppearAsAConfirmedBand() {
+        val ambiguous = HotspotBandGuard.parseAp(
+            "mApConfig.apBand: 1\nmApInterfaceName: wlan1\nmReportedFrequency: 5745\nmReportedFrequency: 2437")
+        val radio = HotspotBandGuard.observation(ambiguous, 12L)
+        val report = HavalCapabilityReport.report(
+            HavalCapabilityReport.Evidence(emptySet(), emptySet()), ConnectionTimeline(), radio)
+        assertTrue(report.contains("Multiple access-point fields were returned"))
+        assertFalse(report.contains("5745"))
+        assertFalse(report.contains("2437"))
+        assertFalse(report.contains("5 GHz only confirmed"))
+    }
 }

@@ -145,4 +145,20 @@ class BackgroundAutomationTest {
         assertEquals(2, HotspotBandGuard.parseRadioTopology("wlan1\nwlan2\nDICONNECT_AP_BRIDGE_OK"))
         assertFalse(HotspotBandGuard.parseAp(singleFiveGhz).copy(bridgedRadios = 1).fiveGhzOnly)
     }
+    @Test
+    fun repeatedApFieldsCannotBeCombinedIntoSingleRadioEvidence() {
+        for (dump in listOf(
+            singleFiveGhz + "\nmApConfig.apBand: 0\nmApInterfaceName: wlan2\nmReportedFrequency: 2437",
+            singleFiveGhz + "\nmApInterfaceName: wlan1",
+            singleFiveGhz + "\nmReportedFrequency: unknown",
+        )) {
+            val read = HotspotBandGuard.parseAp(dump)
+            assertTrue(read.ambiguous)
+            assertNull(read.band)
+            assertNull(read.frequency)
+            assertNull(read.iface)
+            assertFalse(read.fiveGhzOnly)
+            assertTrue(read.diagnostic().contains("multiple access-point fields"))
+        }
+    }
 }
