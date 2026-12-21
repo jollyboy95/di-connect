@@ -27,11 +27,19 @@ class ChromaticArtFirstProofTest {
         val classic=requireNotNull(ClusterThemes.byId(ClusterThemes.NOIR_HORIZON))
         val panoramic=requireNotNull(ClusterThemes.byId(ClusterThemes.PANORAMIC_HORIZON)).projectionWindow
         assertSame(panoramic,theme.projectionWindow)
-        assertNotEquals(classic.projectionWindow,theme.projectionWindow)
+        // The two designs deliberately share the real full-screen map request;
+        // they remain different named artwork layers, not different provider views.
+        assertSame(panoramic,classic.projectionWindow)
+        assertNotEquals(classic.id,theme.id)
         assertTrue(theme.projectionWindow.valid)
         val plate=BitmapFactory.decodeResource(context.resources,R.drawable.private_chromatic_art)
         assertEquals(1920,plate.width)
         assertEquals(720,plate.height)
+        val classicPlate=BitmapFactory.decodeResource(context.resources,R.drawable.private_quiet_noir_art)
+        assertEquals(plate.width,classicPlate.width)
+        assertEquals(plate.height,classicPlate.height)
+        assertFalse("the approved quiet and chromatic artwork are distinct",plate.sameAs(classicPlate))
+        classicPlate.recycle()
         // Neutral art cannot contain any of the illustrated map or its fake navigation.
         for(y in 95 until 615) for(x in 446 until 1260)
             assertEquals("clear central map panel",0,Color.alpha(plate.getPixel(x,y)))

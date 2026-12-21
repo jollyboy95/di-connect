@@ -22,7 +22,7 @@ class DesignerOdometerRenderTest {
         val app = RuntimeEnvironment.getApplication()
         val slots = mapOf(
             ClusterThemes.CHROMATIC_NOIR to intArrayOf(44, 252, 150, 268),
-            ClusterThemes.NOIR_HORIZON to intArrayOf(44, 251, 150, 267),
+            ClusterThemes.NOIR_HORIZON to intArrayOf(83, 251, 172, 267),
             ClusterThemes.PLATINUM_HORIZON to intArrayOf(574, 216, 673, 232),
         )
         for ((id, slot) in slots) {

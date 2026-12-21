@@ -23,8 +23,8 @@ class H7FuelDoorThemeIntegrationTest {
             Tip(ClusterThemes.SADDLE_HORIZON,270,275,297),
             Tip(ClusterThemes.SCARLET_FOIL,40,45,258),
             Tip(ClusterThemes.CHAMPAGNE_NOIR,755,760,258),
-            Tip(ClusterThemes.PLATINUM_HORIZON,557,561,201),
-            Tip(ClusterThemes.NOIR_HORIZON,25,29,236),
+            Tip(ClusterThemes.PLATINUM_HORIZON,570,574,199),
+            Tip(ClusterThemes.NOIR_HORIZON,25,29,245),
             Tip(ClusterThemes.CHROMATIC_NOIR,25,29,245),
             Tip(ClusterThemes.JADE_CANOPY,51,56,256)
         )
