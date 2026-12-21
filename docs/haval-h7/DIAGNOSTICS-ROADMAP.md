@@ -43,3 +43,7 @@ In the development timeline, `CARPLAY_WIRELESS TCP_ACCEPTED` identifies accepted
 ### Connection comparison checkpoint
 
 For a parked comparison on the same H7 and phone, distinguish the saved Auto band, the radio frequency reported independently by the existing read-only path, any phone join the phone itself confirms, projection startup, and actual display. A successful transport or session marker alone does not establish hotspot association or that a map appeared. Use a naturally encountered Auto failure and the existing manual 5 GHz workaround; do not automate a radio, pairing or vehicle-setting change. Avoid including network names, credentials, device identifiers or routes in notes.
+
+### One cached report for the H7 comparison
+
+When the existing band check has completed, the report can include its completion time in UTC alongside the bounded projection timeline. This is a snapshot, not a live measurement on report open, a phone-to-hotspot association witness, or proof that the car displayed a frame. Local ADB unavailability, missing frequency and absent stage observations are reported as unknown. No new polling or radio changes are added. The parked Auto/manual comparison still requires direct observations; do not share network names, credentials or device identifiers.

@@ -314,3 +314,7 @@ Every selectable dashboard must display actual total distance when the vehicle p
 - Approved art is used as isolated decorative dial and card components; the illustrative roads and readings are not shipped. Vector and Solar keep their existing theme IDs and full-map projection choices.
 - Keep the app directions card behind the existing Android Auto setting and CarPlay turn hook. A saved custom directions offset keeps the original positioning and card path. Downloadable ARCS themes keep the old renderer.
 - Check native 960×360 and 1920×720 output in both projection modes, live and unavailable readings, map attribution, stock indicator clearance, preferences and gallery preview. The software fixture is not an H7 test. No new updater build is implied by this source candidate.
+
+## Cached radio evidence in connection report (candidate, 20 Dec)
+
+The existing H7 band check now records a process-local typed snapshot of its last completed outcome. The Haval connection report presents that snapshot, with a UTC completion timestamp, beside existing Android Auto and CarPlay stage observations. Only enums and reported frequency are carried into the report, not raw interface names or shell output. Unavailable checks do not present prior frequency as current; Auto and observed direct 5 GHz still do not establish single-band operation. The report doesn't call the band check or open a transport. The 5 GHz workaround and cause of the intermittent H7 connection issue remain unverified.

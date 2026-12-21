@@ -7,6 +7,7 @@ import com.shilapi.xcertplay.adb.LocalAdb
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /** Reads the H7 hotspot band in the background and reports it in diagnostics. */
 internal object HotspotBandGuard {
@@ -17,6 +18,7 @@ internal object HotspotBandGuard {
     private const val BRIDGE_LIST_OK = "DICONNECT_AP_BRIDGE_OK"
 
     @Volatile private var last: String? = null
+    @Volatile private var latestObservation: Observation? = null
     @Volatile private var checkedThisRun = false
 
     fun enabled(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
@@ -25,6 +27,68 @@ internal object HotspotBandGuard {
     }
 
     fun report(): String = "Hotspot band guard: ${last ?: "not run"}"
+
+    /** In-memory snapshot of the last completed existing check, not a current radio query. */
+    fun cachedObservation(): Observation? = latestObservation
+
+    enum class Outcome { READ, ADB_UNAVAILABLE, ERROR }
+    enum class Band(val title: String) {
+        AUTO("Auto"), TWO_GHZ("2.4 GHz"), FIVE_OR_BOTH("5 GHz or Both"),
+        UNREPORTED("unreported"), UNRECOGNISED("unrecognised")
+    }
+
+    enum class Topology(val title: String) {
+        DIRECT("direct radio observed"), BRIDGED("bridge observed"), UNKNOWN("unreported")
+    }
+    enum class FiveGhz(val title: String) {
+        CONFIRMED("5 GHz only confirmed at check"),
+        NOT_ONLY("5 GHz only not observed at check"),
+        UNKNOWN("5 GHz only could not be confirmed")
+    }
+
+    /** Fixed enums plus band/frequency/time only. No raw shell text, interface names or device IDs. */
+    data class Observation(
+        val completedUtcMillis: Long, val outcome: Outcome,
+        val band: Band = Band.UNREPORTED, val frequencyMhz: Int? = null,
+        val topology: Topology = Topology.UNKNOWN, val fiveGhz: FiveGhz = FiveGhz.UNKNOWN
+    ) {
+        fun report(): String {
+            val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val detail = when (outcome) {
+                Outcome.ADB_UNAVAILABLE -> "Local ADB unavailable; no band evidence from this check."
+                Outcome.ERROR -> "Band check unsuccessful; no band evidence from this check."
+                Outcome.READ -> "Configured band: ${band.title}; observed frequency: " +
+                    (frequencyMhz?.let { "$it MHz" } ?: "unreported") +
+                    "; radio topology: ${topology.title}; ${fiveGhz.title}."
+            }
+            return "Completed ${format.format(Date(completedUtcMillis))} UTC — $detail"
+        }
+    }
+
+    internal fun observation(state: ApState, completedUtcMillis: Long): Observation {
+        val knownBand = when (state.band) {
+            -1 -> Band.AUTO
+            0 -> Band.TWO_GHZ
+            1 -> Band.FIVE_OR_BOTH
+            null -> Band.UNREPORTED
+            else -> Band.UNRECOGNISED
+        }
+        val topology = when {
+            (state.bridgedRadios ?: 0) > 0 -> Topology.BRIDGED
+            state.bridgedRadios == 0 && state.iface?.startsWith("wlan") == true -> Topology.DIRECT
+            else -> Topology.UNKNOWN
+        }
+        val assessment = when {
+            state.fiveGhzOnly -> FiveGhz.CONFIRMED
+            (state.bridgedRadios ?: 0) >= 2 ||
+                (state.channel != null && (state.frequency ?: 0) in 2412..2484) -> FiveGhz.NOT_ONLY
+            else -> FiveGhz.UNKNOWN
+        }
+        return Observation(completedUtcMillis, Outcome.READ, knownBand,
+            state.frequency?.takeIf { it > 0 }, topology, assessment)
+    }
 
     /**
      * The hotspot as the shell sees it: saved band (-1 any, 0 2.4 GHz, 1 5 GHz or Both on this car),
@@ -109,11 +173,14 @@ internal object HotspotBandGuard {
 
     /** Blocking. Returns what happened, in one line. */
     fun checkBand(context: Context): String {
+        var observed: ApState? = null
+        var outcome = Outcome.ERROR
         val result = runCatching {
             LocalAdb(AdbKeys.load(context)).use { adb ->
                 val access = adb.connect(mayAsk = false)
                 if (access != LocalAdb.Access.READY) {
                     needsHelp = true
+                    outcome = Outcome.ADB_UNAVAILABLE
                     return@use "Local ADB not available ($access)"
                 }
                 fun sh(command: String) = adb.shell(command, 10_000)
@@ -127,12 +194,19 @@ internal object HotspotBandGuard {
                 }
                 val state = read.copy(bridgedRadios = radios)
                 needsHelp = !state.fiveGhzOnly
+                observed = state
+                outcome = Outcome.READ
                 state.diagnostic()
             }
         }.getOrElse {
             needsHelp = true
+            observed = null
+            outcome = Outcome.ERROR
             "failed: ${it.javaClass.simpleName}"
         }
+        val completedUtcMillis = System.currentTimeMillis()
+        latestObservation = observed?.let { observation(it, completedUtcMillis) }
+            ?: Observation(completedUtcMillis, outcome)
         val line = "${SimpleDateFormat("h:mm:ss a", Locale.US).format(Date())} $result"
         Log.i(TAG, line)
         last = line
