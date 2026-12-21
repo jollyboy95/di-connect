@@ -47,3 +47,7 @@ For a parked comparison on the same H7 and phone, distinguish the saved Auto ban
 ### One cached report for the H7 comparison
 
 When the existing band check has completed, the report can include its completion time in UTC alongside the bounded projection timeline. This is a snapshot, not a live measurement on report open, a phone-to-hotspot association witness, or proof that the car displayed a frame. Local ADB unavailability, missing frequency and absent stage observations are reported as unknown. No new polling or radio changes are added. The parked Auto/manual comparison still requires direct observations; do not share network names, credentials or device identifiers.
+
+### 21 Dec: hotspot observation accuracy
+
+The signed updater r30620169 includes the last cached band observation beside bounded startup milestones. Repeated target fields in a filtered AP dump are ambiguous: no single-radio frequency, configured band or direct interface should be inferred from them. The report is read-only and limited to the current process. Both branch-local focused tests (29 each) and development/signed CI passed. This does not identify the cause of the H7's 5 GHz workaround, change connection settings or prove a phone joined or a video frame displayed. Preserve the parked comparison and stop on regression.
