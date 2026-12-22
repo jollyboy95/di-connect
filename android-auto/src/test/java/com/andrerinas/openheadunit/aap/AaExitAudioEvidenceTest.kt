@@ -23,6 +23,21 @@ class AaExitAudioEvidenceTest {
         )
     }
 
+    @Test fun centreDisplayChangesDoNotImplySessionEnd() {
+        val evidence = AaExitAudioEvidence()
+        evidence.recordCentreDisplay(AaExitAudioEvidence.CentreDisplay.ON, 10, true, false)
+        evidence.recordCentreDisplay(AaExitAudioEvidence.CentreDisplay.ON, 11, true, false)
+        evidence.recordCentreDisplay(AaExitAudioEvidence.CentreDisplay.OFF, 15, true, null)
+        evidence.recordCentreDisplay(AaExitAudioEvidence.CentreDisplay.OFF, 16, true, null)
+        evidence.recordCentreDisplay(AaExitAudioEvidence.CentreDisplay.UNKNOWN, 18, true, null)
+        assertEquals(
+            "+0ms CENTRE_DISPLAY_ON connected=true playing=no | " +
+                "+5ms CENTRE_DISPLAY_OFF connected=true playing=unknown | " +
+                "+8ms CENTRE_DISPLAY_UNKNOWN connected=true playing=unknown",
+            evidence.report()
+        )
+    }
+
     @Test fun boundedHistoryDropsOlderSamplesAndIgnoresClockReversal() {
         val evidence = AaExitAudioEvidence()
         evidence.record(Event.POWER_DISCONNECTED, -1, true, null)
