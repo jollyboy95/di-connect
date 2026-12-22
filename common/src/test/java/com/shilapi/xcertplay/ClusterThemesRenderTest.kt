@@ -120,10 +120,18 @@ class ClusterThemesRenderTest {
                 }
                 alternate.recycle()
                 assertTrue("${theme.id} draws live directions below gear", lettering > 20 * scale * scale)
-                for ((l, t, r, b) in listOf(listOf(0, 253, 65, 279), listOf(918, 330, 960, 360), listOf(440, 130, 520, 245))) {
+                for (y in 130 * scale until 245 * scale) for (x in 440 * scale until 520 * scale) {
+                    assertEquals("${theme.id} active map at $x,$y", background, bitmap.getPixel(x, y))
+                    assertEquals("${theme.id} idle map at $x,$y", background, idle.getPixel(x, y))
+                }
+                // Guidance must not alter either lower edge. Only the natural plate contour covers the map.
+                for ((l, t, r, b) in listOf(listOf(0, 253, 65, 279), listOf(918, 330, 960, 360))) {
+                    val uncovered = theme.id == ClusterThemes.CELINE_GOLD_EDGE ||
+                        (l == 0 && theme.id == ClusterThemes.BURBERRY_CHECK)
                     for (y in t * scale until b * scale) for (x in l * scale until r * scale) {
-                        assertEquals("${theme.id} active map at $x,$y", background, bitmap.getPixel(x, y))
-                        assertEquals("${theme.id} idle map at $x,$y", background, idle.getPixel(x, y))
+                        val pixel = bitmap.getPixel(x, y)
+                        assertEquals("${theme.id} stable edge at $x,$y", idle.getPixel(x, y), pixel)
+                        if (uncovered) assertEquals(background, pixel)
                     }
                 }
                 for (y in 0 until 45 * scale) for (x in 420 * scale until 540 * scale) {

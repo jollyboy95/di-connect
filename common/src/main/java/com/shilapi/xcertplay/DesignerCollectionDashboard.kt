@@ -102,11 +102,6 @@ internal class DesignerCollectionDashboard(context: Context, private val theme: 
         color = theme.text; style = Paint.Style.STROKE; strokeWidth = .8f
     }
     private val albumBox = RectF()
-    private val gearAndFactory = Path().apply {
-        // Leave the full-map provider attribution pockets exactly as in Panoramic.
-        addRect(0f,253f,65f,279f,Path.Direction.CW)
-        addRect(918f,330f,960f,360f,Path.Direction.CW)
-    }
     private val mask = Path().apply {
         fun box(l:Float,t:Float,r:Float,b:Float) = addRect(l,t,r,b,Path.Direction.CW)
         when (style) {
@@ -134,7 +129,6 @@ internal class DesignerCollectionDashboard(context: Context, private val theme: 
                 moveTo(960f,0f); lineTo(748f,0f); lineTo(644f,360f); lineTo(960f,360f); close()
             }
         }
-        op(gearAndFactory, Path.Op.DIFFERENCE)
     }
     private val clock = SimpleDateFormat("h:mm a", Locale.ENGLISH)
     private var minute = Long.MIN_VALUE

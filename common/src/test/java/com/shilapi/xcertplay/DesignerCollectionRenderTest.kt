@@ -42,16 +42,16 @@ class DesignerCollectionRenderTest {
         assertEquals(4, variants.values.toSet().size)
     }
 
-    @Test fun allFiveRenderLiveOdometerAndLeaveBothProviderPocketsUnchanged() {
+    @Test fun allFiveRenderLiveOdometerWithoutArtificialMapHoles() {
         val app=RuntimeEnvironment.getApplication()
         val map=Color.rgb(28,86,138)
         for ((id, _) in variants) for (width in listOf(960,1920)) {
             val h=width*3/8
             val scale=width/960
             val theme=requireNotNull(ClusterThemes.byId(id))
-            fun render(odo:Float?, speed:Float?=84f, fuel:Float?=74f, details:Boolean=true) = Bitmap.createBitmap(width,h,Bitmap.Config.ARGB_8888).apply {
+            fun render(odo:Float?, speed:Float?=84f, fuel:Float?=74f, details:Boolean=true, background:Int=map) = Bitmap.createBitmap(width,h,Bitmap.Config.ARGB_8888).apply {
                 val canvas=Canvas(this)
-                canvas.drawColor(map)
+                canvas.drawColor(background)
                 val view=ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true,
                     luxuryWallClockMillis={1_800_000_000_000L})
                 view.layout(0,0,width,h)
@@ -114,13 +114,20 @@ class DesignerCollectionRenderTest {
                 assertEquals("$id no empty trip plaque", map, basic.getPixel(480*scale, tripY*scale))
             }
             basic.recycle()
-            for ((l,t,r,b) in listOf(listOf(0,253,65,279),listOf(918,330,960,360),listOf(440,130,520,245))) {
-                for (y in t*scale until b*scale) for (x in l*scale until r*scale) {
-                    assertEquals("$id protected map pixel $x,$y",map,present.getPixel(x,y))
-                }
-            }
             val directory=File("build/reports/gwm-cluster/designer-collection/$id").apply { mkdirs() }
-            File(directory,"live-$width.png").outputStream().use { assertTrue(present.compress(Bitmap.CompressFormat.PNG,100,it)) }
+            fun verifyContour(image: Bitmap, background: Int, name: String) {
+                for (y in 130*scale until 245*scale) for (x in 440*scale until 520*scale) {
+                    assertEquals("$id protected map pixel $x,$y",background,image.getPixel(x,y))
+                }
+                assertEquals("$id left plate", !check && !gold, image.getPixel(32*scale,266*scale) != background)
+                assertEquals("$id right plate", !gold, image.getPixel(938*scale,345*scale) != background)
+                File(directory,"$name-$width.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it)) }
+            }
+            verifyContour(present, map, "live")
+            val daylight = Color.rgb(241,238,222)
+            val bright = render(123456f, background=daylight)
+            verifyContour(bright, daylight, "daylight")
+            bright.recycle()
             present.recycle(); absent.recycle(); invalid.recycle()
         }
     }
