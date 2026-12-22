@@ -1966,7 +1966,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             if (view is ViewGroup) {
                 for (i in 0 until view.childCount) scaleDetails(view.getChildAt(i))
             } else if (view is TextView && view !is Switch) {
-                view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, view.textSize * secondaryScale)
+                view.textSize = androidx.core.util.TypedValueCompat.pxToSp(view.textSize, resources.displayMetrics) * secondaryScale
                 if (view is Button) view.minHeight = (dp(48) * secondaryScale).roundToInt()
             }
         }
