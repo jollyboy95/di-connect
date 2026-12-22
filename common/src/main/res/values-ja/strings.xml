@@ -1212,4 +1212,7 @@
     <string name="settings_aa_hud_remaining_distance">Android Auto の HUD に目的地までの残りの距離を表示</string>
     <string name="settings_aa_hud_remaining_distance_description">オフにすると到着予定時刻が大きく表示されます。次の曲がり角とそこまでの距離は引き続き表示されます。</string>
     <string name="haval_connection_report">接続と車両のレポート</string>
+    <string name="h7_power_capture">H7 のディスプレイ電源状態を記録</string>
+    <string name="h7_power_capture_message">安全な場所に駐車し、車両の電源を入れたままシフトを P にして記録を開始します。5 秒後に車両の電源を切り、運転席のドアを開けてください。記録開始から 45 秒経過したら、この画面に戻って診断レポートを保存してください。ディスプレイと Android の車両電源状態を読み取るだけで、設定は変更しません。ローカル ADB は既に許可されている場合のみ使用します。</string>
+    <string name="h7_power_capture_started">ディスプレイ電源状態の記録をリクエストしました。テスト後にレポートを保存してください。</string>
 </resources>
