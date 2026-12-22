@@ -134,6 +134,14 @@ class DiConnectUiPreviewTest {
     }
 
     @Test
+    @Config(qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun themeGalleryAdaptiveWideDark() = capture("themes-adaptive-wide-dark") {
+        AirPlayPersistence.saveAppAppearance(it, AppAppearance.DARK)
+        ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "eucalypt-tour")
+        ReflectionHelpers.setField(it, "page", "themes")
+    }
+
+    @Test
     @Config(qualifiers = "en-w800dp-h480dp-land-mdpi")
     fun themeGalleryAdaptiveMidsize() = capture("themes-adaptive-midsize") {
         ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "eucalypt-tour")
@@ -145,6 +153,10 @@ class DiConnectUiPreviewTest {
     fun themeGalleryAdaptiveCompactArabic() {
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
         try {
+            capture("themes-adaptive-compact-ar-header") {
+                ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "midnight-sapphire")
+                ReflectionHelpers.setField(it, "page", "themes")
+            }
             capture("themes-adaptive-compact-ar", scrollTo = com.shilapi.xcertplay.host.R.string.di_connect_theme_in_use,
                 afterAnchorDp = 36) {
                 ClusterThemeStore.select(it, ClusterConnection.ANDROID_AUTO, "midnight-sapphire")
