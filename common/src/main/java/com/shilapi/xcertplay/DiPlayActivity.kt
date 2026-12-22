@@ -6977,14 +6977,26 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val headerWidth = config.screenWidthDp / config.fontScale.coerceAtLeast(1f)
         val stackHeader = headerWidth < 680f
         val foldInset = dp(if (stackHeader) 0 else if (headerWidth >= 900f) 178 else 112)
+        val rtl = config.layoutDirection == View.LAYOUT_DIRECTION_RTL
         content.addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(label(getString(R.string.diplay), 19, TEXT, true))
-            addView(View(context).apply { setBackgroundColor(MUTED) },
-                LinearLayout.LayoutParams(0, dp(1), 1f).apply {
-                    marginStart = dp(15)
-                    marginEnd = if (stackHeader) dp(115) else foldInset + dp(48)
-                })
+            // Match the physical fold even on hosts that don't inherit the locale direction.
+            val clear = if (compact) dp(118) else dp(250)
+            setPadding(if (rtl) clear else 0, 0, if (rtl) 0 else clear, 0)
+            val brand = label(getString(R.string.diplay), 19, TEXT, true)
+            val rule = View(context).apply {
+                setBackgroundColor(MUTED)
+                layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f).apply {
+                    setMargins(dp(14), 0, dp(14), 0)
+                }
+            }
+            if (rtl && context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL == 0) {
+                addView(rule)
+                addView(brand)
+            } else {
+                addView(brand)
+                addView(rule)
+            }
         })
         val galleryTitle = label(getString(R.string.di_connect_themes), if (stackHeader) 32 else 58, TEXT, true).apply {
             setAllCaps(true)
@@ -7135,7 +7147,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         categoryRow.addView(favouritesTab, LinearLayout.LayoutParams(-2, optionHeight))
         var selectedCategoryView: View? = favouritesTab.takeIf { themesFavouritesOnly && !searching }
         categories.forEach { category ->
-            categoryRow.addView(gap())
+            categoryRow.addView(space(1), LinearLayout.LayoutParams(dp(if (headerWidth < 900f) 4 else CONTROL_GAP_DP), 1))
             val active = !searching && !themesFavouritesOnly && category == shown
             val tab = editorialGalleryControl(getString(themeCategoryName(category)), active, true) {
                 themesQuery = ""
@@ -7370,7 +7382,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         setTypeface(typeface, Typeface.BOLD)
         minHeight = dp(48)
         minimumHeight = dp(48)
-        setPaddingRelative(dp(12), dp(6), dp(12), dp(6))
+        val inset = dp(if (tab && resources.configuration.screenWidthDp < 900) 8 else 12)
+        setPaddingRelative(inset, dp(6), inset, dp(6))
         stateListAnimator = null
         val face: android.graphics.drawable.Drawable = if (tab) {
             // Flat editorial category labels: a single cobalt underline for the chosen category.
