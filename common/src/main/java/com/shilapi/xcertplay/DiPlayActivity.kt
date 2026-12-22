@@ -1016,7 +1016,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val scroll = ScrollView(this).apply {
             when (page) {
                 "settings" -> background = cockpitBackdrop()
-                "themes" -> Unit // Its fixed canvas is behind the scroll view.
+                "themes" -> Unit // The gallery draws its own canvas.
+                "home" -> setBackgroundColor(galleryBase())
                 else -> setBackgroundColor(BG)
             }
             isFillViewport = true
@@ -1035,7 +1036,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             else content.setPadding(dp(32), dp(24), dp(32), dp(32))
             if (page != "themes") {
                 content.addView(header)
+                if (page == "home") {
+                    content.addView(View(this).apply { setBackgroundColor(BORDER) },
+                        LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(8) })
+                }
                 content.addView(space(when {
+                    page == "home" -> 10
                     compact && (page == "settings" || page == "home") -> SETTINGS_BLOCK_GAP_DP
                     compact -> 8
                     else -> 24
@@ -1563,7 +1569,90 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }, "hotspot-band-now").start()
     }
 
-    private fun homeConnectionSetupButton() = button(getString(R.string.connection_setup), false) {
+    /** Decorative paper fold. The status labels below remain owned by refreshStatus(). */
+    private fun connectFold(): View {
+        val cobalt = editorialGalleryAccent()
+        val base = galleryBase()
+        val deep = cockpitTone(base, cobalt, .16f)
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        return object : View(this) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            private val front = android.graphics.Path().apply {
+                moveTo(0f, 0f); lineTo(.78f, .39f)
+                cubicTo(.95f, .48f, .84f, .59f, .70f, .59f)
+                lineTo(0f, .82f); close()
+            }
+            private val curl = android.graphics.Path().apply {
+                moveTo(0f, .65f); lineTo(.66f, .43f)
+                cubicTo(.93f, .34f, .95f, .56f, .71f, .69f)
+                lineTo(.24f, 1f); lineTo(0f, 1f); close()
+            }
+            private val tail = android.graphics.Path().apply {
+                moveTo(.21f, 1f); lineTo(.77f, .5f); lineTo(1f, 1f); close()
+            }
+            private val underside = android.graphics.LinearGradient(.38f,.51f,.52f,.89f,
+                intArrayOf(base, deep, cobalt), null, android.graphics.Shader.TileMode.CLAMP)
+            private val edge = android.graphics.LinearGradient(.49f,.76f,.86f,.95f,
+                deep, cobalt, android.graphics.Shader.TileMode.CLAMP)
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                val saved = canvas.save()
+                if (rtl) canvas.translate(width.toFloat(), 0f)
+                canvas.scale(if (rtl) -width.toFloat() else width.toFloat(), height.toFloat())
+                paint.shader = edge
+                canvas.drawPath(tail, paint)
+                paint.shader = null
+                paint.color = cobalt
+                canvas.drawPath(front, paint)
+                paint.shader = underside
+                canvas.drawPath(curl, paint)
+                canvas.restoreToCount(saved)
+            }
+        }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+    }
+
+    private fun connectHeading(compact: Boolean) = row().apply {
+        gravity = Gravity.CENTER_VERTICAL
+        val narrow = compact || resources.configuration.fontScale > 1.15f
+        val fold = connectFold()
+        val copy = column().apply {
+            addView(label(getString(R.string.connect), if (narrow) 28 else 54, TEXT, true).apply {
+                setAllCaps(true)
+                includeFontPadding = false
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+            })
+            addView(row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                homeStatusDot = View(context).also {
+                    addView(it, LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(8) })
+                }
+                homeCardTitle = label(getString(R.string.di_connect_home_title), 13, MUTED, true)
+                addView(homeCardTitle)
+            })
+            status = label(getString(R.string.ready_when_you_are), if (narrow) 17 else 20, TEXT, true)
+            addView(status)
+        }
+        val foldParams = LinearLayout.LayoutParams(dp(if (narrow) 53 else 120), dp(if (narrow) 82 else 124))
+        val copyParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+            setMargins(dp(12), 0, dp(4), 0)
+        }
+        val reverse = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL &&
+            context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL == 0
+        if (reverse) addView(copy, copyParams)
+        addView(fold, foldParams)
+        if (!reverse) addView(copy, copyParams)
+    }
+
+    private fun startAction(title: String, primary: Boolean, click: () -> Unit) =
+        editorialGalleryControl(title, primary, click = click).apply {
+            // Emphasis identifies the primary action, never a selected transport.
+            isSelected = false
+            minimumWidth = dp(48)
+            minWidth = dp(48)
+            gravity = Gravity.CENTER
+        }
+
+    private fun homeConnectionSetupButton() = startAction(getString(R.string.connection_setup), false) {
         connectionSettingsReturnCategory = null
         page = "connection"
         render()
@@ -1573,57 +1662,43 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
 
     private fun homeConcept(content: LinearLayout) {
-        fun homeButton(title: String, primary: Boolean, click: () -> Unit) = button(title, primary, click)
-        // A tile is a glass panel holding an icon and the action's own button, so the button keeps
+        fun homeButton(title: String, primary: Boolean, click: () -> Unit) = startAction(title, primary, click)
+        // A tile is an outlined panel holding an icon and the action's own button, so the button keeps
         // the text the status updates give it while the icon stays put.
         fun tile(target: Button, icon: Int, primary: Boolean): View = column().apply {
             gravity = Gravity.CENTER
-            background = if (primary) rounded(primaryFill(), ACCENT) else rounded(BUTTON, BORDER)
+            background = GradientDrawable().apply {
+                setColor(galleryBase())
+                setStroke(dp(1), if (primary) editorialGalleryAccent() else MUTED)
+                cornerRadius = dp(4).toFloat()
+            }
             isClickable = true
             isFocusable = true
-            foreground = focusRing(20)
+            foreground = focusRing(4)
             setPadding(dp(10), dp(14), dp(10), dp(10))
             addView(ImageView(this@DiPlayActivity).apply {
                 setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(if (primary) (if (appNight) Color.WHITE else ON_ACCENT) else ACCENT)
+                imageTintList = ColorStateList.valueOf(TEXT)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL })
             target.background = null
-            target.foreground = null
-            // button() gives itself a shaped background after its first layout; the tile is the shape here.
-            target.doOnLayout { target.background = null; target.foreground = null }
+            target.setTextColor(TEXT)
+            target.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            target.foreground = focusRing(4)
             target.minHeight = dp(56)
             target.minimumHeight = dp(56)
-            target.textSize = 17f
+            target.textSize = 19f
             target.gravity = Gravity.CENTER
             target.setPadding(dp(4), dp(6), dp(4), dp(2))
             addView(target, LinearLayout.LayoutParams(-1, -2))
-            setOnClickListener { target.performClick() }
+            setOnClickListener { if (target.isEnabled) target.performClick() }
         }
 
         val body = row().apply { gravity = Gravity.TOP }
 
-        // The connection actions come before the artwork on the wide start screen.
         val stage = column()
-        val hero = column().apply {
-            addView(label(getString(R.string.your_phone_your_drive), 12, ACCENT, true).apply { letterSpacing = .16f })
-            addView(label("Your drive. Connected.", 24, TEXT, true).apply { setPadding(0, dp(4), 0, dp(10)) })
-            addView(VehicleHeroView(this@DiPlayActivity, BG, ACCENT), LinearLayout.LayoutParams(-1, dp(170)))
-        }
-        val connectionCard = card().apply {
-            setPadding(dp(18), dp(16), dp(18), dp(18))
-            addView(row().apply {
-                gravity = Gravity.CENTER_VERTICAL
-                homeStatusDot = View(this@DiPlayActivity).also {
-                    addView(it, LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginEnd = dp(10) })
-                }
-                homeCardTitle = label(getString(R.string.di_connect_home_title), 12, ACCENT, true).apply { letterSpacing = .12f }
-                addView(homeCardTitle)
-            })
-            status = label(getString(R.string.ready_when_you_are), 26, TEXT, true).apply {
-                setPadding(0, dp(6), 0, 0)
-            }
-            addView(status)
+        val connectionCard = column().apply {
+            addView(connectHeading(compact = false))
         }
 
         connectButton = homeButton(getString(R.string.connect_phone), false) {
@@ -1653,10 +1728,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         setupError?.let { connectionCard.addView(label(it, 16, WARNING).apply { setPadding(0, dp(16), 0, 0) }) }
         stage.addView(connectionCard)
-        stage.addView(hero, homeConnectionAction(SETTINGS_BLOCK_GAP_DP))
+        stage.addView(label("Your drive. Connected.", 18, MUTED, true), homeConnectionAction(16))
 
-        // Right: phone, automatic connection, USB and the rest, in one glass panel.
-        val panel = card().apply { setPadding(dp(22), dp(20), dp(22), dp(20)) }
+        // Right: phone, automatic connection, USB and the rest, in the same order.
+        val panel = column().apply {
+            setPaddingRelative(dp(16), dp(6), dp(4), dp(8))
+        }
         val connectionHint = when (AirPlayPersistence.loadWirelessHotspotMode(this)) {
             WirelessHotspotMode.EXISTING_WIFI -> getString(R.string.existing_wifi_hint)
             WirelessHotspotMode.MANUAL -> getString(R.string.hotspot_hint_manual)
@@ -1677,31 +1754,31 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 else hotspotResultText(startupProblem), 15, WARNING).apply { setPadding(0, dp(12), 0, 0) })
             if (allowOnSystemScreen) {
                 panel.addView(homeButton(getString(R.string.settings_write_settings_allow), false) { openWriteSettingsAccess() },
-                    matchButton(CONTROL_GAP_DP, 52))
+                    homeConnectionAction(CONTROL_GAP_DP))
             } else if (!hasDirectHotspotShortcut) {
                 panel.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
-                    matchButton(CONTROL_GAP_DP, 52))
+                    homeConnectionAction(CONTROL_GAP_DP))
             }
         } else if (carHotspotOff()) {
             val name = AirPlayPersistence.loadManualHotspotSsid(this)
             val off = if (name.isBlank()) getString(R.string.hotspot_details_off) else getString(R.string.msg_car_hotspot_off, name)
             panel.addView(label(off, 15, WARNING).apply { setPadding(0, dp(12), 0, 0) })
             if (!hasDirectHotspotShortcut) panel.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
-                matchButton(CONTROL_GAP_DP, 52))
+                homeConnectionAction(CONTROL_GAP_DP))
         }
         if (GwmMode.active(this) && HotspotBandGuard.needsHelp()) {
             panel.addView(label(getString(R.string.settings_gwm_hotspot_5ghz_home), 15, WARNING).apply { setPadding(0, dp(12), 0, 0) })
         }
-        panel.addView(homeButton(getString(R.string.choose_iphone), false) { choosePhone() }, matchButton(14, 52))
+        panel.addView(homeButton(getString(R.string.choose_iphone), false) { choosePhone() }, homeConnectionAction(14))
         disconnectButton = homeButton(getString(R.string.disconnect), false) {
             disconnectButton?.isEnabled = false
             CarPlayBackgroundSession.stop { runOnUiThread { refreshStatus() } }
         }.apply { visibility = View.GONE }
-        panel.addView(disconnectButton, matchButton(CONTROL_GAP_DP, 52))
+        panel.addView(disconnectButton, homeConnectionAction(CONTROL_GAP_DP))
         panel.addView(space(6))
         toggle(panel, getString(R.string.connect_when_diplay_opens), getString(R.string.default_connection_description),
             DiPlayPreferences.autoConnect(this)) { DiPlayPreferences.saveAutoConnect(this, it) }
-        panel.addView(homeButton(getString(R.string.connect_with_usb), false) { connect(false) }, matchButton(10, 52))
+        panel.addView(homeButton(getString(R.string.connect_with_usb), false) { connect(false) }, homeConnectionAction(10))
 
         val side = column()
         side.addView(panel)
@@ -1752,7 +1829,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun home(content: LinearLayout) {
         if (!isCompactLayout && resources.configuration.screenWidthDp >= 850) { homeConcept(content); return }
         val compact = isCompactLayout
-        fun homeButton(title: String, primary: Boolean, click: () -> Unit) = button(title, primary, click)
+        fun homeButton(title: String, primary: Boolean, click: () -> Unit) = startAction(title, primary, click)
         val wide = resources.configuration.screenWidthDp >= 850
         val body = column()
         val left = column()
@@ -1761,11 +1838,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             left.addView(label("Your drive. Connected.", if (wide) 42 else 36, TEXT, true).apply { setPadding(0, dp(12), 0, dp(10)) })
             left.addView(label("Your maps, music and calls. Android Auto and Apple CarPlay, together in Di-Connect.", 19, MUTED))
         }
-        val card = card()
-        homeCardTitle = label(getString(R.string.di_connect_home_title), 12, ACCENT, true).apply { letterSpacing = .12f }
-        card.addView(homeCardTitle)
-        status = label(getString(R.string.ready_when_you_are), 24, TEXT, true).apply { setPadding(0, dp(10), 0, dp(16)) }
-        card.addView(status)
+        val card = column().apply {
+            addView(connectHeading(compact), homeConnectionAction())
+            addView(space(14))
+        }
         connectButton = homeButton(getString(R.string.connect_phone), false) {
             if (CarPlayBackgroundSession.hasSession()) openProjection()
             else if (diConnectEntryEnabled() && !SetupGuide.seen(this)) { page = "setup"; render() }
@@ -1817,12 +1893,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     matchButton(CONTROL_GAP_DP, 56))
             }
         }
-        card.addView(homeButton(getString(R.string.choose_iphone), false) { choosePhone() }, matchButton(if (compact) CONTROL_GAP_DP else 16, if (compact) 46 else 56))
+        card.addView(homeButton(getString(R.string.choose_iphone), false) { choosePhone() }, homeConnectionAction(if (compact) CONTROL_GAP_DP else 16))
         disconnectButton = homeButton(getString(R.string.disconnect), false) {
             disconnectButton?.isEnabled = false
             CarPlayBackgroundSession.stop { runOnUiThread { refreshStatus() } }
         }.apply { visibility = View.GONE }
-        card.addView(disconnectButton, matchButton(if (compact) CONTROL_GAP_DP else 16, if (compact) 46 else 56))
+        card.addView(disconnectButton, homeConnectionAction(if (compact) CONTROL_GAP_DP else 16))
         val right = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_di_connect_badge)
@@ -1834,10 +1910,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             if (compact) addView(logo, LinearLayout.LayoutParams(dp(96), dp(96)))
             else addView(VehicleHeroView(this@DiPlayActivity, BG, ACCENT), LinearLayout.LayoutParams(-1, dp(if (wide) 240 else 200)))
         }
-        right.addView(homeButton(getString(R.string.connect_with_usb), false) { connect(false) }, matchButton(height = if (compact) 54 else 68))
+        right.addView(homeButton(getString(R.string.connect_with_usb), false) { connect(false) }, homeConnectionAction())
         if (!compact) right.addView(label("Connect a compatible phone using a USB data port.", 14, MUTED).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(10), dp(8), dp(16)) })
         else right.addView(space(12))
-        right.addView(homeButton(getString(R.string.settings), false) { page = "settings"; render() }, matchButton(height = if (compact) 54 else 68))
+        right.addView(homeButton(getString(R.string.settings), false) { page = "settings"; render() }, homeConnectionAction())
         if (!compact) right.addView(label(getString(R.string.make_diplay_feel_right_for_your_car), 14, MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(24)) })
         else right.addView(space(12))
         right.addView(label(getString(R.string.home_public_preview, version()), 12, MUTED).apply { letterSpacing = .08f })

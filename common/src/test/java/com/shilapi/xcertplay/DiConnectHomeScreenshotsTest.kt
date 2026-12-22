@@ -38,6 +38,12 @@ class DiConnectHomeScreenshotsTest {
     fun wideStartInDarkMode() = capture("wide-dark", AppAppearance.DARK, 1f)
 
     @Test @Config(sdk = [29], qualifiers = "en-w720dp-h450dp-land-mdpi")
+    fun midsizeLargeText() = capture("midsize-large")
+
+    @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-mdpi")
+    fun wideCustomAccent() = capture("wide-accent", fontScale = 1f, accent = 1)
+
+    @Test @Config(sdk = [29], qualifiers = "en-w720dp-h450dp-land-mdpi")
     fun midsizeStartInDarkMode() = capture("midsize-dark", AppAppearance.DARK, 1f)
 
     @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-mdpi")
@@ -56,11 +62,13 @@ class DiConnectHomeScreenshotsTest {
 
     private fun capture(name: String, appearance: AppAppearance = AppAppearance.DARK,
                         fontScale: Float = 1.5f, gwm: Boolean = false,
-                        bandChecking: Boolean = false, bandResult: String? = null) {
+                        bandChecking: Boolean = false, bandResult: String? = null, accent: Int = 0) {
         RuntimeEnvironment.setFontScale(fontScale)
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
+        val previousAccent = DiConnectAccent.index(activity)
         try {
+            DiConnectAccent.save(activity, accent)
             AirPlayPersistence.saveAppAppearance(activity, appearance)
             if (gwm) AirPlayPersistence.saveGwmForced(activity, true)
             if (bandChecking) ReflectionHelpers.setField(activity, "hotspotBandCheckInProgress", true)
@@ -126,11 +134,26 @@ class DiConnectHomeScreenshotsTest {
                 file.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             } finally { image.recycle() }
 
+            if (name == "wide-dark" || name == "wide-light") {
+                // Replace both listeners before exercising the surrounding tiles.
+                val taps = mutableListOf<TextView>()
+                val actions = listOf(aa, carPlay)
+                actions.forEach { button -> button.setOnClickListener { taps.add(button) } }
+                actions.forEach { button ->
+                    val tile = button.parent as View
+                    button.isEnabled = true
+                    assertTrue(tile.performClick())
+                    button.isEnabled = false
+                    tile.performClick()
+                }
+                assertEquals(actions, taps)
+            }
             assertTrue(setup.performClick())
             assertEquals("connection", ReflectionHelpers.getField<String>(activity, "page"))
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "navigateBack")
             assertEquals("home", ReflectionHelpers.getField<String>(activity, "page"))
         } finally {
+            DiConnectAccent.save(activity, previousAccent)
             controller.pause().stop().destroy()
             RuntimeEnvironment.setFontScale(1f)
         }
