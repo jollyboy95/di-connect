@@ -82,7 +82,13 @@ class HomeClimateShelfTest {
                 for (y in 0 until 56) for (x in 32 until 1248)
                     assertEquals(255, android.graphics.Color.alpha(bitmap.getPixel(x, y)))
                 val panel = bitmap.getPixel(485, 12)
-                assertEquals(ColorUtils.blendARGB(base, fill, if (night) .18f else .09f), panel)
+                val expectedPanel = when {
+                    night && green -> 0xFF071A1C.toInt()
+                    night -> 0xFF0A113D.toInt()
+                    green -> 0xFFE1EBE9.toInt()
+                    else -> 0xFFE3E6FA.toInt()
+                }
+                assertEquals(expectedPanel, panel)
                 fun graphic(x: Int, y: Int, surface: Int) {
                     assertTrue("contrast at $x,$y night=$night green=$green",
                         ColorUtils.calculateContrast(bitmap.getPixel(x,y), surface) > 3.0)

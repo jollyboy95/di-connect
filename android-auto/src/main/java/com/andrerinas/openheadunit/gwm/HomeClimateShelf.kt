@@ -45,7 +45,7 @@ class HomeClimateShelf(private val context: Context) {
     private var accent = COBALT
     private var fill = COBALT
     private val base get() = if (night) 0xFF050615.toInt() else 0xFFF6F7FB.toInt()
-    private val panel get() = ColorUtils.blendARGB(base, fill, if (night) .18f else .09f)
+    private val panel get() = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(base, fill, if (night) .18f else .09f), 255)
     private fun inactive(onPanel: Boolean) = when {
         night -> 0xFF69768C.toInt()
         onPanel -> 0xFF768498.toInt() // Keep at least 3:1 against the tinted day panel.
