@@ -525,12 +525,20 @@ class AapService : Service(), UsbReceiver.Listener {
      * when the screen goes off, but only if the phone reported that it was playing, so a
      * paused or silent phone is never sent a stray key.
      */
+    private fun recordExitAudio(event: AaExitAudioEvidence.Event) {
+        if (!com.andrerinas.openheadunit.gwm.GwmMode.detected()) return
+        AaExitAudioEvidence.current.record(
+            event, SystemClock.elapsedRealtime(), commManager.isConnected, lastAaPlaybackIsPlaying
+        )
+    }
+
     private fun pausePhoneMusicForScreenOff() {
         if (isDestroying || !commManager.isConnected) return
         if (lastAaPlaybackIsPlaying != true) {
             AppLog.i("ScreenOff: phone is not playing, nothing to pause")
             return
         }
+        recordExitAudio(AaExitAudioEvidence.Event.PAUSE_REQUESTED)
         AppLog.i("ScreenOff: pausing phone music")
         commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, true, null, "screen-off")
         commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, false, null, "screen-off")
@@ -570,10 +578,12 @@ class AapService : Service(), UsbReceiver.Listener {
             when (action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     screenOffTimestamp = SystemClock.elapsedRealtime()
+                    recordExitAudio(AaExitAudioEvidence.Event.SCREEN_OFF)
                     AppLog.i("WakeDetect: SCREEN_OFF")
                     pausePhoneMusicForScreenOff()
                 }
                 Intent.ACTION_SCREEN_ON -> {
+                    recordExitAudio(AaExitAudioEvidence.Event.SCREEN_ON)
                     val now = SystemClock.elapsedRealtime()
                     val offDuration = if (screenOffTimestamp > 0) now - screenOffTimestamp else -1L
                     val offSec = if (offDuration >= 0) offDuration / 1000 else -1L
@@ -605,9 +615,11 @@ class AapService : Service(), UsbReceiver.Listener {
                     onPossibleWake("POWER_CONNECTED")
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> {
+                    recordExitAudio(AaExitAudioEvidence.Event.POWER_DISCONNECTED)
                     AppLog.i("WakeDetect: POWER_DISCONNECTED")
                 }
                 Intent.ACTION_SHUTDOWN -> {
+                    recordExitAudio(AaExitAudioEvidence.Event.SHUTDOWN)
                     AppLog.i("WakeDetect: SHUTDOWN (system shutting down, not hibernating)")
                     maybeTearDownBeforeLinkGoes(LinkLossTrigger.DEVICE_SHUTDOWN) { goAsync() }
                 }
@@ -1034,6 +1046,7 @@ class AapService : Service(), UsbReceiver.Listener {
      * that [VideoDecoder.setSurface] is always called before the first video frame arrives.
      */
     private fun onConnected() {
+        recordExitAudio(AaExitAudioEvidence.Event.SESSION_START)
         com.andrerinas.openheadunit.hud.BydNavigationOutputs.start(this)
         com.andrerinas.openheadunit.gwm.GwmBluetoothMedia.sessionStarted(this)
         com.andrerinas.openheadunit.gwm.GwmCarWifi.sessionStarted(this)
@@ -1199,6 +1212,7 @@ class AapService : Service(), UsbReceiver.Listener {
      * 4. Scheduling a reconnect attempt if applicable (see [scheduleReconnectIfNeeded])
      */
     private fun onDisconnected(state: CommManager.ConnectionState.Disconnected) {
+        recordExitAudio(AaExitAudioEvidence.Event.SESSION_END)
         com.andrerinas.openheadunit.hud.BydNavigationOutputs.stop()
         com.andrerinas.openheadunit.gwm.GwmBluetoothMedia.sessionEnded(this)
         com.andrerinas.openheadunit.gwm.GwmCarWifi.sessionEnded(this)
