@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.SystemClock
-import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
 import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import java.io.File
@@ -33,12 +32,13 @@ class CoutureClusterDashboardTest {
             assertTrue(theme.projectionWindow.valid)
             for (w in listOf(960,1920)) {
                 val h = w*3/8
-                fun render(live:Boolean, previewMap:Boolean, drawView:Boolean=true) = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply {
+                fun render(live:Boolean, previewMap:Boolean, drawView:Boolean=true, advanceClock:Boolean=false) = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).apply {
                     val canvas = Canvas(this)
                     canvas.drawColor(baseline)
                     if (previewMap) ClusterThemePreview.drawMap(canvas,w.toFloat(),h.toFloat(),theme.projectionWindow)
                     if (drawView) {
-                        val view = ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true)
+                        val view = ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true,
+                            luxuryWallClockMillis = { 1_800_000_000_000L + if (advanceClock) 60_000L else 0L })
                         view.layout(0,0,w,h)
                         if (live) {
                             view.setSnapshot(GwmVehicleData.Snapshot(84f,"D",74f,580f,22f,SystemClock.elapsedRealtime()))
@@ -53,6 +53,7 @@ class CoutureClusterDashboardTest {
                 val active = render(true,true)
                 val idle = render(false,true)
                 val mapOnly = render(false,true,false)
+                val later = render(true,true,advanceClock=true)
                 val neutral = render(true,false)
                 val idleNeutral = render(false,false)
                 for ((x,y) in listOf(460 to 190,505 to 245)) {
@@ -63,7 +64,18 @@ class CoutureClusterDashboardTest {
                 for (y in 9*scale until 36*scale)
                     for (x in 423*scale until 535*scale)
                         assertEquals("$id moving pixels in gear bezel", idle.getPixel(x,y),active.getPixel(x,y))
+                fun differs(a:Bitmap, b:Bitmap, left:Int, top:Int, right:Int, bottom:Int) =
+                    (top*scale until bottom*scale).any { y ->
+                        (left*scale until right*scale).any { x -> a.getPixel(x,y) != b.getPixel(x,y) }
+                    }
+                assertTrue("$id clock advances left of gear", differs(active,later,360,10,424,34))
+                assertTrue("$id temperature appears right of gear", differs(idle,active,540,10,591,34))
+                assertFalse("$id old clock/temperature slot is clear",
+                    differs(active,later,29,317,281,357))
+                later.recycle()
                 if (!foil) {
+                    assertFalse("Chanel upper plaque no longer obscures the route",
+                        differs(mapOnly,active,331,51,629,97))
                     assertNotEquals("trip has readable rail backing", idle.getPixel(359*scale,310*scale), active.getPixel(359*scale,310*scale))
                     assertEquals("trip rail stops before the route outside its edge", mapOnly.getPixel(391*scale,298*scale), active.getPixel(391*scale,298*scale))
                 }
@@ -73,7 +85,7 @@ class CoutureClusterDashboardTest {
                         assertEquals("$id provider pixel $x,$y", mapOnly.getPixel(x,y),active.getPixel(x,y))
                 val coords = if (foil) listOf(intArrayOf(40,114,186,220),intArrayOf(60,244,205,271),intArrayOf(504,271,772,314))
                     else listOf(intArrayOf(753,114,932,220),intArrayOf(763,244,931,271),intArrayOf(29,280,274,313))
-                for (box in coords + listOf(intArrayOf(340,51,620,94))) {
+                for (box in coords + listOf(if (foil) intArrayOf(340,51,620,94) else intArrayOf(28,318,326,356))) {
                     assertTrue("$id live pixels change in ${box.toList()}", (box[1]*scale until box[3]*scale).any { y ->
                         (box[0]*scale until box[2]*scale).any { x -> active.getPixel(x,y) != idle.getPixel(x,y) }
                     })

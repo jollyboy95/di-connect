@@ -5,8 +5,11 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Region
 import android.graphics.Typeface
+import android.os.Build
 import android.text.TextPaint
 import android.text.TextUtils
 import com.shilapi.xcertplay.host.R
@@ -31,6 +34,11 @@ internal class CoutureClusterDashboard(context: Context, private val foil: Boole
     }
     private val scratch = RectF()
     private val floor = RectF(0f, 0f, 960f, 360f)
+    // The loose Chanel navigation plaque is isolated in the original artwork;
+    // move its original pixels while leaving the gear bezel and quilting untouched.
+    private val chanelNavSource = Rect(331 * art.width / 960, 51 * art.height / 360,
+        629 * art.width / 960, 97 * art.height / 360)
+    private val chanelNavLower = RectF(28f, 318f, 326f, 356f)
     private val white = 0xfff6f5f4.toInt()
     private val dim = 0xffc5c8cc.toInt()
     private val clock = SimpleDateFormat("h:mm a", Locale.ENGLISH)
@@ -57,7 +65,10 @@ internal class CoutureClusterDashboard(context: Context, private val foil: Boole
         }
         val save = c.save()
         c.scale(w / 960f, h / 360f)
+        val decoration = c.save()
+        if (!foil) excludeOriginalChanelPlaque(c)
         c.drawBitmap(art, null, floor, filter)
+        c.restoreToCount(decoration)
         val centre = if (foil) 111f else 832f
         val speed = data.speedKph?.takeIf { it.isFinite() && it >= 0 }?.roundToInt()?.toString() ?: "—"
         text(c, speed, centre, 193f, 81f, 208f, white, centred = true, bold = foil)
@@ -80,19 +91,32 @@ internal class CoutureClusterDashboard(context: Context, private val foil: Boole
             text(c, odo, x, y, 14f, 145f, white, centred = !foil)
         }
         val temp = data.outsideTempC?.takeIf { it.isFinite() }?.roundToInt()?.let { "$it°C" }
-        text(c, listOfNotNull(time, temp).joinToString("   │   "), 57f, if (foil) 323f else 343f, 16f, 185f, dim)
+        // Factory gear letters occupy the centre. Keep the side slots inside
+        // the bezel and clear of the stock seatbelt indicator to its right.
+        text(c, time, 389f, 29f, 16f, 60f, white, centred = true, minimumSize = 14f)
+        temp?.let { text(c, it, 565f, 29f, 16f, 50f, white, centred = true) }
 
         data.guidance?.let { g ->
             val label = listOfNotNull(g.distance, g.road).joinToString(" · ")
             if (label.isNotBlank() || arrow != null) {
-                // The approved card and border are in the clipped decorative PNG.
-                var x = if (foil) 361f else 352f
-                if (arrow != null) {
-                    scratch.set(if (foil) 380f else 362f, 61f, if (foil) 405f else 386f, 86f)
-                    arrow(c, scratch)
-                    x = if (foil) 421f else 413f
+                if (foil) {
+                    var x = 361f
+                    if (arrow != null) {
+                        scratch.set(380f, 61f, 405f, 86f)
+                        arrow(c, scratch)
+                        x = 421f
+                    }
+                    text(c, label, x, 79f, 19f, 605f - x, white, minimumSize = 17f)
+                } else {
+                    c.drawBitmap(art, chanelNavSource, chanelNavLower, filter)
+                    var x = 43f
+                    if (arrow != null) {
+                        scratch.set(43f, 325f, 65f, 347f)
+                        arrow(c, scratch)
+                        x = 75f
+                    }
+                    text(c, label, x, 344f, 17f, 312f - x, white, minimumSize = 15f)
                 }
-                text(c, label, x, 79f, 19f, 605f - x, white, minimumSize = 17f)
             }
         }
         val trip = data.guidance?.trip
@@ -121,6 +145,12 @@ internal class CoutureClusterDashboard(context: Context, private val foil: Boole
             m.artist?.let { text(c, it, x, media.top + 32f, 14f, room, dim) }
         }
         c.restoreToCount(save)
+    }
+
+    @Suppress("DEPRECATION") // Android 7 fallback; the H7 uses Android 9.
+    private fun excludeOriginalChanelPlaque(c: Canvas) {
+        if (Build.VERSION.SDK_INT >= 26) c.clipOutRect(331f, 51f, 629f, 97f)
+        else c.clipRect(331f, 51f, 629f, 97f, Region.Op.DIFFERENCE)
     }
 
     private fun text(c: Canvas, label: String, x: Float, y: Float, size: Float, width: Float,
