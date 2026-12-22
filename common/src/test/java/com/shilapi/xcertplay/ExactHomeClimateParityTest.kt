@@ -51,9 +51,16 @@ class ExactHomeClimateParityTest {
     @Test fun sameMountedHomeBarAtNight() = compare(true, 1280, 720, "dark")
     @Test fun sameMountedHomeBarOnCompactScreen() = compare(true, 960, 540, "compact")
 
-    private fun compare(dark: Boolean, width: Int, height: Int, label: String) {
+    @Test fun h7Day() = compare(false, 1920, 1080, "h7-day")
+    @Test fun h7Night() = compare(true, 1920, 1080, "h7-night")
+    @Test fun h7GreenDay() = compare(false, 1920, 1080, "h7-green-day", 6)
+    @Test fun h7GreenNight() = compare(true, 1920, 1080, "h7-green-night", 6)
+    @Test fun greenControls() = compare(false, 1280, 720, "green-controls", 6)
+
+    private fun compare(dark: Boolean, width: Int, height: Int, label: String, accent: Int = 0) {
         val controller = Robolectric.buildActivity(Activity::class.java).setup()
         val activity = controller.get()
+        val previousAccent = DiConnectAccent.index(activity)
         val originalFactory = DiConnectViews.projectionHomeClimate
         val preferences = activity.getSharedPreferences("xcertplay_airplay", Context.MODE_PRIVATE)
         val forced = preferences.getBoolean("gwm_forced", false)
@@ -64,6 +71,7 @@ class ExactHomeClimateParityTest {
         val projection = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val pair = Bitmap.createBitmap(width * 2, height, Bitmap.Config.ARGB_8888)
         try {
+            DiConnectAccent.save(activity, accent)
             preferences.edit().putBoolean("gwm_forced", true).apply()
             GwmClimateBar.setEnabled(activity, true)
             DiConnectViews.projectionHomeClimate = { context ->
@@ -91,6 +99,10 @@ class ExactHomeClimateParityTest {
             val top = (664 * scale).toInt()
             val count = width - 2 * left
             val rows = height - top
+            if (width >= 1280) {
+                val expectedFill = if (accent == 0) 0xFF2645F6.toInt() else 0xFF14783C.toInt()
+                assertEquals(expectedFill, projection.getPixel(width / 2, top + 1))
+            }
             val originals = IntArray(count * rows)
             val replacements = IntArray(originals.size)
             home.getPixels(originals, 0, count, left, top, count, rows)
@@ -108,13 +120,14 @@ class ExactHomeClimateParityTest {
             file.outputStream().use { assertTrue(pair.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             val down = MotionEvent.obtain(0, 1, MotionEvent.ACTION_DOWN, 640f * scale, 300f * scale, 0)
             try { assertFalse(mounted.dispatchTouchEvent(down)) } finally { down.recycle() }
-            if (label == "light") checkControls(activity, mounted, projection, writes)
-            if (label != "compact") compareReferencePopovers(original, mounted, dark, home, projection, pair)
+            if (label == "light" || label == "green-controls") checkControls(activity, mounted, projection, writes)
+            if (width == 1280 && accent == 0) compareReferencePopovers(original, mounted, dark, home, projection, pair)
             GwmClimateBar.hideProjection(activity)
             assertNull(mounted.parent)
             assertEquals(0, GwmClimateBar.visibleProjectionContentBottomInset(activity, height, 0))
         } finally {
             GwmClimateBar.hideProjection(activity)
+            DiConnectAccent.save(activity, previousAccent)
             DiConnectViews.projectionHomeClimate = originalFactory
             preferences.edit().putBoolean("gwm_forced", forced).apply()
             GwmClimateBar.setEnabled(activity, enabled)

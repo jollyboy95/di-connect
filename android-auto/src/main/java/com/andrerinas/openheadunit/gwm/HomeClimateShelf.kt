@@ -3,13 +3,12 @@ package com.andrerinas.openheadunit.gwm
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import androidx.core.graphics.ColorUtils
 import androidx.core.content.ContextCompat
 import com.andrerinas.openheadunit.R
 import java.util.Locale
@@ -29,19 +28,29 @@ class HomeClimateShelf(private val context: Context) {
         val fan: Int? = null, val ac: Boolean? = null, val recirculation: Recirculation? = null,
         val auto: Boolean? = null, val frontDemist: Boolean? = null, val rearDemist: Boolean? = null,
         val sync: Boolean? = null, val climateOn: Boolean? = null, val open: Action? = null,
+        val brandAccent: Int = if (night) NIGHT_ACCENT else COBALT,
+        val brandFill: Int = COBALT,
     )
 
     private var night = false
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val t = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val light = Typeface.create("sans-serif-light", Typeface.NORMAL)
+    private val valueFace = Typeface.create("sans-serif-medium", Typeface.BOLD)
     private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val r = RectF()
     private val path = Path()
     private val icons = HashMap<Int, Drawable?>()
     private val ink get() = if (night) Color.rgb(242, 247, 255) else Color.rgb(22, 36, 54)
     private val quiet get() = if (night) Color.rgb(175, 191, 218) else Color.rgb(48, 67, 91)
-    private val accent get() = if (night) Color.rgb(187, 177, 255) else Color.rgb(50, 63, 126)
+    private var accent = COBALT
+    private var fill = COBALT
+    private val base get() = if (night) 0xFF050615.toInt() else 0xFFF6F7FB.toInt()
+    private val panel get() = ColorUtils.blendARGB(base, fill, if (night) .18f else .09f)
+    private fun inactive(onPanel: Boolean) = when {
+        night -> 0xFF69768C.toInt()
+        onPanel -> 0xFF768498.toInt() // Keep at least 3:1 against the tinted day panel.
+        else -> 0xFF78869A.toInt()
+    }
     private fun mx(x: Float, state: State) = if (state.rightHandDrive) x else WIDTH - x
     private var register: ((RectF, Action) -> Unit)? = null
     private fun hit(bounds: RectF, action: Action) { register?.invoke(bounds, action) }
@@ -49,18 +58,15 @@ class HomeClimateShelf(private val context: Context) {
     fun draw(c: Canvas, barRect: RectF, state: State, registerTarget: (RectF, Action) -> Unit) {
         this.register = registerTarget
         night = state.night
+        accent = state.brandAccent
+        fill = state.brandFill
         p.style = Paint.Style.FILL
-        p.color = Color.BLACK
-        // Climate is a solid shelf so changing scenery does not change control contrast.
-        p.shader = LinearGradient(0f, barRect.top, 0f, barRect.bottom,
-            if (night) Color.rgb(35, 49, 74) else Color.rgb(224, 236, 248),
-            if (night) Color.rgb(16, 25, 45) else Color.rgb(188, 206, 227), Shader.TileMode.CLAMP)
+        p.color = base
         path.reset()
         path.addRoundRect(barRect, floatArrayOf(28f, 28f, 28f, 28f, 0f, 0f, 0f, 0f), Path.Direction.CW)
         c.drawPath(path, p)
-        p.shader = null
-        p.strokeWidth = 1f
-        p.color = if (night) Color.argb(140, 143, 185, 248) else Color.argb(200, 245, 251, 255)
+        p.strokeWidth = 2f
+        p.color = fill
         c.drawLine(barRect.left + 28f, barRect.top + 1f, barRect.right - 28f, barRect.top + 1f, p)
         val cy = barRect.centerY()
         // Passenger on the left and driver on the right in a right-hand-drive car; mirrored otherwise.
@@ -72,10 +78,10 @@ class HomeClimateShelf(private val context: Context) {
         state.fan?.let { level ->
             circleButton(c, 370f, cy, 16f, "−", Action.FAN_DOWN, 28f)
             r.set(400f, cy - 24f, 578f, cy + 24f)
-            if (state.open == Action.FAN) glass(c, r, 20f, 2f)
+            if (state.open == Action.FAN) activePanel(c, r, 20f)
             icon(c, R.drawable.dc_home_climate_fan, 428f, cy, 22f, ink)
             for (i in 1..7) {
-                p.color = if (i <= level) accent else Color.argb(55, 255, 255, 255)
+                p.color = if (i <= level) accent else inactive(state.open == Action.FAN)
                 val bx = 438f + i * 17f; val bh = 6f + i * 2.6f
                 c.drawRoundRect(bx, cy + 11f - bh, bx + 8f, cy + 11f, 3f, 3f, p)
             }
@@ -88,7 +94,7 @@ class HomeClimateShelf(private val context: Context) {
             t.textSize = 15f; t.typeface = medium
             val w = max(52f, t.measureText(label) + 24f)
             r.set(x, cy - 17f, x + w, cy + 17f)
-            if (state) glass(c, r, 24f, 2.6f)
+            if (state) activePanel(c, r, 24f)
             text(c, label, r.centerX(), cy + 5.5f, 15f, if (state) ink else quiet, medium, Paint.Align.CENTER)
             hit(RectF(x, barRect.top, x + w, barRect.bottom), action)
             x += w + 6f
@@ -97,7 +103,7 @@ class HomeClimateShelf(private val context: Context) {
         state.recirculation?.let { mode ->
             val width = 48f
             r.set(x, cy - 17f, x + width, cy + 17f)
-            if (mode != Recirculation.FRESH) glass(c, r, 25f, 1.8f)
+            if (mode != Recirculation.FRESH) activePanel(c, r, 25f)
             drawRecirculationIcon(c, r.centerX(), cy, mode)
             hit(RectF(x, barRect.top, x + width, barRect.bottom), Action.RECIRCULATION)
             x += width + 6f
@@ -146,12 +152,12 @@ class HomeClimateShelf(private val context: Context) {
         r.set(cx - 56f, barRect.top, cx + 56f, barRect.bottom)
         val target = if (driver) Action.DRIVER else Action.PASSENGER
         val open = state.open == target
-        if (open) glass(c, r, 20f, 2f)
+        if (open) activePanel(c, r, 20f)
         val zone = if (driver) "DRIVER" else "PASSENGER"
         val label = if (!driver && state.sync == true) "$zone · SYNC" else zone
         text(c, label, cx, cy - 7f, 10.5f, quiet, medium, Paint.Align.CENTER)
-        if (state.climateOn == false) text(c, "Off", cx, cy + 17f, 23f, quiet, light, Paint.Align.CENTER)
-        else text(c, tempLabel(v), cx, cy + 17f, 25f, tempColor(v), light, Paint.Align.CENTER)
+        if (state.climateOn == false) text(c, "Off", cx, cy + 17f, 23f, quiet, valueFace, Paint.Align.CENTER)
+        else text(c, tempLabel(v), cx, cy + 17f, 25f, tempColor(v), valueFace, Paint.Align.CENTER)
         hit(RectF(r), target)
     }
 
@@ -160,7 +166,7 @@ class HomeClimateShelf(private val context: Context) {
         r.set(cx - 30f, barRect.top, cx + 30f, barRect.bottom)
         c.save()
         c.scale(.76f, .76f, cx, cy)
-        if (level > 0) glass(c, r, 18f, 2f)
+        if (level > 0) activePanel(c, r, 18f)
         // A seat, drawn as its back and cushion.
         p.style = Paint.Style.FILL; p.color = ink
         c.save(); c.rotate(-12f, cx - 6f, cy - 2f)
@@ -169,7 +175,11 @@ class HomeClimateShelf(private val context: Context) {
         c.drawRoundRect(cx - 7f, cy + 1f, cx + 13f, cy + 9f, 4f, 4f, p)
         c.drawRoundRect(cx - 14f, cy - 22f, cx - 6f, cy - 16f, 3f, 3f, p)
         for (i in 1..3) {
-            p.color = if (i <= level) Color.rgb(140, 200, 255) else Color.argb(60, 255, 255, 255)
+            p.color = when {
+                i > level -> inactive(level > 0)
+                night -> 0xFF8CC8FF.toInt()
+                else -> 0xFF2658AA.toInt()
+            }
             c.drawRoundRect(cx - 12f + (i - 1) * 9f, cy + 13f, cx - 5f + (i - 1) * 9f, cy + 17f, 2f, 2f, p)
         }
         c.restore()
@@ -201,27 +211,14 @@ class HomeClimateShelf(private val context: Context) {
         else -> String.format(Locale.US, "%.1f°", v)
     }
 
-    /** Thin specular edge and a translucent, tinted body. */
-    private fun glass(c: Canvas, rect: RectF, radius: Float, strength: Float = 1f) {
+    private fun activePanel(c: Canvas, rect: RectF, radius: Float) {
         p.style = Paint.Style.FILL
-        p.color = Color.argb(if (night) 27 else 21, 11, 15, 40)
-        c.drawRoundRect(rect.left, rect.top + 3f, rect.right, rect.bottom + 5f, radius, radius, p)
-        p.color = Color.BLACK
-        val intensity = strength.coerceAtMost(3f)
-        val highlight = (if (night) 29 else 91) + (intensity * 18).toInt()
-        val shade = (if (night) 16 else 49) + (intensity * 9).toInt()
-        p.shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom,
-            Color.argb(highlight, if (night) 244 else 202, if (night) 249 else 221, 238),
-            Color.argb(shade, if (night) 141 else 158, if (night) 155 else 179, if (night) 255 else 210),
-            Shader.TileMode.CLAMP)
+        p.color = panel
         c.drawRoundRect(rect, radius, radius, p)
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 1f
-        p.shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom,
-            Color.argb(if (night) 64 else 128, 220, 239, 255),
-            Color.argb(if (night) 5 else 34, 220, 239, 255), Shader.TileMode.CLAMP)
+        p.strokeWidth = 1.6f
+        p.color = accent
         c.drawRoundRect(rect, radius, radius, p)
-        p.shader = null
         p.style = Paint.Style.FILL
     }
 
@@ -245,15 +242,17 @@ class HomeClimateShelf(private val context: Context) {
 
     private fun circleButton(c: Canvas, cx: Float, cy: Float, radius: Float, label: String, action: Action, touchRadius: Float = radius + 6f) {
         p.style = Paint.Style.FILL
-        p.color = Color.argb(if (night) 30 else 55, 255, 255, 255)
+        p.color = if (night) 0xFF171A2A.toInt() else 0xFFE6EAF2.toInt()
         c.drawCircle(cx, cy, radius, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = Color.argb(if (night) 60 else 110, 255, 255, 255)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = if (night) 0xFF667085.toInt() else 0xFF78869A.toInt()
         c.drawCircle(cx, cy, radius, p); p.style = Paint.Style.FILL
-        text(c, label, cx, cy + radius * .36f, radius * 1.05f, ink, light, Paint.Align.CENTER)
+        text(c, label, cx, cy + radius * .36f, radius * 1.05f, ink, valueFace, Paint.Align.CENTER)
         hit(RectF(cx - touchRadius, cy - touchRadius, cx + touchRadius, cy + touchRadius), action)
     }
 
     companion object {
+        val NIGHT_ACCENT = 0xFF5CA4FF.toInt()
+        val COBALT = 0xFF2645F6.toInt()
         const val WIDTH = 1280f
         const val HEIGHT = 56f
     }
