@@ -1054,7 +1054,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             }
             if (page == "themes") FrameLayout(this).apply {
                 // Editorial gallery: keep the application shell separate from live cluster artwork.
-                background = editorialGalleryBackdrop()
+                setBackgroundColor(galleryBase())
+                content.background = editorialGalleryBackdrop()
+                content.layoutDirection = resources.configuration.layoutDirection
                 addView(scroll, FrameLayout.LayoutParams(-1, -1))
             } else scroll
         }
@@ -6971,6 +6973,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val same = ClusterThemeStore.sameForBoth(this)
         val connection = if (themesTab == 0) ClusterConnection.ANDROID_AUTO else ClusterConnection.CARPLAY
         val config = resources.configuration
+        if (!compact) content.setPadding(dp(32), dp(10), dp(32), dp(32))
         val headerWidth = config.screenWidthDp / config.fontScale.coerceAtLeast(1f)
         val stackHeader = headerWidth < 680f
         val foldInset = dp(if (stackHeader) 0 else if (headerWidth >= 900f) 178 else 112)
@@ -6997,7 +7000,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             addView(editorialGalleryControl(getString(R.string.di_connect_restart), false, true, ::confirmRestart),
                 LinearLayout.LayoutParams(0, -2, 1f))
             divider()
-            addView(appearanceButton().apply { imageTintList = ColorStateList.valueOf(TEXT) },
+            addView(appearanceButton().apply {
+                imageTintList = ColorStateList.valueOf(TEXT)
+                background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), null, ColorDrawable(Color.WHITE))
+            },
                 LinearLayout.LayoutParams(dp(56), dp(48)))
             divider()
             addView(editorialGalleryControl(getString(R.string.back), false, true, ::navigateBack).apply {
@@ -7015,12 +7021,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             })
         })
         content.addView(label(getString(R.string.di_connect_themes_subtitle), 16, MUTED).apply {
-            setPadding(0, dp(6), 0, dp(SETTINGS_BLOCK_GAP_DP))
+            setPadding(0, 0, 0, dp(10))
         })
         content.addView(row().apply {
             listOf(R.string.di_connect_android_auto, R.string.di_connect_carplay).forEachIndexed { index, title ->
                 if (index > 0) addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                addView(editorialGalleryControl(getString(title), themesTab == index) { themesTab = index; render() },
+                addView(editorialGalleryControl(getString(title), themesTab == index) { themesTab = index; render() }.apply { textSize = 20f },
                     LinearLayout.LayoutParams(0, -2, 1f))
             }
         })
@@ -7035,7 +7041,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 minimumHeight = rowHeight
                 setPaddingRelative(paddingStart, dp(6), paddingEnd, dp(6))
             }
-        val stackGalleryActions = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) < 480f
+        val stackGalleryActions = headerWidth < 480f
         fun galleryActions(vararg actions: View): LinearLayout = (if (stackGalleryActions) column() else row()).apply {
             isBaselineAligned = false
             actions.forEachIndexed { index, action ->
@@ -7086,27 +7092,40 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val favourites = ClusterThemeStore.favourites(this)
         val searching = themesQuery.isNotEmpty()
         val optionHeight = if (config.fontScale > 1.15f) -2 else dp(if (compact) 48 else 52)
+        fun toolbarButton(title: String, active: Boolean, click: () -> Unit) =
+            editorialGalleryControl(title, active, !stackGalleryActions, click)
         val toolbar = mutableListOf<View>()
-        toolbar += galleryAction(getString(R.string.settings_gwm_card_position), false) {
+        toolbar += toolbarButton(getString(R.string.settings_gwm_card_position), false) {
             showThemeNavigationCard(selected)
         }
         if (selectedFamilyCategory != null) {
-            toolbar += galleryAction(getString(R.string.di_connect_theme_open_in_use, selected.name), false) {
+            toolbar += toolbarButton(getString(R.string.di_connect_theme_open_in_use, selected.name), false) {
                 themesQuery = ""
                 themesFavouritesOnly = false
                 themesCategory = selectedFamilyCategory
                 render(appearanceOnly = false, revealThemeId = selected.id)
             }
         }
-        toolbar += galleryAction(getString(R.string.di_connect_theme_search), searching) { showThemeSearch() }
+        toolbar += toolbarButton(getString(R.string.di_connect_theme_search), searching) { showThemeSearch() }
         if (searching) {
-            toolbar += galleryAction(getString(R.string.di_connect_theme_clear_search), false) {
+            toolbar += toolbarButton(getString(R.string.di_connect_theme_clear_search), false) {
                 themesQuery = ""
                 render()
             }
         }
-        content.addView(galleryActions(*toolbar.toTypedArray()), toolbarIndex,
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+        val tools = galleryActions(*toolbar.toTypedArray())
+        if (!stackGalleryActions) {
+            for (i in 1 until tools.childCount step 2) {
+                tools.getChildAt(i).apply {
+                    setBackgroundColor(MUTED)
+                    layoutParams = LinearLayout.LayoutParams(dp(1), dp(24)).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                }
+            }
+        }
+        content.addView(tools, toolbarIndex,
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
         val categoryRow = row()
         val favouritesTab = editorialGalleryControl(getString(R.string.di_connect_theme_favourites), themesFavouritesOnly && !searching, true) {
             themesQuery = ""
@@ -7128,7 +7147,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             categoryRow.addView(tab, LinearLayout.LayoutParams(-2, optionHeight))
         }
         content.addView(themeOptionStrip(categoryRow, selectedCategoryView),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
         val visibleFamilies = when {
             // Use the same compatibility filter for search and favourites as for category browsing.
             // A variant result gets its own preview, even if it normally appears as a swatch.
@@ -7144,8 +7163,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             else -> null
         }
         if (heading != null) {
-            content.addView(label(heading, 18, TEXT, true).apply {
-                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+            content.addView(row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(8), 0, 0)
+                addView(label(heading, 18, TEXT, true))
+                addView(View(context).apply { setBackgroundColor(MUTED) },
+                    LinearLayout.LayoutParams(0, dp(1), 1f).apply { marginStart = dp(12) })
             })
             visibleFamilies.chunked(columns).forEach { group ->
                 val line = row()
@@ -7284,19 +7307,21 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun editorialGalleryAccent(): Int = if (DiConnectAccent.index(this) == 0)
         Color.rgb(38, 69, 246) else if (appNight) ACCENT else DiConnectAccent.fill(this)
 
+    private fun galleryBase() = if (appNight) Color.rgb(5, 6, 21) else Color.rgb(246, 247, 251)
+
     private fun editorialGalleryBackdrop(): android.graphics.drawable.Drawable {
         val night = appNight
-        val base = if (night) Color.rgb(5, 6, 21) else Color.rgb(246, 247, 251)
+        val base = galleryBase()
         val accent = editorialGalleryAccent()
         val compact = isCompactLayout
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        // A fixed, clipped cobalt fold only in the top end corner, never behind the gallery cards.
+        // A clipped cobalt fold only in the top end corner, never behind the gallery cards.
         // Night uses the brand accent in full; the daylight fold is deliberately quieter for contrast.
         val face = androidx.core.graphics.ColorUtils.blendARGB(base, accent, if (night) 1f else .85f)
         val dark = androidx.core.graphics.ColorUtils.blendARGB(base, accent, if (night) .4f else .53f)
         val pale = androidx.core.graphics.ColorUtils.blendARGB(base, accent, if (night) .69f else .62f)
         val maxWidth = dp(if (compact) 124 else 280).toFloat()
-        val maxHeight = dp(if (compact) 66 else 178).toFloat()
+        val maxHeight = dp(if (compact) 66 else 132).toFloat()
         return object : android.graphics.drawable.Drawable() {
             private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
             private val fold = android.graphics.Path().apply {
