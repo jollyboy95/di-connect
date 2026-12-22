@@ -105,13 +105,20 @@ class ClusterThemesRenderTest {
                 idle.eraseColor(background)
                 view.draw(Canvas(idle))
                 val scale = width / 960
-                // Count newly drawn light lettering inside the panel, excluding the arrow and dark backing.
+                // Change the road on the same plaque so its trim alone cannot pass.
+                view.setGuidance(ClusterTurnGuidance(3, 0, 300, "Oak Street"))
+                val alternate = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                alternate.eraseColor(background)
+                view.draw(Canvas(alternate))
                 var lettering = 0
                 for (y in 53 * scale until 84 * scale) for (x in 362 * scale until 625 * scale) {
                     val pixel = bitmap.getPixel(x, y)
-                    if (pixel != idle.getPixel(x, y) && Color.red(pixel) > 200 &&
-                        Color.green(pixel) > 200 && Color.blue(pixel) > 180) lettering++
+                    val ink = if (theme.id == ClusterThemes.BURBERRY_CHECK)
+                        Color.red(pixel) < 95 && Color.green(pixel) < 80 && Color.blue(pixel) < 70
+                    else Color.red(pixel) > 200 && Color.green(pixel) > 200 && Color.blue(pixel) > 180
+                    if (ink && pixel != idle.getPixel(x, y) && pixel != alternate.getPixel(x, y)) lettering++
                 }
+                alternate.recycle()
                 assertTrue("${theme.id} draws live directions below gear", lettering > 20 * scale * scale)
                 for ((l, t, r, b) in listOf(listOf(0, 253, 65, 279), listOf(918, 330, 960, 360), listOf(440, 130, 520, 245))) {
                     for (y in t * scale until b * scale) for (x in l * scale until r * scale) {

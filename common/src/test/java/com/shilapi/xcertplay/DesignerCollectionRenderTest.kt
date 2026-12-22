@@ -49,15 +49,17 @@ class DesignerCollectionRenderTest {
             val h=width*3/8
             val scale=width/960
             val theme=requireNotNull(ClusterThemes.byId(id))
-            fun render(odo:Float?) = Bitmap.createBitmap(width,h,Bitmap.Config.ARGB_8888).apply {
+            fun render(odo:Float?, speed:Float?=84f, fuel:Float?=74f, details:Boolean=true) = Bitmap.createBitmap(width,h,Bitmap.Config.ARGB_8888).apply {
                 val canvas=Canvas(this)
                 canvas.drawColor(map)
                 val view=ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview=true,
                     luxuryWallClockMillis={1_800_000_000_000L})
                 view.layout(0,0,width,h)
-                view.setSnapshot(GwmVehicleData.Snapshot(84f,"D",74f,580f,22f,SystemClock.elapsedRealtime(),odometerKm=odo))
-                view.setGuidance(ClusterTurnGuidance(3,0,400,"Pacific Highway"))
-                view.setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Song title",artist="Artist")))
+                view.setSnapshot(GwmVehicleData.Snapshot(speed,"D",fuel,fuel?.let { 580f },22f,SystemClock.elapsedRealtime(),odometerKm=odo))
+                view.setGuidance(ClusterTurnGuidance(3,0,400,"Pacific Highway",
+                    arrivalEpochSeconds=if (details) 1_800_001_800L else null))
+                view.setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Song title",artist="Artist",
+                    playing=true, durationMillis=200_000L, elapsedMillis=if (details) 90_000L else null)))
                 view.draw(canvas)
             }
             val present=render(123456f)
@@ -65,6 +67,53 @@ class DesignerCollectionRenderTest {
             val invalid=render(Float.NaN)
             assertTrue("$id invalid ODO is blank",absent.sameAs(invalid))
             assertFalse("$id real ODO is drawn",absent.sameAs(present))
+            val check = id == ClusterThemes.BURBERRY_CHECK
+            val gold = id == ClusterThemes.CELINE_GOLD_EDGE
+            val woven = id == ClusterThemes.BOTTEGA_WOVEN
+            fun differences(other: Bitmap, l:Int, t:Int, r:Int, b:Int): Int {
+                var count = 0
+                for (y in t*scale until b*scale) for (x in l*scale until r*scale)
+                    if (present.getPixel(x,y) != other.getPixel(x,y)) count++
+                return count
+            }
+            val odoPixels = when {
+                check -> differences(absent, 5, 302, 142, 330)
+                gold -> differences(absent, 100, 240, 260, 264)
+                else -> differences(absent, 80, 307, 220, 335)
+            }
+            assertTrue("$id live ODO slot", odoPixels > 30)
+            val noSpeed = render(123456f, speed=null)
+            val noFuel = render(123456f, fuel=null)
+            fun speedPixels(other: Bitmap) = if (check) differences(other,149,300,272,333)
+                else differences(other,65,110,252,190)
+            fun fuelPixels(other: Bitmap) = if (check) differences(other,283,300,432,333)
+                else differences(other,65,210,260,245)
+            assertTrue("$id live speed", speedPixels(noSpeed) > 50)
+            assertTrue("$id live fuel", fuelPixels(noFuel) > 30)
+            assertEquals("$id independent speed", 0, speedPixels(noFuel))
+            assertEquals("$id independent fuel", 0, fuelPixels(noSpeed))
+            if (woven) {
+                assertTrue(differences(noFuel,62,248,182,254) > 100)
+                assertTrue((120 until 180).any { y -> (65 until 180).any { x ->
+                    present.getPixel(x*scale,y*scale) == theme.accent
+                } })
+            }
+            noSpeed.recycle()
+            noFuel.recycle()
+            val basic = render(123456f, details=false)
+            val barY = when {
+                check -> 330
+                woven -> 209
+                gold -> 207
+                else -> 220
+            }
+            assertTrue("$id known media progress", differences(basic,600,barY-1,925,barY+1) > 50)
+            assertTrue("$id live arrival", differences(basic,445,280,565,340) > 40)
+            if (!check) {
+                val tripY = if (gold) 300 else 320
+                assertEquals("$id no empty trip plaque", map, basic.getPixel(480*scale, tripY*scale))
+            }
+            basic.recycle()
             for ((l,t,r,b) in listOf(listOf(0,253,65,279),listOf(918,330,960,360),listOf(440,130,520,245))) {
                 for (y in t*scale until b*scale) for (x in l*scale until r*scale) {
                     assertEquals("$id protected map pixel $x,$y",map,present.getPixel(x,y))
