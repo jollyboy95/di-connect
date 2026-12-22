@@ -1188,7 +1188,15 @@ internal class HomeDashboardView(
     private val homeClimateShelf = HomeClimateShelf(context)
 
     private fun drawClimateBar(c: Canvas) {
+        val standard = DiConnectAccent.index(context) == 0
+        val fill = if (standard) HomeClimateShelf.COBALT else DiConnectAccent.fill(context)
         homeClimateShelf.draw(c, barRect, HomeClimateShelf.State(
+            brandFill = fill,
+            brandAccent = when {
+                !night -> fill
+                standard -> HomeClimateShelf.NIGHT_ACCENT
+                else -> DiConnectAccent.palette(context, true).accent
+            },
             night = night, rightHandDrive = rightHandDrive, passengerTemp = passengerTemp,
             driverTemp = driverTemp, passengerSeat = passengerSeat, driverSeat = driverSeat, fan = fan,
             ac = ac, recirculation = recirculation?.let { HomeClimateShelf.Recirculation.valueOf(it.name) },
