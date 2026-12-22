@@ -2010,19 +2010,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun cockpitTone(base: Int, tint: Int, amount: Float): Int =
         androidx.core.graphics.ColorUtils.blendARGB(base, tint, amount)
 
-    private fun cockpitSurface(tint: Int, highlighted: Boolean = false): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(
-            cockpitTone(DiConnectStyle.lighten(SURFACE, .045f), tint, when {
-                highlighted -> if (appNight) .16f else .08f
-                appNight -> .09f
-                else -> .04f
-            }),
-            SURFACE,
-        ),
-    ).apply {
-        cornerRadius = layoutCornerRadius() * 1.35f
-        setStroke(dp(if (highlighted) 2 else 1), if (highlighted) ACCENT else BORDER)
+    private fun settingsPanelRadius() = layoutCornerRadius() / 3f
+
+    private fun settingsPanel(highlighted: Boolean = false) = GradientDrawable().apply {
+        val accent = editorialGalleryAccent()
+        setColor(if (highlighted) cockpitTone(galleryBase(), accent, .12f) else galleryBase())
+        cornerRadius = settingsPanelRadius()
+        setStroke(dp(1), if (highlighted) accent else BORDER)
     }
 
     // Only the category scrolls, so the rail keeps showing where the driver is.
@@ -2049,7 +2043,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun settingsRail(): LinearLayout = column().apply {
-        background = cockpitSurface(ACCENT)
+        background = settingsPanel()
         setPadding(dp(12), dp(12), dp(12), dp(12))
         SettingsCategory.entries.forEach { category ->
             addView(settingsRailDestination(category), matchButton(0, 52).apply {
@@ -2066,24 +2060,17 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             isClickable = true
             isFocusable = true
             isSelected = selected
-            foreground = focusRing(12)
+            foreground = focusRing((settingsPanelRadius() / resources.displayMetrics.density).roundToInt())
             contentDescription = getString(R.string.settings_open_category, title)
             background = android.graphics.drawable.RippleDrawable(
                 ColorStateList.valueOf(RIPPLE),
-                GradientDrawable().apply {
-                    if (selected) {
-                        orientation = GradientDrawable.Orientation.TOP_BOTTOM
-                        colors = intArrayOf(cockpitTone(RAIL_SELECTED, ACCENT, .08f), RAIL_SELECTED)
-                    } else setColor(Color.TRANSPARENT)
-                    cornerRadius = dp(12).toFloat()
-                    if (selected) setStroke(dp(1), RAIL_SELECTED_BORDER)
-                },
+                if (selected) settingsPanel(highlighted = true) else ColorDrawable(Color.TRANSPARENT),
                 null,
             )
             setPadding(dp(8), 0, dp(12), 0)
             addView(View(this@DiPlayActivity).apply {
                 background = GradientDrawable().apply {
-                    setColor(if (selected) ACCENT else Color.TRANSPARENT)
+                    setColor(if (selected) editorialGalleryAccent() else Color.TRANSPARENT)
                     cornerRadius = dp(2).toFloat()
                 }
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -2093,7 +2080,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 imageTintList = ColorStateList.valueOf(if (selected) ACCENT else TEXT)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(12) })
-            addView(label(title, 16, if (selected) ACCENT else TEXT, true,
+            addView(label(title, 16, TEXT, true,
                 centreGlyphs = usesChineseGlyphAlignment(resources.configuration.locales[0].language, title)),
                 LinearLayout.LayoutParams(0, -1, 1f))
             setOnClickListener {
@@ -2169,14 +2156,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun settingsOverview(content: LinearLayout) {
         settingsPageTitle(content, getString(R.string.settings_overview), getString(R.string.settings_overview_subtitle))
         val readiness = card().apply {
+            background = settingsPanel(highlighted = true)
             setPadding(dp(20), dp(16), dp(20), dp(16))
         }
         readinessCard = readiness
         renderedReadiness = null
         refreshReadiness()
         content.addView(readiness, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(SETTINGS_BLOCK_GAP_DP) })
-        content.addView(button(getString(R.string.setup_guide), false) { openSetupGuide(fromSettings = true) },
-            LinearLayout.LayoutParams(-1, dp(56)).apply { bottomMargin = dp(6) })
+        content.addView(startAction(getString(R.string.setup_guide), false) { openSetupGuide(fromSettings = true) },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         content.addView(label(getString(R.string.setup_guide_description), 14, MUTED).apply {
             setPadding(0, 0, 0, dp(20))
         })
@@ -2267,17 +2255,19 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         card.addView(label(title, 22, tint, true))
         card.addView(label(detail, 15, MUTED).apply { setPadding(0, dp(6), 0, 0) })
         when (state) {
-            SettingsReadiness.CHOOSE_IPHONE -> card.addView(button(getString(R.string.settings_choose_iphone_action), true) {
+            SettingsReadiness.CHOOSE_IPHONE -> card.addView(startAction(getString(R.string.settings_choose_iphone_action), true) {
                 choosePhone()
-            }, matchButton(12, 56))
-            SettingsReadiness.SETUP_ERROR, SettingsReadiness.HOTSPOT_SETUP -> card.addView(button(getString(R.string.open_connection_setup), true) {
+            }, homeConnectionAction(12))
+            SettingsReadiness.SETUP_ERROR, SettingsReadiness.HOTSPOT_SETUP -> card.addView(startAction(getString(R.string.open_connection_setup), true) {
                 openConnectionSetupFromSettings()
-            }, matchButton(12, 56))
+            }, homeConnectionAction(12))
             else -> Unit
         }
     }
 
-    private fun quickSettingsCard(): LinearLayout = card().also(::buildQuickSettings).also(::normalizeSpacing)
+    private fun quickSettingsCard(): LinearLayout = card().apply {
+        background = settingsPanel()
+    }.also(::buildQuickSettings).also(::normalizeSpacing)
 
     private fun buildQuickSettings(card: LinearLayout): Unit = card.run {
         toggle(this, getString(R.string.connect_when_diplay_opens),
@@ -2304,19 +2294,21 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun settingsSectionHeading(title: Int) = label(getString(title), 22, TEXT, true).apply {
+        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
         setPadding(0, 0, 0, dp(10))
     }
 
     private fun settingsSummaryCard(category: SettingsCategory, summary: String): LinearLayout = card().apply {
         val warning = category == SettingsCategory.ADVANCED
-        val tint = DiConnectStyle.categoryTint(category)
-        background = cockpitSurface(tint)
+        val tint = if (warning) WARNING else ACCENT
+        background = settingsPanel()
         setPadding(dp(24), dp(10), dp(24), dp(10))
         isClickable = true
         isFocusable = true
         foreground = android.graphics.drawable.LayerDrawable(arrayOf(
             android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), null, null),
-            focusRing((layoutCornerRadius() * 1.35f / resources.displayMetrics.density).roundToInt())))
+            focusRing((settingsPanelRadius() / resources.displayMetrics.density).roundToInt())))
         contentDescription = getString(R.string.settings_open_category, settingsCategoryTitle(category))
         addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -2324,7 +2316,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 tint, dp(46)), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(18) })
             addView(column().apply {
                 addView(label(settingsCategoryTitle(category), 17, if (warning) WARNING else TEXT, true))
-                addView(label(summary, 13, MUTED).apply { setPadding(0, dp(3), 0, 0) })
+                addView(label(summary, 15, MUTED).apply { setPadding(0, dp(3), 0, 0) })
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(ImageView(this@DiPlayActivity).apply {
                 setImageResource(R.drawable.ic_dp_chevron)
@@ -2337,8 +2329,21 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun settingsPageTitle(content: LinearLayout, title: String, subtitle: String) {
-        content.addView(label(title, if (isExpandedSettingsLayout) 34 else 26, TEXT, true))
-        content.addView(label(subtitle, 16, MUTED).apply { setPadding(0, dp(6), 0, dp(20)) })
+        val narrow = resources.configuration.let { it.screenWidthDp < 480 || it.fontScale > 1.25f }
+        val size = dp(if (narrow) 42 else 72)
+        content.addView(row().apply {
+            layoutDirection = resources.configuration.layoutDirection
+            gravity = Gravity.CENTER_VERTICAL
+            addView(connectFold(), LinearLayout.LayoutParams(size, size).apply {
+                marginEnd = dp(SETTINGS_BLOCK_GAP_DP)
+            })
+            addView(label(title, if (narrow) 25 else 40, TEXT, true).apply {
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                setAllCaps(true)
+                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        })
+        content.addView(label(subtitle, 16, TEXT).apply { setPadding(0, dp(6), 0, dp(SETTINGS_BLOCK_GAP_DP)) })
     }
 
     private fun connectionSettings(content: LinearLayout) {
