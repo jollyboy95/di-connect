@@ -60,6 +60,81 @@ class DiConnectHomeScreenshotsTest {
     fun gwmCompactStartShowsProgressWithoutStartingAnotherCheck() =
         capture("gwm-band-working", gwm = true, bandChecking = true)
 
+    @Test @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
+    fun h7Native() = headUnit("h7")
+
+    @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-xhdpi")
+    fun h7HighDensity() = headUnit("h7-dense")
+
+    private fun headUnit(prefix: String) {
+        val app = RuntimeEnvironment.getApplication()
+        AirPlayPersistence.saveGwmForced(app, true)
+        AirPlayPersistence.saveAppAppearance(app, AppAppearance.DARK)
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            assertEquals("home", ReflectionHelpers.getField<String>(activity, "page"))
+            val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as android.widget.ScrollView
+            fun frame(name: String) {
+                root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY))
+                root.layout(0, 0, 1920, 1080)
+                val bitmap = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
+                try {
+                    root.draw(Canvas(bitmap).apply { translate(0f, -root.scrollY.toFloat()) })
+                    val file = File("build/reports/di-connect-home/$prefix-$name.png")
+                    file.parentFile.mkdirs()
+                    file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                } finally { bitmap.recycle() }
+            }
+            fun button(id: Int) = descendants(root).filterIsInstance<TextView>().single {
+                it.isClickable && it.text.toString() == activity.getString(id)
+            }
+            frame("idle")
+            val auto = button(R.string.di_connect_connect_android_auto)
+            val apple = button(R.string.connect_phone)
+            for (action in listOf(auto, apple)) {
+                val tile = action.parent as View
+                assertTrue(tile.width > 480 && tile.height >= 360)
+                val rect = Rect(0, 0, tile.width, tile.height)
+                root.offsetDescendantRectToMyCoords(tile, rect)
+                assertTrue(rect.left > 600 && rect.right <= root.width && rect.bottom <= root.height)
+            }
+            fun bind(cp: Boolean, aa: Boolean) {
+                ReflectionHelpers.callInstanceMethod<Unit>(activity, "bindStartStatus",
+                    ReflectionHelpers.ClassParameter(Boolean::class.javaPrimitiveType!!, cp),
+                    ReflectionHelpers.ClassParameter(Boolean::class.javaPrimitiveType!!, cp),
+                    ReflectionHelpers.ClassParameter(Boolean::class.javaPrimitiveType!!, aa))
+            }
+            bind(false, true)
+            frame("android-auto")
+            assertEquals(activity.getString(R.string.di_connect_open_android_auto), auto.text.toString())
+            bind(true, false)
+            frame("carplay")
+            assertEquals(activity.getString(R.string.open_carplay), apple.text.toString())
+            bind(false, false)
+            root.scrollTo(0, root.getChildAt(0).height)
+            frame("controls")
+            assertTrue(root.scrollY > 0)
+            val restart = button(R.string.di_connect_restart)
+            val bounds = Rect(0, 0, restart.width, restart.height)
+            root.offsetDescendantRectToMyCoords(restart, bounds)
+            assertTrue(bounds.bottom - root.scrollY <= root.height)
+            val toggle = descendants(root).filterIsInstance<android.widget.Switch>().single {
+                it.contentDescription == activity.getString(R.string.connect_when_diplay_opens)
+            }
+            val before = DiPlayPreferences.autoConnect(activity)
+            toggle.setOnCheckedChangeListener(null)
+            toggle.performClick()
+            assertEquals(!before, toggle.isChecked)
+            assertEquals(before, DiPlayPreferences.autoConnect(activity))
+            button(R.string.settings).performClick()
+            assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
     private fun capture(name: String, appearance: AppAppearance = AppAppearance.DARK,
                         fontScale: Float = 1.5f, gwm: Boolean = false,
                         bandChecking: Boolean = false, bandResult: String? = null, accent: Int = 0) {

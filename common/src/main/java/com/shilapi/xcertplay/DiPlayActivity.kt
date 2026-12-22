@@ -1661,46 +1661,119 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun homeConnectionAction(top: Int = 0) =
         LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
 
+    // The approved 800 × 450 composition has a 307 × 319 fold. Draw only the
+    // paper, keeping the controls, text and status native and independently sized.
+    private fun startPaper() = object : View(this) {
+        private val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val cobalt = Color.rgb(25, 64, 255)
+        private val shadow = Color.rgb(0, 2, 32)
+        private val face = android.graphics.Path().apply {
+            moveTo(0f, 0f); lineTo(235f, 136f)
+            cubicTo(254f, 146f, 254f, 165f, 234f, 196f)
+            lineTo(0f, 236f); close()
+        }
+        private val curl = android.graphics.Path().apply {
+            moveTo(0f, 195f); lineTo(195f, 139f)
+            cubicTo(249f, 123f, 264f, 154f, 235f, 194f)
+            cubicTo(207f, 232f, 137f, 277f, 77f, 319f)
+            lineTo(0f, 319f); close()
+        }
+        private val tail = android.graphics.Path().apply {
+            moveTo(60f, 319f); lineTo(218f, 166f); lineTo(307f, 319f); close()
+        }
+        private val clamp = android.graphics.Shader.TileMode.CLAMP
+        private val under = android.graphics.LinearGradient(105f, 165f, 151f, 278f,
+            intArrayOf(shadow, Color.rgb(0, 7, 68), Color.rgb(0, 36, 220), cobalt), null, clamp)
+        private val edge = android.graphics.LinearGradient(190f, 253f, 274f, 296f,
+            intArrayOf(shadow, Color.rgb(0, 25, 173), cobalt), floatArrayOf(.10f, .16f, 1f), clamp)
+        private val top = android.graphics.LinearGradient(0f, 185f, 82f, 61f,
+            cobalt, Color.rgb(0, 44, 245), clamp)
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val save = canvas.save()
+            val rtl = resources.configuration.layoutDirection == LAYOUT_DIRECTION_RTL
+            if (rtl) canvas.translate(width.toFloat(), 0f)
+            canvas.scale(width / (if (rtl) -307f else 307f), height / 319f)
+            ink.shader = edge
+            canvas.drawPath(tail, ink)
+            ink.shader = top
+            canvas.drawPath(face, ink)
+            ink.shader = under
+            canvas.drawPath(curl, ink)
+            canvas.restoreToCount(save)
+        }
+    }
+
+    private fun transportColor(androidAuto: Boolean) = when {
+        androidAuto && appNight -> Color.rgb(65, 234, 147)
+        androidAuto -> Color.rgb(0, 111, 65)
+        appNight -> Color.rgb(85, 139, 255)
+        else -> Color.rgb(22, 65, 222)
+    }
+
+    private fun projectionMark(markColor: Int) = object : View(this) {
+        private val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = markColor
+            strokeWidth = 3.6f
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val save = canvas.save()
+            canvas.scale(width / 80f, height / 58f)
+            canvas.drawRoundRect(3f, 3f, 77f, 43f, 4f, 4f, stroke)
+            canvas.drawLine(40f, 44f, 40f, 55f, stroke)
+            canvas.drawLine(25f, 55f, 55f, 55f, stroke)
+            for (r in 6..18 step 6) {
+                canvas.drawArc(40f-r, 34f-r, 40f+r, 34f+r, 227f, 86f, false, stroke)
+            }
+            canvas.restoreToCount(save)
+        }
+    }
+
     private fun homeConcept(content: LinearLayout) {
         fun homeButton(title: String, primary: Boolean, click: () -> Unit) = startAction(title, primary, click)
-        // A tile is an outlined panel holding an icon and the action's own button, so the button keeps
-        // the text the status updates give it while the icon stays put.
-        fun tile(target: Button, icon: Int, primary: Boolean): View = column().apply {
+        val config = resources.configuration
+        val windowDp = config.screenWidthDp
+        val unit = minOf(windowDp / 800f, config.screenHeightDp / 450f).coerceIn(.8f, 3f)
+        val large = config.fontScale > 1.15f
+        val direction = config.layoutDirection
+        fun scaled(size: Int) = dp((size * unit).roundToInt())
+        fun tile(target: Button, auto: Boolean): View = column().apply {
+            val color = transportColor(auto)
             gravity = Gravity.CENTER
+            minimumHeight = scaled(184)
             background = GradientDrawable().apply {
-                setColor(galleryBase())
-                setStroke(dp(1), if (primary) editorialGalleryAccent() else MUTED)
-                cornerRadius = dp(4).toFloat()
+                setColor(cockpitTone(galleryBase(), color, .055f))
+                setStroke(maxOf(dp(2), scaled(2)), color)
             }
             isClickable = true
             isFocusable = true
-            foreground = focusRing(4)
-            setPadding(dp(10), dp(14), dp(10), dp(10))
-            addView(ImageView(this@DiPlayActivity).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(TEXT)
+            foreground = focusRing(1)
+            setPadding(dp(6), dp(12), dp(6), dp(8))
+            addView(projectionMark(color), LinearLayout.LayoutParams(scaled(78), scaled(56)))
+            val brand = if (auto) "Android Auto" else "Apple CarPlay"
+            addView(label(brand, ((if (large) 18 else 26) * unit).roundToInt(), TEXT, true).apply {
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            }, homeConnectionAction(10))
             target.background = null
             target.setTextColor(TEXT)
-            target.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            target.foreground = focusRing(4)
-            target.minHeight = dp(56)
-            target.minimumHeight = dp(56)
-            target.textSize = 19f
+            target.foreground = focusRing(2)
+            target.minHeight = dp(48)
+            target.minimumHeight = dp(48)
+            target.textSize = maxOf(16f, 16f * unit)
             target.gravity = Gravity.CENTER
-            target.setPadding(dp(4), dp(6), dp(4), dp(2))
+            target.setPadding(dp(4), dp(4), dp(4), dp(4))
             addView(target, LinearLayout.LayoutParams(-1, -2))
             setOnClickListener { if (target.isEnabled) target.performClick() }
         }
 
         val body = row().apply { gravity = Gravity.TOP }
-
         val stage = column()
-        val connectionCard = column().apply {
-            addView(connectHeading(compact = false))
-        }
-
+        val connectionCard = column()
         connectButton = homeButton(getString(R.string.connect_phone), false) {
             if (CarPlayBackgroundSession.hasSession()) openProjection()
             else if (diConnectEntryEnabled() && !SetupGuide.seen(this)) { page = "setup"; render() }
@@ -1711,15 +1784,55 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             page = "settings"
             openSettingsCategory(SettingsCategory.VEHICLE)
         }
-        connectionCard.addView(row().apply {
-            isBaselineAligned = false
-            // Measure each tile from its contents. Forcing a shared parent height can
-            // remeasure the text button before its wrap-content height is known.
-            addView(tile(androidAutoButton!!, R.drawable.ic_dp_navigation, true), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-            addView(tile(connectButton!!, R.drawable.ic_dp_display, false), LinearLayout.LayoutParams(0, -2, 1f))
+        val gutter = content.paddingLeft
+        val hero = column().apply {
+            layoutDirection = direction
+            addView(label(getString(R.string.connect), ((if (large) 51 else 76) * unit).roundToInt(), TEXT, true).apply {
+                setAllCaps(true)
+                includeFontPadding = false
+                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                textScaleX = 1.15f
+                letterSpacing = -.045f
+                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+            })
+            val choices = column().apply {
+                addView(row().apply {
+                    isBaselineAligned = false
+                    addView(tile(androidAutoButton!!, true), LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
+                    addView(tile(connectButton!!, false), LinearLayout.LayoutParams(0, -2, 1f))
+                })
+                addView(row().apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(homeConnectionSetupButton().apply {
+                        background = null
+                        textSize = maxOf(18f, unit * 17f)
+                        setPadding(0, 0, dp(10), 0)
+                    }, LinearLayout.LayoutParams(-2, -2))
+                    addView(View(context).apply { setBackgroundColor(TEXT) }, LinearLayout.LayoutParams(0, dp(1), 1f))
+                }, homeConnectionAction(10))
+            }
+            addView(choices, homeConnectionAction(14).apply { marginStart = (dp(windowDp) * .38f).toInt() - gutter })
+        }
+        content.addView(FrameLayout(this).apply {
+            layoutDirection = direction
+            addView(startPaper(), FrameLayout.LayoutParams((dp(windowDp) * .36f).toInt(), -1, Gravity.START).apply {
+                topMargin = scaled(53)
+            })
+            addView(hero, FrameLayout.LayoutParams(-1, -2).apply {
+                leftMargin = gutter
+                rightMargin = gutter
+            })
+        }, homeConnectionAction().apply { leftMargin = -gutter; rightMargin = -gutter })
+        content.addView(View(this).apply { setBackgroundColor(BORDER) }, LinearLayout.LayoutParams(-1, dp(1)))
+        content.addView(row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            homeStatusDot = View(context).also { addView(it, LinearLayout.LayoutParams(dp(10), dp(10))) }
+            homeCardTitle = label(getString(R.string.di_connect_home_title), 15, MUTED, true)
+            addView(homeCardTitle, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
+            status = label(getString(R.string.ready_when_you_are), 18, TEXT, true).apply { gravity = Gravity.END }
+            addView(status, LinearLayout.LayoutParams(0, -2, 1f))
         }, homeConnectionAction(14))
-        connectionCard.addView(homeConnectionSetupButton(), homeConnectionAction(CONTROL_GAP_DP))
         val hasDirectHotspotShortcut = GwmMode.active(this)
         if (hasDirectHotspotShortcut) {
             connectionCard.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
@@ -1827,7 +1940,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun home(content: LinearLayout) {
-        if (!isCompactLayout && resources.configuration.screenWidthDp >= 850) { homeConcept(content); return }
+        if (!isCompactLayout && resources.configuration.screenWidthDp >= 700) { homeConcept(content); return }
         val compact = isCompactLayout
         fun homeButton(title: String, primary: Boolean, click: () -> Unit) = startAction(title, primary, click)
         val wide = resources.configuration.screenWidthDp >= 850
@@ -1848,6 +1961,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             else connect(true)
         }
         androidAutoButton = homeButton(getString(R.string.di_connect_connect_android_auto), true) { connectAndroidAuto() }
+        listOf(androidAutoButton, connectButton).forEachIndexed { index, action ->
+            action?.apply {
+                val tint = transportColor(index == 0)
+                background = GradientDrawable().apply {
+                    setColor(cockpitTone(galleryBase(), tint, .08f))
+                    setStroke(dp(2), tint)
+                }
+                setTextColor(TEXT)
+            }
+        }
         card.addView(androidAutoButton, homeConnectionAction())
         card.addView(connectButton, homeConnectionAction(CONTROL_GAP_DP))
         card.addView(homeConnectionSetupButton(), homeConnectionAction(CONTROL_GAP_DP))
@@ -7792,25 +7915,32 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     }
 
     private fun refreshStatus() {
-        val running = CarPlayBackgroundSession.hasSession()
+        bindStartStatus(CarPlayBackgroundSession.hasSession(), CarPlayBackgroundSession.active,
+            com.andrerinas.openheadunit.DiConnectAndroidAuto.isConnected(this))
+        refreshReconnectBar()
+        refreshReadiness()
+    }
+
+    // Presentation only. No session is started or stopped by rendering a state.
+    private fun bindStartStatus(running: Boolean, active: Boolean, aaConnected: Boolean) {
         // A USB session shares this card's status and Disconnect, but not its wireless title or Wi-Fi hint (#742).
         val wired = HomeCardTransport.wired(running, AirPlayPersistence.loadWirelessEnabled(this))
         homeCardTitle?.text = when {
             running -> getString(if (wired) R.string.home_usb_carplay else R.string.wireless_carplay)
             // Android Auto owns the same start card while it is connected; CarPlay keeps its own.
-            com.andrerinas.openheadunit.DiConnectAndroidAuto.isConnected(this) -> getString(R.string.di_connect_aa_connected)
+            aaConnected -> getString(R.string.di_connect_aa_connected)
             else -> getString(R.string.di_connect_home_title)
         }
         homeConnectionHint?.visibility = if (wired) View.GONE else View.VISIBLE
         homeStatusDot?.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(if (CarPlayBackgroundSession.active || com.andrerinas.openheadunit.DiConnectAndroidAuto.isConnected(this@DiPlayActivity)) READY
+            setColor(if (active || aaConnected) READY
                 else ACCENT)
         }
         status?.text = when {
-            CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
+            active -> getString(R.string.carplay_connected)
             running -> getString(R.string.connecting_to_your_iphone)
-            com.andrerinas.openheadunit.DiConnectAndroidAuto.isConnected(this) -> getString(R.string.di_connect_aa_connected)
+            aaConnected -> getString(R.string.di_connect_aa_connected)
             com.andrerinas.openheadunit.DiConnectAndroidAuto.phoneName(this) != null -> "${getString(R.string.status_ready_for_prefix)}${com.andrerinas.openheadunit.DiConnectAndroidAuto.phoneName(this)}"
             else -> getString(R.string.ready_when_you_are)
         }
@@ -7821,10 +7951,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             lastRunning = running
         }
         connectButton?.isEnabled = setupError == null
-        androidAutoButton?.text = getString(if (com.andrerinas.openheadunit.DiConnectAndroidAuto.isConnected(this)) R.string.di_connect_open_android_auto
+        androidAutoButton?.text = getString(if (aaConnected) R.string.di_connect_open_android_auto
             else R.string.di_connect_connect_android_auto)
-        refreshReconnectBar()
-        refreshReadiness()
     }
 
     private fun authorizeClusterRouting() {
