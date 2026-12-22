@@ -2267,7 +2267,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun quickSettingsCard(): LinearLayout = card().apply {
         background = settingsPanel()
-    }.also(::buildQuickSettings).also(::normalizeSpacing)
+    }.also(::buildQuickSettings).also(::normalizeSpacing).also(::fitSettingsLabels)
 
     private fun buildQuickSettings(card: LinearLayout): Unit = card.run {
         toggle(this, getString(R.string.connect_when_diplay_opens),
@@ -8165,6 +8165,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         return grid
     }
     private fun version() = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.1.0-beta.1"
+    // Keep the standard touch height as a floor when a translated value wraps.
+    private fun fitSettingsLabels(card: LinearLayout) {
+        for (index in 0 until card.childCount) {
+            val button = card.getChildAt(index) as? SettingButton ?: continue
+            button.minHeight = dp(CONTROL_HEIGHT_DP)
+            button.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+    }
+
     private fun languageSettings(content: LinearLayout) {
         filteredSection(content, SettingsSection.LANGUAGE,
             getString(R.string.language_section_title), R.drawable.ic_dp_language) { card ->
@@ -8189,7 +8198,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             LinearLayout.LayoutParams(0, -2, 1f))
         card.addView(heading)
         build(card)
-        if (page == "settings") normalizeSpacing(card)
+        if (page == "settings") {
+            normalizeSpacing(card)
+            if (settingsCategory == SettingsCategory.LANGUAGE) fitSettingsLabels(card)
+        }
         parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(SETTINGS_BLOCK_GAP_DP) })
     }
     private fun audioFocusControls(parent: LinearLayout) {

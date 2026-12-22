@@ -60,7 +60,9 @@ class EditorialSettingsScreenshotsTest {
                 root.layout(0, 0, root.measuredWidth, root.measuredHeight)
                 val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
                 try {
-                    root.draw(Canvas(bitmap))
+                    // In compact layouts the root itself scrolls. Supply the translation
+                    // normally applied by the parent when drawing its child.
+                    root.draw(Canvas(bitmap).apply { translate(0f, -root.scrollY.toFloat()) })
                     val file = File("build/reports/di-connect-home/settings-$name-$state.png")
                     file.parentFile.mkdirs()
                     file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
@@ -72,7 +74,8 @@ class EditorialSettingsScreenshotsTest {
                 scroll.scrollTo(0, 0)
                 val rect = Rect(0, 0, view.width, view.height)
                 scroll.offsetDescendantRectToMyCoords(view, rect)
-                scroll.scrollTo(0, rect.top)
+                scroll.scrollTo(0, (rect.top - scroll.height / 5).coerceAtLeast(0))
+                assertTrue(scroll.scrollY > 0)
             }
             val language = activity.getString(R.string.settings_open_category,
                 activity.getString(R.string.language_section_title))
@@ -95,6 +98,12 @@ class EditorialSettingsScreenshotsTest {
             assertTrue(cards.performClick())
             assertEquals(SettingsCategory.LANGUAGE, ReflectionHelpers.getField<SettingsCategory>(activity, "settingsCategory"))
             snapshot("language")
+            val languageButton = descendants(ReflectionHelpers.getField<ScrollView>(activity, "rootScroll"))
+                .filterIsInstance<android.widget.Button>().single {
+                    it.text.startsWith(activity.getString(R.string.language_app_language))
+                }
+            assertTrue(languageButton.layout.height <= languageButton.height -
+                languageButton.compoundPaddingTop - languageButton.compoundPaddingBottom)
             activity.onBackPressedDispatcher.onBackPressed()
             val expanded = SettingsLayoutPolicy.isExpanded(config.screenWidthDp, config.screenHeightDp, config.fontScale)
             assertEquals(if (expanded) "home" else "settings", ReflectionHelpers.getField<String>(activity, "page"))
