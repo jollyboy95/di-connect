@@ -128,8 +128,13 @@ class LuxuryInspiredSmokeTest {
             ClusterThemeStore.select(activity,aa,ClusterThemes.PLATINUM_HORIZON)
             assertSame(panoramic,requested(activity))
             assertNotEquals(original.id,chromatic.id)
-            assertEquals(4,ClusterThemes.availableFor(aa).filter{it.category==ThemeCategory.LUXURY_INSPIRED}
-                .groupBy(ClusterThemeFamilies::key).size)
+            val luxury = ClusterThemes.availableFor(aa).filter { it.category == ThemeCategory.LUXURY_INSPIRED }
+            assertEquals(setOf(ClusterDesigner.PRADA, ClusterDesigner.CHANEL, ClusterDesigner.HERMES,
+                ClusterDesigner.LOUIS_VUITTON, ClusterDesigner.BOTTEGA_VENETA, ClusterDesigner.BURBERRY,
+                ClusterDesigner.CELINE, ClusterDesigner.LOEWE), luxury.mapNotNull { it.designer }.toSet())
+            assertEquals(8, luxury.groupBy(ClusterThemeFamilies::key).size)
+            assertEquals(setOf(ClusterThemes.LOEWE_COGNAC, ClusterThemes.LOEWE_OBSIDIAN),
+                luxury.filter { it.designer == ClusterDesigner.LOEWE }.map { it.id }.toSet())
         } finally {controller.pause().stop().destroy()}
     }
 }

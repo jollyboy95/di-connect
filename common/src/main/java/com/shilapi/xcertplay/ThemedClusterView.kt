@@ -162,7 +162,7 @@ internal class ThemedClusterView(
             }
             ClusterTheme.Layout.SADDLE_HORIZON, ClusterTheme.Layout.SCARLET_FOIL,
             ClusterTheme.Layout.CHAMPAGNE_NOIR, ClusterTheme.Layout.PLATINUM_HORIZON,
-            ClusterTheme.Layout.NOIR_HORIZON -> {
+            ClusterTheme.Layout.NOIR_HORIZON, ClusterTheme.Layout.DESIGNER_COLLECTION -> {
                 drawLuxuryInspired(canvas,w,h,showMusic,preview || NavDemo.active ||
                     ClusterThemeStore.directionsCard(context))
                 return
@@ -2197,6 +2197,7 @@ internal class ThemedClusterView(
     ).joinToString("  ·  ")
 
     private val saddleHorizonDashboard by lazy { SaddleHorizonDashboard(context,fuelDoorLeft=h7FuelDoorLeft) }
+    private val designerCollectionDashboard by lazy { DesignerCollectionDashboard(context, theme) }
     private val coutureDashboard by lazy { CoutureClusterDashboard(context, theme.layout == ClusterTheme.Layout.SCARLET_FOIL,h7FuelDoorLeft) }
     private val metalLeatherHorizonDashboard by lazy {
         MetalLeatherHorizonDashboard(theme.layout == ClusterTheme.Layout.NOIR_HORIZON,
@@ -2235,8 +2236,11 @@ internal class ThemedClusterView(
         val metal = style == ClusterTheme.Layout.PLATINUM_HORIZON || style == ClusterTheme.Layout.NOIR_HORIZON
         val media = if (title != null || artist != null) {
             val bounds = if (metal) metalLeatherHorizonDashboard.mediaBox.at(w,h).let { RectF(it.left,it.top,it.right,it.bottom) }
-            else (if (style == ClusterTheme.Layout.SADDLE_HORIZON) SaddleHorizonLayout.media else coutureDashboard.media)
-                .scale(w,h).let { RectF(it.left,it.top,it.right,it.bottom) }
+            else (when (style) {
+                ClusterTheme.Layout.SADDLE_HORIZON -> SaddleHorizonLayout.media
+                ClusterTheme.Layout.DESIGNER_COLLECTION -> designerCollectionDashboard.mediaBox
+                else -> coutureDashboard.media
+            }).scale(w,h).let { RectF(it.left,it.top,it.right,it.bottom) }
             noteMusic(bounds)
             PanoramicHorizonDashboard.Media(title,artist,music.artwork,progress())
         } else null
@@ -2253,12 +2257,14 @@ internal class ThemedClusterView(
         } else null
         val data = snapshot
         val frame = PanoramicHorizonDashboard.Frame(speedKph=data?.speedKph,fuelPercent=data?.fuelPercent,
-            rangeKm=data?.rangeKm,odometerKm=data?.odometerKm,outsideTempC=data?.outsideTempC,guidance=route,media=media)
+            rangeKm=data?.rangeKm,odometerKm=data?.odometerKm,outsideTempC=data?.outsideTempC,guidance=route,media=media,
+            fuelDoorLeft=h7FuelDoorLeft)
         // Render the same live wall time by default; the injectable clock is
         // useful for deterministic native pixel comparisons across minute boundaries.
         val now = luxuryWallClockMillis()
         if (metal) metalLeatherHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
         else if (style == ClusterTheme.Layout.SADDLE_HORIZON) saddleHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
+        else if (style == ClusterTheme.Layout.DESIGNER_COLLECTION) designerCollectionDashboard.draw(canvas,w,h,frame,now,arrow)
         else coutureDashboard.draw(canvas,w,h,frame,now,arrow)
     }
 

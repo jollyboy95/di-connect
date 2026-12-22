@@ -1,7 +1,8 @@
 package com.shilapi.xcertplay
 
 internal enum class ClusterDesigner(val displayName: String) {
-    PRADA("Prada"), HERMES("Hermès"), LOUIS_VUITTON("Louis Vuitton"), CHANEL("Chanel")
+    PRADA("Prada"), HERMES("Hermès"), LOUIS_VUITTON("Louis Vuitton"), CHANEL("Chanel"),
+    BOTTEGA_VENETA("Bottega Veneta"), BURBERRY("Burberry"), CELINE("Celine"), LOEWE("Loewe")
 }
 
 internal object ClusterDesignerGallery {

@@ -99,6 +99,37 @@ class ClusterThemesRenderTest {
                     bitmap.getPixel((width * .10f).toInt(), (height * .18f).toInt()))
                 assertEquals("Panoramic Horizon keeps the right provider area clear", background,
                     bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
+            } else if (connection == ClusterConnection.ANDROID_AUTO && theme.layout == ClusterTheme.Layout.DESIGNER_COLLECTION) {
+                view.setGuidance(null)
+                val idle = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                idle.eraseColor(background)
+                view.draw(Canvas(idle))
+                val scale = width / 960
+                // Change the road on the same plaque so its trim alone cannot pass.
+                view.setGuidance(ClusterTurnGuidance(3, 0, 300, "Oak Street"))
+                val alternate = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                alternate.eraseColor(background)
+                view.draw(Canvas(alternate))
+                var lettering = 0
+                for (y in 53 * scale until 84 * scale) for (x in 362 * scale until 625 * scale) {
+                    val pixel = bitmap.getPixel(x, y)
+                    val ink = if (theme.id == ClusterThemes.BURBERRY_CHECK)
+                        Color.red(pixel) < 95 && Color.green(pixel) < 80 && Color.blue(pixel) < 70
+                    else Color.red(pixel) > 200 && Color.green(pixel) > 200 && Color.blue(pixel) > 180
+                    if (ink && pixel != idle.getPixel(x, y) && pixel != alternate.getPixel(x, y)) lettering++
+                }
+                alternate.recycle()
+                assertTrue("${theme.id} draws live directions below gear", lettering > 20 * scale * scale)
+                for ((l, t, r, b) in listOf(listOf(0, 253, 65, 279), listOf(918, 330, 960, 360), listOf(440, 130, 520, 245))) {
+                    for (y in t * scale until b * scale) for (x in l * scale until r * scale) {
+                        assertEquals("${theme.id} active map at $x,$y", background, bitmap.getPixel(x, y))
+                        assertEquals("${theme.id} idle map at $x,$y", background, idle.getPixel(x, y))
+                    }
+                }
+                for (y in 0 until 45 * scale) for (x in 420 * scale until 540 * scale) {
+                    assertEquals("${theme.id} gear strip at $x,$y", idle.getPixel(x, y), bitmap.getPixel(x, y))
+                }
+                idle.recycle()
             } else if (connection == ClusterConnection.ANDROID_AUTO && theme.dim == 0 && theme.projectionWindow.full &&
                 theme.layout != ClusterTheme.Layout.BAVARIAN && theme.layout != ClusterTheme.Layout.MUSIC_LOUNGE &&
                 theme.layout !in conceptLayouts) {

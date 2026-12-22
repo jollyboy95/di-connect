@@ -54,7 +54,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS, HYPER_DRIVE, OBSIDIAN_BLADE, SPECTRAL_GLASS, TOURING_CHRONO, NOCTURNE_GREEN, NOCTURNE_LAVENDER, PANORAMIC_HORIZON, SADDLE_HORIZON, SCARLET_FOIL, CHAMPAGNE_NOIR, PLATINUM_HORIZON, NOIR_HORIZON, JADE_CANOPY }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS, HYPER_DRIVE, OBSIDIAN_BLADE, SPECTRAL_GLASS, TOURING_CHRONO, NOCTURNE_GREEN, NOCTURNE_LAVENDER, PANORAMIC_HORIZON, SADDLE_HORIZON, SCARLET_FOIL, CHAMPAGNE_NOIR, PLATINUM_HORIZON, NOIR_HORIZON, JADE_CANOPY, DESIGNER_COLLECTION }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -92,7 +92,7 @@ internal data class ClusterTheme(
         Layout.PLATINUM_HORIZON -> if (id == ClusterThemes.PLATINUM_HORIZON) DiConnectViews.MapWindow.FULL else PLATINUM_HORIZON_WINDOW
         // These two artwork layers use the same standard full cluster stream,
         // including its default provider hints. The leather mask is independent.
-        Layout.PANORAMIC_HORIZON -> DiConnectViews.MapWindow.FULL
+        Layout.PANORAMIC_HORIZON, Layout.DESIGNER_COLLECTION -> DiConnectViews.MapWindow.FULL
         Layout.NOIR_HORIZON -> when (id) {
             ClusterThemes.CHROMATIC_NOIR -> DiConnectViews.MapWindow.FULL
             ClusterThemes.NOIR_HORIZON -> DiConnectViews.MapWindow.FULL
@@ -108,7 +108,7 @@ internal data class ClusterTheme(
 
     val requiresAttachedMap: Boolean get() = when (layout) {
         Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.NIGHT_SHIFT, Layout.ONE_DRIVE, Layout.BASALT_ATLAS, Layout.HYPER_DRIVE, Layout.OBSIDIAN_BLADE, Layout.SPECTRAL_GLASS, Layout.TOURING_CHRONO, Layout.NOCTURNE_GREEN, Layout.NOCTURNE_LAVENDER, Layout.PANORAMIC_HORIZON, Layout.SADDLE_HORIZON,
-        Layout.SCARLET_FOIL, Layout.CHAMPAGNE_NOIR, Layout.PLATINUM_HORIZON, Layout.NOIR_HORIZON, Layout.JADE_CANOPY -> true
+        Layout.SCARLET_FOIL, Layout.CHAMPAGNE_NOIR, Layout.PLATINUM_HORIZON, Layout.NOIR_HORIZON, Layout.JADE_CANOPY, Layout.DESIGNER_COLLECTION -> true
         else -> false
     }
 
@@ -189,6 +189,11 @@ internal object ClusterThemes {
     const val CHROMATIC_NOIR = "chromatic-noir"
     const val SADDLE_HORIZON = "saddle-horizon"
     const val JADE_CANOPY = "jade-canopy"
+    const val BOTTEGA_WOVEN = "bottega-woven-green"
+    const val BURBERRY_CHECK = "burberry-panoramic-check"
+    const val CELINE_GOLD_EDGE = "celine-gold-edge"
+    const val LOEWE_COGNAC = "loewe-puzzle-cognac"
+    const val LOEWE_OBSIDIAN = "loewe-puzzle-obsidian"
     const val PANORAMA_GT = "panorama-gt"
     const val PANORAMIC_HORIZON = "panoramic-horizon"
     const val RALLY_WORKS = "rally-works"
@@ -236,6 +241,21 @@ internal object ClusterThemes {
         ClusterTheme(SADDLE_HORIZON, "Saddle Horizon", ThemeCategory.LUXURY_INSPIRED,
             layout = ClusterTheme.Layout.SADDLE_HORIZON, designer = ClusterDesigner.HERMES,
             text = Color.rgb(245, 223, 186), accent = Color.rgb(214, 173, 118)),
+        ClusterTheme(BOTTEGA_WOVEN, "Woven Green", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.DESIGNER_COLLECTION, designer = ClusterDesigner.BOTTEGA_VENETA,
+            text = Color.rgb(241, 246, 239), accent = Color.rgb(47, 229, 98)),
+        ClusterTheme(BURBERRY_CHECK, "Panoramic Check", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.DESIGNER_COLLECTION, designer = ClusterDesigner.BURBERRY,
+            text = Color.rgb(48, 32, 22), accent = Color.rgb(208, 160, 107)),
+        ClusterTheme(CELINE_GOLD_EDGE, "Gold Edge", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.DESIGNER_COLLECTION, designer = ClusterDesigner.CELINE,
+            text = Color.rgb(245, 230, 199), accent = Color.rgb(206, 169, 111)),
+        ClusterTheme(LOEWE_COGNAC, "Puzzle Cognac", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.DESIGNER_COLLECTION, designer = ClusterDesigner.LOEWE,
+            text = Color.rgb(247, 223, 186), accent = Color.rgb(222, 173, 110)),
+        ClusterTheme(LOEWE_OBSIDIAN, "Puzzle Obsidian", ThemeCategory.LUXURY_INSPIRED,
+            layout = ClusterTheme.Layout.DESIGNER_COLLECTION, designer = ClusterDesigner.LOEWE,
+            text = Color.rgb(246, 229, 202), accent = Color.rgb(210, 177, 131)),
         ClusterTheme(JADE_CANOPY, "Jade Canopy", ThemeCategory.CONCEPT,
             layout = ClusterTheme.Layout.JADE_CANOPY, text = Color.rgb(247,251,251),
             secondary = Color.rgb(171,194,196), accent = Color.rgb(158,225,211)),
