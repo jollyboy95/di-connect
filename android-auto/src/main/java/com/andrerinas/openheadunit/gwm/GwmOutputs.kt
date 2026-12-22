@@ -19,6 +19,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import com.andrerinas.openheadunit.App
+import com.andrerinas.openheadunit.DiConnectViews
 import com.andrerinas.openheadunit.hud.ClusterMapConfig
 import com.andrerinas.openheadunit.hud.DashboardGuidance
 import com.andrerinas.openheadunit.utils.AppLog
