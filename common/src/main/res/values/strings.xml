@@ -1096,7 +1096,7 @@
     <string name="settings_di_connect_aa_advanced">Advanced Android Auto settings</string>
     <string name="settings_di_connect_open_with">Connect on open with</string>
     <string name="di_connect_themes">Themes</string>
-    <string name="di_connect_restart">Restart</string>
+    <string name="di_connect_restart">Restart app</string>
     <string name="di_connect_restart_title">Restart Di-Connect?</string>
     <string name="di_connect_restart_message">Stops CarPlay and Android Auto, closes the cluster and head-up display, and opens Di-Connect again. Use it if something stops responding.</string>
     <string name="di_connect_carplay">CarPlay</string>

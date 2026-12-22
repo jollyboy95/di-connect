@@ -1025,7 +1025,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         rootScroll = scroll
         val content = column()
         scroll.addView(content)
-        val header = if (page == "settings") settingsHeader(compact) else standardHeader(compact)
+        val header by lazy { if (page == "settings") settingsHeader(compact) else standardHeader(compact) }
         val root: View = if (page == "settings" && isExpandedSettingsLayout) {
             content.setPadding(0, 0, 0, dp(32))
             settingsCategoryContent(content)
@@ -1033,12 +1033,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         } else {
             if (compact) content.setPadding(dp(12), dp(10), dp(12), dp(12))
             else content.setPadding(dp(32), dp(24), dp(32), dp(32))
-            content.addView(header)
-            content.addView(space(when {
-                compact && (page == "settings" || page == "home") -> SETTINGS_BLOCK_GAP_DP
-                compact -> 8
-                else -> 24
-            }))
+            if (page != "themes") {
+                content.addView(header)
+                content.addView(space(when {
+                    compact && (page == "settings" || page == "home") -> SETTINGS_BLOCK_GAP_DP
+                    compact -> 8
+                    else -> 24
+                }))
+            }
             if (page == "settings") content.addView(reconnectBar(), LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = dp(SETTINGS_BLOCK_GAP_DP)
             })
@@ -1051,7 +1053,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 else -> home(content)
             }
             if (page == "themes") FrameLayout(this).apply {
-                background = cockpitBackdrop()
+                // Editorial gallery: keep the application shell separate from live cluster artwork.
+                setBackgroundColor(galleryBase())
+                content.background = editorialGalleryBackdrop()
+                content.layoutDirection = resources.configuration.layoutDirection
                 addView(scroll, FrameLayout.LayoutParams(-1, -1))
             } else scroll
         }
@@ -6967,15 +6972,74 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val compact = isCompactLayout
         val same = ClusterThemeStore.sameForBoth(this)
         val connection = if (themesTab == 0) ClusterConnection.ANDROID_AUTO else ClusterConnection.CARPLAY
-        content.addView(label(getString(R.string.di_connect_themes), if (compact) 24 else 32, TEXT, true))
+        val config = resources.configuration
+        if (!compact) content.setPadding(dp(32), dp(10), dp(32), dp(32))
+        val headerWidth = config.screenWidthDp / config.fontScale.coerceAtLeast(1f)
+        val stackHeader = headerWidth < 680f
+        val foldInset = dp(if (stackHeader) 0 else if (headerWidth >= 900f) 178 else 112)
+        val rtl = config.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        content.addView(row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            // Match the physical fold even on hosts that don't inherit the locale direction.
+            val clear = if (compact) dp(118) else dp(250)
+            setPadding(if (rtl) clear else 0, 0, if (rtl) 0 else clear, 0)
+            val brand = label(getString(R.string.diplay), 19, TEXT, true)
+            val rule = View(context).apply {
+                setBackgroundColor(MUTED)
+                layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f).apply {
+                    setMargins(dp(14), 0, dp(14), 0)
+                }
+            }
+            if (rtl && context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL == 0) {
+                addView(rule)
+                addView(brand)
+            } else {
+                addView(brand)
+                addView(rule)
+            }
+        })
+        val galleryTitle = label(getString(R.string.di_connect_themes), if (stackHeader) 32 else 58, TEXT, true).apply {
+            setAllCaps(true)
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            includeFontPadding = false
+            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+        }
+        val actions = row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            fun divider() = addView(View(context).apply { setBackgroundColor(MUTED) },
+                LinearLayout.LayoutParams(dp(1), dp(32)))
+            if (!stackHeader) divider()
+            addView(editorialGalleryControl(getString(R.string.di_connect_restart), false, true, ::confirmRestart),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            divider()
+            addView(appearanceButton().apply {
+                imageTintList = ColorStateList.valueOf(TEXT)
+                background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), null, ColorDrawable(Color.WHITE))
+            },
+                LinearLayout.LayoutParams(dp(56), dp(48)))
+            divider()
+            addView(editorialGalleryControl(getString(R.string.back), false, true, ::navigateBack).apply {
+                setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_dp_back, 0, 0, 0)
+                compoundDrawableTintList = ColorStateList.valueOf(TEXT)
+                compoundDrawablePadding = dp(6)
+            }, LinearLayout.LayoutParams(0, -2, .85f))
+        }
+        content.addView((if (stackHeader) column() else row()).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(galleryTitle, if (stackHeader) LinearLayout.LayoutParams(-1, -2)
+                else LinearLayout.LayoutParams(0, -2, 1f))
+            addView(actions, LinearLayout.LayoutParams(if (stackHeader) -1 else dp(330), -2).apply {
+                marginEnd = foldInset
+            })
+        })
         content.addView(label(getString(R.string.di_connect_themes_subtitle), 16, MUTED).apply {
-            setPadding(0, dp(6), 0, dp(SETTINGS_BLOCK_GAP_DP))
+            setPadding(0, 0, 0, dp(10))
         })
         content.addView(row().apply {
             listOf(R.string.di_connect_android_auto, R.string.di_connect_carplay).forEachIndexed { index, title ->
                 if (index > 0) addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
-                addView(button(getString(title), themesTab == index) { themesTab = index; render() },
-                    LinearLayout.LayoutParams(0, dp(if (compact) 48 else 56), 1f))
+                addView(editorialGalleryControl(getString(title), themesTab == index) { themesTab = index; render() }.apply { textSize = 20f },
+                    LinearLayout.LayoutParams(0, -2, 1f))
             }
         })
         // Keep browsing actions above optional customisation on the first screen.
@@ -6984,13 +7048,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val rowHeight = dp(if (compact) 48 else 56)
         // These controls share the width, but a translated or scaled label may need extra lines.
         fun galleryAction(title: String, primary: Boolean, click: () -> Unit) =
-            button(title, primary, click).apply {
+            editorialGalleryControl(title, primary, false, click).apply {
                 minHeight = rowHeight
                 minimumHeight = rowHeight
                 setPaddingRelative(paddingStart, dp(6), paddingEnd, dp(6))
             }
-        val config = resources.configuration
-        val stackGalleryActions = config.screenWidthDp / config.fontScale.coerceAtLeast(1f) < 480f
+        val stackGalleryActions = headerWidth < 480f
         fun galleryActions(vararg actions: View): LinearLayout = (if (stackGalleryActions) column() else row()).apply {
             isBaselineAligned = false
             actions.forEachIndexed { index, action ->
@@ -7040,30 +7103,43 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             ?: selectedFamilyCategory ?: selected.category.takeIf { it in categories } ?: categories.firstOrNull()
         val favourites = ClusterThemeStore.favourites(this)
         val searching = themesQuery.isNotEmpty()
-        val optionHeight = dp(if (compact) 44 else 52)
+        val optionHeight = if (config.fontScale > 1.15f) -2 else dp(if (compact) 48 else 52)
+        fun toolbarButton(title: String, active: Boolean, click: () -> Unit) =
+            editorialGalleryControl(title, active, !stackGalleryActions, click)
         val toolbar = mutableListOf<View>()
-        toolbar += galleryAction(getString(R.string.settings_gwm_card_position), false) {
+        toolbar += toolbarButton(getString(R.string.settings_gwm_card_position), false) {
             showThemeNavigationCard(selected)
         }
         if (selectedFamilyCategory != null) {
-            toolbar += galleryAction(getString(R.string.di_connect_theme_open_in_use, selected.name), false) {
+            toolbar += toolbarButton(getString(R.string.di_connect_theme_open_in_use, selected.name), false) {
                 themesQuery = ""
                 themesFavouritesOnly = false
                 themesCategory = selectedFamilyCategory
                 render(appearanceOnly = false, revealThemeId = selected.id)
             }
         }
-        toolbar += galleryAction(getString(R.string.di_connect_theme_search), searching) { showThemeSearch() }
+        toolbar += toolbarButton(getString(R.string.di_connect_theme_search), searching) { showThemeSearch() }
         if (searching) {
-            toolbar += galleryAction(getString(R.string.di_connect_theme_clear_search), false) {
+            toolbar += toolbarButton(getString(R.string.di_connect_theme_clear_search), false) {
                 themesQuery = ""
                 render()
             }
         }
-        content.addView(galleryActions(*toolbar.toTypedArray()), toolbarIndex,
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+        val tools = galleryActions(*toolbar.toTypedArray())
+        if (!stackGalleryActions) {
+            for (i in 1 until tools.childCount step 2) {
+                tools.getChildAt(i).apply {
+                    setBackgroundColor(MUTED)
+                    layoutParams = LinearLayout.LayoutParams(dp(1), dp(24)).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                }
+            }
+        }
+        content.addView(tools, toolbarIndex,
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
         val categoryRow = row()
-        val favouritesTab = button(getString(R.string.di_connect_theme_favourites), themesFavouritesOnly && !searching) {
+        val favouritesTab = editorialGalleryControl(getString(R.string.di_connect_theme_favourites), themesFavouritesOnly && !searching, true) {
             themesQuery = ""
             themesFavouritesOnly = true
             render()
@@ -7071,9 +7147,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         categoryRow.addView(favouritesTab, LinearLayout.LayoutParams(-2, optionHeight))
         var selectedCategoryView: View? = favouritesTab.takeIf { themesFavouritesOnly && !searching }
         categories.forEach { category ->
-            categoryRow.addView(gap())
+            categoryRow.addView(space(1), LinearLayout.LayoutParams(dp(if (headerWidth < 900f) 4 else CONTROL_GAP_DP), 1))
             val active = !searching && !themesFavouritesOnly && category == shown
-            val tab = button(getString(themeCategoryName(category)), active) {
+            val tab = editorialGalleryControl(getString(themeCategoryName(category)), active, true) {
                 themesQuery = ""
                 themesFavouritesOnly = false
                 themesCategory = category
@@ -7083,7 +7159,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             categoryRow.addView(tab, LinearLayout.LayoutParams(-2, optionHeight))
         }
         content.addView(themeOptionStrip(categoryRow, selectedCategoryView),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(SETTINGS_BLOCK_GAP_DP) })
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
         val visibleFamilies = when {
             // Use the same compatibility filter for search and favourites as for category browsing.
             // A variant result gets its own preview, even if it normally appears as a swatch.
@@ -7099,8 +7175,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             else -> null
         }
         if (heading != null) {
-            content.addView(label(heading, 18, TEXT, true).apply {
-                setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
+            content.addView(row().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(8), 0, 0)
+                addView(label(heading, 18, TEXT, true))
+                addView(View(context).apply { setBackgroundColor(MUTED) },
+                    LinearLayout.LayoutParams(0, dp(1), 1f).apply { marginStart = dp(12) })
             })
             visibleFamilies.chunked(columns).forEach { group ->
                 val line = row()
@@ -7235,6 +7315,95 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         dialog.show()
     }
 
+    /** The cobalt default is the approved gallery identity; explicit accent preferences still win. */
+    private fun editorialGalleryAccent(): Int = if (DiConnectAccent.index(this) == 0)
+        Color.rgb(38, 69, 246) else if (appNight) ACCENT else DiConnectAccent.fill(this)
+
+    private fun galleryBase() = if (appNight) Color.rgb(5, 6, 21) else Color.rgb(246, 247, 251)
+
+    private fun editorialGalleryBackdrop(): android.graphics.drawable.Drawable {
+        val night = appNight
+        val base = galleryBase()
+        val accent = editorialGalleryAccent()
+        val compact = isCompactLayout
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        // A clipped cobalt fold only in the top end corner, never behind the gallery cards.
+        // Night uses the brand accent in full; the daylight fold is deliberately quieter for contrast.
+        val face = androidx.core.graphics.ColorUtils.blendARGB(base, accent, if (night) 1f else .85f)
+        val dark = androidx.core.graphics.ColorUtils.blendARGB(base, accent, if (night) .4f else .53f)
+        val pale = androidx.core.graphics.ColorUtils.blendARGB(base, accent, if (night) .69f else .62f)
+        val maxWidth = dp(if (compact) 124 else 280).toFloat()
+        val maxHeight = dp(if (compact) 66 else 132).toFloat()
+        return object : android.graphics.drawable.Drawable() {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            private val fold = android.graphics.Path().apply {
+                moveTo(0f, 0f); lineTo(1f, 0f); lineTo(1f, 1f)
+                lineTo(.46f, .69f); cubicTo(.28f, .60f, .42f, .45f, 0f, 0f); close()
+            }
+            private val inner = android.graphics.Path().apply {
+                moveTo(.68f, 0f); lineTo(1f, 0f); lineTo(1f, .17f)
+                cubicTo(.57f, .29f, .22f, .51f, .46f, .69f)
+                cubicTo(.22f, .53f, .50f, .24f, .68f, 0f); close()
+            }
+            private val gradient = android.graphics.LinearGradient(0f, 0f, .27f, .84f,
+                intArrayOf(face, dark, base, face), floatArrayOf(0f,.38f,.57f,1f),
+                android.graphics.Shader.TileMode.CLAMP)
+            override fun draw(canvas: android.graphics.Canvas) {
+                val b = bounds
+                if (b.isEmpty) return
+                paint.color = base
+                canvas.drawRect(b, paint)
+                val w = minOf(maxWidth, b.width() * .30f)
+                val h = minOf(maxHeight, b.height() * .34f)
+                val checkpoint = canvas.save()
+                canvas.translate(if (rtl) b.left.toFloat() + w else b.right.toFloat() - w, b.top.toFloat())
+                canvas.scale(if (rtl) -w else w, h)
+                paint.shader = gradient; canvas.drawPath(fold, paint); paint.shader = null
+                paint.color = face; canvas.drawPath(inner, paint)
+                paint.color = pale; paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = .008f
+                canvas.drawPath(inner, paint); paint.style = android.graphics.Paint.Style.FILL
+                canvas.restoreToCount(checkpoint)
+            }
+            override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
+            @Suppress("DEPRECATION")
+            override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
+        }
+    }
+
+    private fun editorialGalleryControl(title: String, selected: Boolean, tab: Boolean = false,
+                                        click: () -> Unit) = SettingButton(this, MUTED, ACCENT).apply {
+        val accent = editorialGalleryAccent()
+        val fill = if (DiConnectAccent.index(this@DiPlayActivity) != 0) DiConnectAccent.fill(this@DiPlayActivity) else accent
+        isAllCaps = false
+        text = title
+        textSize = 16f
+        setTextColor(if (selected && !tab) Color.WHITE else TEXT)
+        setTypeface(typeface, Typeface.BOLD)
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        val inset = dp(if (tab && resources.configuration.screenWidthDp < 900) 8 else 12)
+        setPaddingRelative(inset, dp(6), inset, dp(6))
+        stateListAnimator = null
+        val face: android.graphics.drawable.Drawable = if (tab) {
+            // Flat editorial category labels: a single cobalt underline for the chosen category.
+            android.graphics.drawable.LayerDrawable(arrayOf(ColorDrawable(Color.TRANSPARENT),
+                ColorDrawable(if (selected) accent else Color.TRANSPARENT))).apply {
+                setLayerHeight(1, dp(3))
+                setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+            }
+        } else GradientDrawable().apply {
+            setColor(if (selected) fill else Color.TRANSPARENT)
+            setStroke(dp(1), if (selected) fill else BORDER)
+            cornerRadius = dp(6).toFloat()
+        }
+        background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), face, null)
+        foreground = focusRing(6)
+        isSelected = selected
+        searchIndexSink?.add(title.substringBefore(VALUE_SEPARATOR))
+        setOnClickListener { click() }
+    }
+
     /** Keep the chosen option on-screen when the gallery rebuilds, without clipping the rest. */
     private fun themeOptionStrip(options: LinearLayout, selectedOption: View?) =
         android.widget.HorizontalScrollView(this).apply {
@@ -7269,13 +7438,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun themeCard(theme: ClusterTheme, connection: ClusterConnection, selected: Boolean,
                           family: List<ClusterTheme>, favourites: Set<String>): View {
         val card = column().apply {
-            val themeTint = theme.accent or (0xFF shl 24)
-            background = cockpitSurface(themeTint, highlighted = selected)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(8).toFloat()
+                if (selected) setStroke(dp(2), editorialGalleryAccent())
+            }
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             isClickable = true
             isFocusable = true
             isSelected = selected
-            foreground = focusRing((layoutCornerRadius() * 1.35f / resources.displayMetrics.density).roundToInt())
+            foreground = focusRing(8)
             contentDescription = ClusterDesignerGallery.accessibilityLabel(theme)
             setOnClickListener { chooseTheme(theme, connection) }
         }

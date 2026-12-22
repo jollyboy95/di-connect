@@ -89,6 +89,16 @@ class DiConnectThemesScreenTest {
             ClusterThemeStore.select(activity, ClusterConnection.ANDROID_AUTO, ClusterThemes.MODERN)
             ReflectionHelpers.setField(activity, "page", "themes")
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            val restart = views(activity).filterIsInstance<TextView>().single {
+                it.isClickable && it.text.toString() == activity.getString(R.string.di_connect_restart)
+            }
+            assertTrue(restart.minimumHeight >= (48 * activity.resources.displayMetrics.density).toInt())
+            assertTrue(restart.performClick())
+            val confirmation = ShadowAlertDialog.getLatestAlertDialog() as AlertDialog
+            assertTrue(confirmation.isShowing)
+            confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(confirmation.isShowing)
             val card = views(activity).filterIsInstance<LinearLayout>().single {
                 it.isFocusable && it.contentDescription?.toString() == activity.getString(R.string.di_connect_theme_modern)
             }

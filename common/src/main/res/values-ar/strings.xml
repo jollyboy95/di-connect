@@ -1042,7 +1042,8 @@
     <string name="settings_di_connect_aa_advanced">إعدادات Android Auto المتقدمة</string>
     <string name="settings_di_connect_open_with">الاتصال عند الفتح باستخدام</string>
     <string name="di_connect_themes">السمات</string>
-    <string name="di_connect_restart">إعادة التشغيل</string>
+    <string name="di_connect_restart">إعادة تشغيل التطبيق</string>
+    <string name="di_connect_theme_open_in_use">السمة الحالية: %1$s</string>
     <string name="di_connect_restart_title">إعادة تشغيل Di-Connect؟</string>
     <string name="di_connect_restart_message">يوقف CarPlay وAndroid Auto ويغلق لوحة العدادات وشاشة العرض الأمامية ثم يفتح Di-Connect من جديد. استخدمه إذا توقف شيء عن الاستجابة.</string>
     <string name="di_connect_carplay">CarPlay</string>
