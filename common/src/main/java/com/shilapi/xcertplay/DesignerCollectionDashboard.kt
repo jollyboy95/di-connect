@@ -185,8 +185,8 @@ internal class DesignerCollectionDashboard(context: Context, private val theme: 
                 val filled = (requireNotNull(frame.fuelPercent) / 5f).roundToInt()
                 for (i in 0 until 20) {
                     rule.color = if (i < filled) theme.accent else 0x55ffffff
-                    val x = 62f + i * 6f
-                    c.drawRect(x, 248f, x + 4f, 254f, rule)
+                    val x = 66f + i * 6f
+                    c.drawRect(x, 246f, x + 4f, 252f, rule)
                 }
             }
             if (style == Style.GOLD) {
