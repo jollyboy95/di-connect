@@ -2712,6 +2712,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 saveReportToDownloads()
             }.apply { isEnabled = !exportInProgress }
             card.addView(exportButton, matchButton(10, 60))
+            if (H7FuelDoorSide.leftForBuild()) {
+                card.addView(button(getString(R.string.h7_power_capture), false) {
+                    appDialogBuilder().setTitle(getString(R.string.h7_power_capture))
+                        .setMessage(getString(R.string.h7_power_capture_message))
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                            if (H7DisplayPowerEvidence.start(this@DiPlayActivity)) toast(getString(R.string.h7_power_capture_started))
+                        }
+                        .setNegativeButton(android.R.string.cancel, null).show()
+                }.apply { isEnabled = !H7DisplayPowerEvidence.isRunning() }, matchButton(10, 60))
+            }
             card.addView(button(getString(R.string.haval_connection_report), false) {
                 showHavalConnectionReport()
             }, matchButton(10, 60))
@@ -7717,6 +7727,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         appendLine()
         appendLine("--- Current cluster display diagnostics (even when disabled) ---")
         appendLine(ClusterMapPresentation.diagnosticReport(appContext))
+        if (H7FuelDoorSide.leftForBuild()) appendLine(H7DisplayPowerEvidence.report(appContext))
         appendLine()
         appendLine("--- ADB cluster activity routing ---")
         appendLine("adbClusterActivityEnabled=${AirPlayPersistence.loadAdbClusterEnabled(appContext)}")

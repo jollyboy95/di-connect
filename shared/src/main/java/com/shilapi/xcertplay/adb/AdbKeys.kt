@@ -35,19 +35,24 @@ object AdbKeys {
         val dir = File(context.noBackupFilesDir, DIR)
         val privateFile = File(dir, PRIVATE)
         val publicFile = File(dir, PUBLIC)
-        runCatching {
-            val factory = KeyFactory.getInstance("RSA")
-            return KeyPair(
-                factory.generatePublic(X509EncodedKeySpec(publicFile.readBytes())),
-                factory.generatePrivate(PKCS8EncodedKeySpec(privateFile.readBytes())),
-            )
-        }
+        loadExisting(context)?.let { return it }
         val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(KEY_BITS) }.generateKeyPair()
         dir.mkdirs()
         privateFile.writeBytes(pair.private.encoded)
         publicFile.writeBytes(pair.public.encoded)
         return pair
     }
+
+    /** Never create, replace or offer a key for an already authorised recovery action. */
+    @Synchronized
+    fun loadExisting(context: Context): KeyPair? = runCatching {
+        val dir = File(context.noBackupFilesDir, DIR)
+        val factory = KeyFactory.getInstance("RSA")
+        KeyPair(
+            factory.generatePublic(X509EncodedKeySpec(File(dir, PUBLIC).readBytes())),
+            factory.generatePrivate(PKCS8EncodedKeySpec(File(dir, PRIVATE).readBytes())),
+        )
+    }.getOrNull()
 
     fun sign(token: ByteArray, key: PrivateKey): ByteArray =
         Signature.getInstance("NONEwithRSA").run {

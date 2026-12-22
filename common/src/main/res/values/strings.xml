@@ -1213,4 +1213,7 @@
     <string name="settings_aa_hud_remaining_distance">Show trip distance on Android Auto HUD</string>
     <string name="settings_aa_hud_remaining_distance_description">Turn this off for a larger arrival time. The next turn and distance to it stay visible.</string>
     <string name="haval_connection_report">Connection and vehicle report</string>
+    <string name="h7_power_capture" translatable="false">Capture H7 display power</string>
+    <string name="h7_power_capture_message" translatable="false">While safely parked with the car on and in P, begin the capture. Keep the car on for five seconds, then turn it off and open the driver door. Wait until 45 seconds have elapsed and return to save a diagnostic report. The capture only reads display and Android car-power state. It changes nothing and uses only existing local ADB access, if available.</string>
+    <string name="h7_power_capture_started" translatable="false">Display power capture requested; save the report after the test.</string>
 </resources>
