@@ -153,8 +153,10 @@ internal data class ClusterTheme(
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 16, top = 8, right = 17, bottom = 9))
         val ROADBOOK_WINDOW = DiConnectViews.MapWindow(.005f, .749f, .020f, .950f,
             safeContent = DiConnectViews.MapWindow.SafeContent(left = 34, top = 28, right = 22, bottom = 16))
-        val SCARLET_FOIL_WINDOW = DiConnectViews.MapWindow(.17f,1f,.11f,.73f)
-        val CHAMPAGNE_NOIR_WINDOW = DiConnectViews.MapWindow(0f,.645f,0f,.728f)
+        val SCARLET_FOIL_WINDOW = DiConnectViews.MapWindow(.17f,1f,.124f,.901f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left=16,top=23,right=4,bottom=26))
+        val CHAMPAGNE_NOIR_WINDOW = DiConnectViews.MapWindow(0f,.849f,0f,1f,
+            safeContent = DiConnectViews.MapWindow.SafeContent(left=5,top=28,right=27,bottom=28))
         val SADDLE_HORIZON_WINDOW = DiConnectViews.MapWindow(0f,1f,0f,.729f)
         val PLATINUM_HORIZON_WINDOW = DiConnectViews.MapWindow(0f,PlatinumHorizonLayout.MAP_RIGHT_FRACTION)
         val NOIR_HORIZON_WINDOW = NoirHorizonLayout.map.let {

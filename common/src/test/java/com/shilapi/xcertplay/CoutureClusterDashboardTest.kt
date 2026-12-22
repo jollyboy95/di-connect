@@ -42,7 +42,7 @@ class CoutureClusterDashboardTest {
                         view.layout(0,0,w,h)
                         if (live) {
                             view.setSnapshot(GwmVehicleData.Snapshot(84f,"D",74f,580f,22f,SystemClock.elapsedRealtime()))
-                            view.setGuidance(ClusterTurnGuidance(3,0,400,"Pacific Hwy",
+                            view.setGuidance(ClusterTurnGuidance(3,0,400,"Pacific Highway",
                                 arrivalEpochSeconds=System.currentTimeMillis()/1000+720L))
                             view.setPreviewMusic(ClusterMusicState.Snapshot(CarPlayNowPlaying(title="Sonic Horizon",artist="Lunar Eclipse")))
                         }
@@ -55,9 +55,17 @@ class CoutureClusterDashboardTest {
                 val mapOnly = render(false,true,false)
                 val neutral = render(true,false)
                 val idleNeutral = render(false,false)
-                for ((x,y) in listOf(480 to 13,460 to 190,505 to 245)) {
+                for ((x,y) in listOf(460 to 190,505 to 245)) {
                     assertEquals("$id clear map / gear coordinate $x,$y", mapOnly.getPixel(x*scale,y*scale),active.getPixel(x*scale,y*scale))
                     assertEquals(baseline,neutral.getPixel(x*scale,y*scale))
+                }
+                // Approved gear bezel is static; leave the centre free of moving labels.
+                for (y in 9*scale until 36*scale)
+                    for (x in 423*scale until 535*scale)
+                        assertEquals("$id moving pixels in gear bezel", idle.getPixel(x,y),active.getPixel(x,y))
+                if (!foil) {
+                    assertNotEquals("trip has readable rail backing", idle.getPixel(359*scale,310*scale), active.getPixel(359*scale,310*scale))
+                    assertEquals("trip rail stops before the route outside its edge", mapOnly.getPixel(391*scale,298*scale), active.getPixel(391*scale,298*scale))
                 }
                 val provider = if (foil) intArrayOf(859,230,954,261) else intArrayOf(524,231,616,260)
                 for (y in provider[1]*scale until provider[3]*scale)

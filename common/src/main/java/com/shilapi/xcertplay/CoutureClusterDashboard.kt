@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
 internal class CoutureClusterDashboard(context: Context, private val foil: Boolean, private val fuelDoorLeft:Boolean=false) {
     private val fuelDoorMarker=FuelDoorMarker()
     private val art = BitmapFactory.decodeResource(context.resources,
-        if (foil) R.drawable.designer_foil_scarlet else R.drawable.designer_quilting_champagne)
+        if (foil) R.drawable.designer_foil_scarlet_approved else R.drawable.designer_quilting_champagne_approved)
     private val filter = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xed171a20.toInt() }
@@ -80,30 +80,35 @@ internal class CoutureClusterDashboard(context: Context, private val foil: Boole
             text(c, odo, x, y, 14f, 145f, white, centred = !foil)
         }
         val temp = data.outsideTempC?.takeIf { it.isFinite() }?.roundToInt()?.let { "$it°C" }
-        text(c, listOfNotNull(time, temp).joinToString("   │   "), 57f, if (foil) 323f else 336f, 16f, 185f, dim)
+        text(c, listOfNotNull(time, temp).joinToString("   │   "), 57f, if (foil) 323f else 343f, 16f, 185f, dim)
 
         data.guidance?.let { g ->
             val label = listOfNotNull(g.distance, g.road).joinToString(" · ")
             if (label.isNotBlank() || arrow != null) {
-                scratch.set(343f, 54f, 617f, 91f)
-                c.drawRoundRect(scratch, 11f, 11f, fill)
-                c.drawRoundRect(scratch, 11f, 11f, edge)
-                var x = 357f
+                // The approved card and border are in the clipped decorative PNG.
+                var x = if (foil) 361f else 352f
                 if (arrow != null) {
-                    scratch.set(357f, 61f, 382f, 85f)
+                    scratch.set(if (foil) 380f else 362f, 61f, if (foil) 405f else 386f, 86f)
                     arrow(c, scratch)
-                    x = 393f
+                    x = if (foil) 421f else 413f
                 }
-                text(c, label, x, 79f, 19f, 605f - x, white)
+                text(c, label, x, 79f, 19f, 605f - x, white, minimumSize = 17f)
             }
-            g.trip?.let { text(c, it, if (foil) 821f else 321f, 301f, 15f,
-                if (foil) 114f else 110f, white) }
+        }
+        val trip = data.guidance?.trip
+        if (foil) {
+            trip?.let { text(c, it, 821f, 301f, 15f, 114f, white) }
+        } else if (trip != null || data.media != null) {
+            // Use the approved lower rail, not an unbacked label over the map.
+            scratch.set(media.left - 4, media.top - 2, if (trip != null) 379f else media.right + 4, media.bottom + 3)
+            c.drawRoundRect(scratch, 6f, 6f, fill)
+            if (trip != null) {
+                if (data.media != null) c.drawLine(271f, 286f, 271f, 307f, edge)
+                text(c, trip, if (data.media != null) 285f else 35f, 301f, 15f,
+                    if (data.media != null) 88f else 332f, white)
+            }
         }
         data.media?.let { m ->
-            if (!foil) {
-                scratch.set(media.left - 4, media.top - 2, media.right + 4, media.bottom + 3)
-                c.drawRoundRect(scratch, 6f, 6f, fill)
-            }
             var x = media.left
             val cover = m.cover?.takeUnless { it.isRecycled }
             if (cover != null) {
@@ -119,10 +124,14 @@ internal class CoutureClusterDashboard(context: Context, private val foil: Boole
     }
 
     private fun text(c: Canvas, label: String, x: Float, y: Float, size: Float, width: Float,
-                     colour: Int, centred: Boolean = false, bold: Boolean = false) {
+                     colour: Int, centred: Boolean = false, bold: Boolean = false, minimumSize: Float = size) {
         ink.color = colour
         ink.textSize = size
         ink.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.create("sans-serif-light", Typeface.NORMAL)
+        if (minimumSize < size && ink.measureText(label) > width) {
+            val required = size * width / ink.measureText(label)
+            ink.textSize = required.coerceIn(minimumSize, size)
+        }
         ink.textAlign = if (centred) Paint.Align.CENTER else Paint.Align.LEFT
         ink.setShadowLayer(2f, 0f, 1f, 0xe8000000.toInt())
         c.drawText(TextUtils.ellipsize(label, ink, width, TextUtils.TruncateAt.END).toString(), x, y, ink)
