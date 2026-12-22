@@ -29,6 +29,7 @@ internal object DiConnectPlayViews {
         }
         DiConnectViews.projectionHomeClimate = { createProjectionHomeClimate(it) }
         DiConnectViews.cluster = { displayContext -> ClusterLayer(displayContext, app) }
+        DiConnectViews.clusterFollowsCentreDisplay = H7FuelDoorSide.leftForBuild()
         DiConnectViews.clusterDirectionsWanted = { NavDemo.active || ClusterThemeStore.directionsCard(app) }
         DiConnectViews.clusterMapWindow = { context ->
             ClusterThemeStore.selected(context, ClusterConnection.ANDROID_AUTO).projectionWindow

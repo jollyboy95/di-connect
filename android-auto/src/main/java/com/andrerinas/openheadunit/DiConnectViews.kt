@@ -123,6 +123,9 @@ object DiConnectViews {
     /** True while Di-Connect's own directions card is wanted on the cluster (a Themes setting). */
     @Volatile var clusterDirectionsWanted: (() -> Boolean)? = null
 
+    /** Installed only for the identified H7, never generic or forced GWM mode. */
+    @Volatile var clusterFollowsCentreDisplay: Boolean = false
+
     /** Set by Di-Connect's D-Play side at start-up; while null, DiAuto's own views are used. */
     @Volatile var cluster: ((Context) -> Layer)? = null
     /** [anchor]: 0 left, 1 centre, 2 right, as both apps store it. */

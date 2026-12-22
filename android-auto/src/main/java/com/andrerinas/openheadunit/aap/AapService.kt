@@ -11,6 +11,8 @@ import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.hardware.display.DisplayManager
+import android.view.Display
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
@@ -389,6 +391,13 @@ class AapService : Service(), UsbReceiver.Listener {
         val isPlayingFromStatus = resolveIsPlayingFromStatus(status)
         lastAaPlaybackIsPlaying = isPlayingFromStatus
         mediaSessionIsPlaying = isPlayingFromStatus
+        // Use only explicit phone media state; focus, game PCM and the absence of a packet
+        // are not evidence of a pausable media session.
+        if (com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay &&
+            status.hasState() &&
+            centreMediaPause.onPlayback(isPlayingFromStatus, commManager.isConnected)) {
+            requestCentreMediaPause()
+        }
 
         if (!App.provide(this).settings.syncMediaSessionWithAaMetadata) return
         updateMediaSessionState(isPlayingFromStatus)
@@ -525,11 +534,71 @@ class AapService : Service(), UsbReceiver.Listener {
      * when the screen goes off, but only if the phone reported that it was playing, so a
      * paused or silent phone is never sent a stray key.
      */
+    private val centreMediaPause = H7CentreMediaPause()
+    private var centreDisplayManager: DisplayManager? = null
+    private val centreDisplayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = onDisplayChanged(displayId)
+        override fun onDisplayRemoved(displayId: Int) = onDisplayChanged(displayId)
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == Display.DEFAULT_DISPLAY) recordCentreDisplayState()
+        }
+    }
+
+    private fun registerCentreDisplayObserver() {
+        if (!com.andrerinas.openheadunit.gwm.GwmMode.detected()) return
+        val manager = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager ?: return
+        runCatching {
+            manager.registerDisplayListener(centreDisplayListener, android.os.Handler(android.os.Looper.getMainLooper()))
+        }.onSuccess {
+            centreDisplayManager = manager
+            recordCentreDisplayState()
+        }.onFailure {
+            AppLog.i("Centre display observations unavailable")
+        }
+    }
+
+    private fun recordCentreDisplayState() {
+        if (isDestroying) return
+        val manager = centreDisplayManager ?: return
+        // Logical display state is observational. A black panel may still report ON.
+        val observed = runCatching { manager.getDisplay(Display.DEFAULT_DISPLAY)?.state }.getOrNull()
+        val state = when (observed) {
+            Display.STATE_ON -> AaExitAudioEvidence.CentreDisplay.ON
+            Display.STATE_OFF -> AaExitAudioEvidence.CentreDisplay.OFF
+            null, Display.STATE_UNKNOWN -> AaExitAudioEvidence.CentreDisplay.UNKNOWN
+            else -> AaExitAudioEvidence.CentreDisplay.OTHER
+        }
+        AaExitAudioEvidence.current.recordCentreDisplay(
+            state, SystemClock.elapsedRealtime(), commManager.isConnected, lastAaPlaybackIsPlaying
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            com.andrerinas.openheadunit.gwm.GwmOutputs.onCentreDisplayChanged(observed)
+        }
+        if (com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay &&
+            centreMediaPause.onDisplay(observed == Display.STATE_OFF, commManager.isConnected)) {
+            requestCentreMediaPause()
+        }
+    }
+
     private fun recordExitAudio(event: AaExitAudioEvidence.Event) {
         if (!com.andrerinas.openheadunit.gwm.GwmMode.detected()) return
         AaExitAudioEvidence.current.record(
             event, SystemClock.elapsedRealtime(), commManager.isConnected, lastAaPlaybackIsPlaying
         )
+    }
+
+    private fun requestCentreMediaPause() {
+        if (isDestroying || !commManager.isConnected) return
+        val stillOff = runCatching {
+            centreDisplayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.state == Display.STATE_OFF
+        }.getOrDefault(false)
+        if (!stillOff) {
+            centreMediaPause.onDisplay(confirmedOff = false, connected = false)
+            return
+        }
+        recordExitAudio(AaExitAudioEvidence.Event.PAUSE_REQUESTED)
+        commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, true, null, "centre-display-off")
+        commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, false, null, "centre-display-off")
     }
 
     private fun pausePhoneMusicForScreenOff() {
@@ -580,7 +649,13 @@ class AapService : Service(), UsbReceiver.Listener {
                     screenOffTimestamp = SystemClock.elapsedRealtime()
                     recordExitAudio(AaExitAudioEvidence.Event.SCREEN_OFF)
                     AppLog.i("WakeDetect: SCREEN_OFF")
-                    pausePhoneMusicForScreenOff()
+                    // On the identified H7 only the centre display's own reported OFF
+                    // counts. Other head units keep their prior broadcast behaviour.
+                    if (com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay) {
+                        recordCentreDisplayState()
+                    } else {
+                        pausePhoneMusicForScreenOff()
+                    }
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     recordExitAudio(AaExitAudioEvidence.Event.SCREEN_ON)
@@ -781,6 +856,7 @@ class AapService : Service(), UsbReceiver.Listener {
         setupNightMode()
         observeConnectionState()
         registerReceivers()
+        registerCentreDisplayObserver()
 
         // Handle immediate WiFi auto-start check (e.g. if already connected on boot/wake)
         WifiAutoStartReceiver.checkAndStart(this)
@@ -1046,6 +1122,7 @@ class AapService : Service(), UsbReceiver.Listener {
      * that [VideoDecoder.setSurface] is always called before the first video frame arrives.
      */
     private fun onConnected() {
+        centreMediaPause.resetSession()
         recordExitAudio(AaExitAudioEvidence.Event.SESSION_START)
         com.andrerinas.openheadunit.hud.BydNavigationOutputs.start(this)
         com.andrerinas.openheadunit.gwm.GwmBluetoothMedia.sessionStarted(this)
@@ -1212,6 +1289,7 @@ class AapService : Service(), UsbReceiver.Listener {
      * 4. Scheduling a reconnect attempt if applicable (see [scheduleReconnectIfNeeded])
      */
     private fun onDisconnected(state: CommManager.ConnectionState.Disconnected) {
+        centreMediaPause.resetSession()
         recordExitAudio(AaExitAudioEvidence.Event.SESSION_END)
         com.andrerinas.openheadunit.hud.BydNavigationOutputs.stop()
         com.andrerinas.openheadunit.gwm.GwmBluetoothMedia.sessionEnded(this)
@@ -1916,6 +1994,8 @@ class AapService : Service(), UsbReceiver.Listener {
         try { unregisterReceiver(usbReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(mediaButtonReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(wakeDetectReceiver) } catch (_: Exception) {}
+        centreDisplayManager?.let { runCatching { it.unregisterDisplayListener(centreDisplayListener) } }
+        centreDisplayManager = null
         try { App.provide(this).carKeysManager.unregisterReceivers() } catch (e: Exception) { AppLog.w("AapService: Error unregistering carKeysManager: ${e.message}") }
         try { wifiAutoStartReceiver?.let { unregisterReceiver(it) } } catch (_: Exception) {}
         try {

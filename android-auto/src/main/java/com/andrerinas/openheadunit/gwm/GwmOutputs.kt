@@ -54,6 +54,7 @@ internal object GwmOutputs {
     private val handler = Handler(Looper.getMainLooper())
     private var appContext: Context? = null
     private var running = false
+    private var clusterHiddenByCentreDisplay = false
 
     private var clusterManager: WindowManager? = null
     private var clusterRoot: View? = null
@@ -101,13 +102,13 @@ internal object GwmOutputs {
         appContext = app
         running = true
         val gwm = GwmSettings(app)
-        if (GwmMode.clusterRoute(app)) showCluster(app, gwm) else {
-            hideCluster("cluster output is off")
-            clusterStatus = "Off: turn on \"Cluster map on display ${gwm.clusterDisplayId}\" and reconnect."
-        }
+        val centre = if (DiConnectViews.clusterFollowsCentreDisplay) runCatching {
+            app.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)?.state
+        }.getOrNull() else null
+        updateCentreVisibility(centre)
+        reconcileCluster(app, gwm)
         if (gwm.hudEnabled) showHud(app, gwm) else hideHud("off")
-        handler.removeCallbacks(guidanceTick)
-        if (clusterRoot != null || hudView != null || dplayHud != null) handler.post(guidanceTick)
+        updateGuidanceTick()
     }
 
     /** The session ended: remove every window, stop polling and free the decoder's surface. */
@@ -126,6 +127,46 @@ internal object GwmOutputs {
         hideCluster("settings changed")
         hideHud("settings changed")
         start(context)
+    }
+
+    /** Display listener callback, on the main thread; never stops Android Auto or the HUD. */
+    fun onCentreDisplayChanged(state: Int?) {
+        val wasHidden = clusterHiddenByCentreDisplay
+        updateCentreVisibility(state)
+        if (!running || wasHidden == clusterHiddenByCentreDisplay) return
+        val app = appContext ?: return
+        reconcileCluster(app, GwmSettings(app))
+        updateGuidanceTick()
+    }
+
+    private fun updateCentreVisibility(state: Int?) {
+        val centre = when (state) {
+            Display.STATE_OFF -> H7ClusterVisibility.Centre.OFF
+            Display.STATE_ON -> H7ClusterVisibility.Centre.ON
+            else -> H7ClusterVisibility.Centre.UNCONFIRMED
+        }
+        clusterHiddenByCentreDisplay = H7ClusterVisibility.hidden(
+            DiConnectViews.clusterFollowsCentreDisplay, clusterHiddenByCentreDisplay, centre
+        )
+    }
+
+    private fun reconcileCluster(app: Context, gwm: GwmSettings) {
+        when {
+            !GwmMode.clusterRoute(app) -> {
+                hideCluster("cluster output is off")
+                clusterStatus = "Off: turn on \"Cluster map on display ${gwm.clusterDisplayId}\" and reconnect."
+            }
+            clusterHiddenByCentreDisplay -> {
+                hideCluster("centre display is off")
+                clusterStatus = "Hidden while the centre display is off."
+            }
+            else -> showCluster(app, gwm)
+        }
+    }
+
+    private fun updateGuidanceTick() {
+        handler.removeCallbacks(guidanceTick)
+        if (clusterRoot != null || hudView != null || dplayHud != null) handler.post(guidanceTick)
     }
 
     // --- Cluster -------------------------------------------------------------------------------
