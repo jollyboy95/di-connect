@@ -137,6 +137,8 @@ object DiConnectViews {
     /** What the phone sent on the now-playing channel this session, for the diagnostic report. */
     fun musicReport(): String = GwmMusicState.report()
 
+    fun exitAudioReport(): String = com.andrerinas.openheadunit.aap.AaExitAudioEvidence.current.report()
+
     internal fun from(guidance: BydGuidance?): Guidance? = guidance?.let {
         Guidance(it.clusterIcon, it.roundaboutExit, it.distanceMeters, it.road, it.remainingMeters, it.remainingSeconds, it.arrivalText, it.roundaboutImage?.toByteArray(), it.turnImage?.toByteArray())
     }
