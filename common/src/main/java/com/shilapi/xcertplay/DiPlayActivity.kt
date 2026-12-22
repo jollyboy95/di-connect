@@ -1734,6 +1734,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun homeConcept(content: LinearLayout) {
         fun homeButton(title: String, primary: Boolean, click: () -> Unit) = startAction(title, primary, click)
+        content.clipToPadding = false
         val config = resources.configuration
         val windowDp = config.screenWidthDp
         val unit = minOf(windowDp / 800f, config.screenHeightDp / 450f).coerceIn(.8f, 3f)
@@ -1771,7 +1772,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             setOnClickListener { if (target.isEnabled) target.performClick() }
         }
 
-        val body = row().apply { gravity = Gravity.TOP }
+        val stack = windowDp < 850 || (large && windowDp < 1150)
+        val body = if (stack) column() else row().apply { gravity = Gravity.TOP }
         val stage = column()
         val connectionCard = column()
         connectButton = homeButton(getString(R.string.connect_phone), false) {
@@ -1796,7 +1798,20 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
             })
             val choices = column().apply {
-                addView(row().apply {
+                addView(object : LinearLayout(this@DiPlayActivity) {
+                    // Match the taller card only after both translated labels have wrapped.
+                    override fun onMeasure(w: Int, h: Int) {
+                        super.onMeasure(w, h)
+                        for (index in listOf(0, 2)) {
+                            val tile = getChildAt(index)
+                            if (tile.measuredHeight != measuredHeight) {
+                                tile.measure(MeasureSpec.makeMeasureSpec(tile.measuredWidth, MeasureSpec.EXACTLY),
+                                    MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY))
+                            }
+                        }
+                    }
+                }.apply {
+                    orientation = LinearLayout.HORIZONTAL
                     isBaselineAligned = false
                     addView(tile(androidAutoButton!!, true), LinearLayout.LayoutParams(0, -2, 1f))
                     addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
@@ -1812,12 +1827,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     addView(View(context).apply { setBackgroundColor(TEXT) }, LinearLayout.LayoutParams(0, dp(1), 1f))
                 }, homeConnectionAction(10))
             }
-            addView(choices, homeConnectionAction(14).apply { marginStart = (dp(windowDp) * .38f).toInt() - gutter })
+            addView(choices, homeConnectionAction(14).apply {
+                val inset = (dp(windowDp) * .38f).toInt() - gutter
+                if (direction == View.LAYOUT_DIRECTION_RTL) rightMargin = inset else leftMargin = inset
+            })
         }
         content.addView(FrameLayout(this).apply {
             layoutDirection = direction
-            addView(startPaper(), FrameLayout.LayoutParams((dp(windowDp) * .36f).toInt(), -1, Gravity.START).apply {
-                topMargin = scaled(53)
+            addView(startPaper(), FrameLayout.LayoutParams((dp(windowDp) * .36f).toInt(), -1,
+                if (direction == View.LAYOUT_DIRECTION_RTL) Gravity.RIGHT else Gravity.LEFT).apply {
+                topMargin = scaled(if (large) 65 else 57)
             })
             addView(hero, FrameLayout.LayoutParams(-1, -2).apply {
                 leftMargin = gutter
@@ -1825,12 +1844,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             })
         }, homeConnectionAction().apply { leftMargin = -gutter; rightMargin = -gutter })
         content.addView(View(this).apply { setBackgroundColor(BORDER) }, LinearLayout.LayoutParams(-1, dp(1)))
+        val secondaryScale = (unit / 1.35f).coerceIn(1f, 1.65f)
         content.addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
             homeStatusDot = View(context).also { addView(it, LinearLayout.LayoutParams(dp(10), dp(10))) }
-            homeCardTitle = label(getString(R.string.di_connect_home_title), 15, MUTED, true)
+            homeCardTitle = label(getString(R.string.di_connect_home_title), (15 * secondaryScale).roundToInt(), MUTED, true)
             addView(homeCardTitle, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
-            status = label(getString(R.string.ready_when_you_are), 18, TEXT, true).apply { gravity = Gravity.END }
+            status = label(getString(R.string.ready_when_you_are), (18 * secondaryScale).roundToInt(), TEXT, true).apply { gravity = Gravity.END }
             addView(status, LinearLayout.LayoutParams(0, -2, 1f))
         }, homeConnectionAction(14))
         val hasDirectHotspotShortcut = GwmMode.active(this)
@@ -1933,10 +1953,25 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             setPadding(0, dp(14), 0, 0)
         })
 
-        body.addView(stage, LinearLayout.LayoutParams(0, -2, 1.25f))
-        body.addView(space(24), LinearLayout.LayoutParams(dp(24), 1))
-        body.addView(side, LinearLayout.LayoutParams(0, -2, 1f))
-        content.addView(body)
+        if (stack) {
+            body.addView(stage)
+            body.addView(side, homeConnectionAction(CONTROL_GAP_DP))
+        } else {
+            body.addView(stage, LinearLayout.LayoutParams(0, -2, 1f))
+            body.addView(space(24), LinearLayout.LayoutParams(dp(24), 1))
+            body.addView(side, LinearLayout.LayoutParams(0, -2, 1.2f))
+        }
+        // Scale only the secondary start controls on low-density, large physical displays.
+        fun scaleDetails(view: View) {
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) scaleDetails(view.getChildAt(i))
+            } else if (view is TextView && view !is Switch) {
+                view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, view.textSize * secondaryScale)
+                if (view is Button) view.minHeight = (dp(48) * secondaryScale).roundToInt()
+            }
+        }
+        if (secondaryScale > 1f) scaleDetails(body)
+        content.addView(body, homeConnectionAction(CONTROL_GAP_DP))
     }
 
     private fun home(content: LinearLayout) {

@@ -31,6 +31,9 @@ class DiConnectHomeScreenshotsTest {
     @Test @Config(sdk = [29], qualifiers = "ar-ldrtl-w320dp-h700dp")
     fun compactRtlHomeAtLargeFont() = capture("compact-ar")
 
+    @Test @Config(sdk = [29], qualifiers = "ar-ldrtl-w960dp-h540dp-land-mdpi")
+    fun wideRtlHomeAtLargeFont() = capture("wide-ar")
+
     @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-mdpi")
     fun wideStartInLightMode() = capture("wide-light", AppAppearance.LIGHT, 1f)
 
