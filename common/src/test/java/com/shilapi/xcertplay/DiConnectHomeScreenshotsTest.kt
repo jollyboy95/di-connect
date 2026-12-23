@@ -69,6 +69,33 @@ class DiConnectHomeScreenshotsTest {
     @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-xhdpi")
     fun h7HighDensity() = headUnit("h7-dense")
 
+    @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-xhdpi")
+    fun h7ErrorAndUpdate() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ReflectionHelpers.setField(activity, "setupError", "Connection unavailable")
+            ReflectionHelpers.setField(activity, "availableUpdate", com.shilapi.xcertplay.update.UpdateRelease(
+                "fixture", "fixture.apk", "", ""))
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            assertTrue(descendants(root).single { it.tag == "start-details" }.performClick())
+            root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            root.layout(0, 0, 1920, root.measuredHeight)
+            for (message in listOf("Connection unavailable", activity.getString(R.string.update_available_home))) {
+                assertTrue(descendants(root).filterIsInstance<TextView>().any { it.isShown && it.text.toString() == message })
+            }
+            val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+            try {
+                root.draw(Canvas(bitmap))
+                val file = File("build/reports/di-connect-home/h7-error-update.png")
+                file.parentFile.mkdirs()
+                file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            } finally { bitmap.recycle() }
+        } finally { controller.pause().stop().destroy() }
+    }
+
     private fun headUnit(prefix: String) {
         val app = RuntimeEnvironment.getApplication()
         AirPlayPersistence.saveGwmForced(app, true)
@@ -77,14 +104,15 @@ class DiConnectHomeScreenshotsTest {
         val activity = controller.get()
         try {
             assertEquals("home", ReflectionHelpers.getField<String>(activity, "page"))
-            val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as android.widget.ScrollView
+            val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+            val scroll = descendants(root).filterIsInstance<android.widget.ScrollView>().single()
             fun frame(name: String) {
                 root.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY))
                 root.layout(0, 0, 1920, 1080)
                 val bitmap = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
                 try {
-                    root.draw(Canvas(bitmap).apply { translate(0f, -root.scrollY.toFloat()) })
+                    root.draw(Canvas(bitmap))
                     val file = File("build/reports/di-connect-home/$prefix-$name.png")
                     file.parentFile.mkdirs()
                     file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
@@ -94,6 +122,20 @@ class DiConnectHomeScreenshotsTest {
                 it.isClickable && it.text.toString() == activity.getString(id)
             }
             frame("idle")
+            val nav = listOf(R.string.car_home, R.string.connect, R.string.di_connect_themes, R.string.settings).map(::button)
+            fun verifyNavigation() {
+                nav.forEach {
+                    val rect = Rect(0, 0, it.width, it.height)
+                    root.offsetDescendantRectToMyCoords(it, rect)
+                    assertTrue("navigation $rect", rect.top >= scroll.bottom && rect.bottom <= root.height &&
+                        rect.left >= 0 && rect.right <= root.width && it.height >= 48 * activity.resources.displayMetrics.density)
+                }
+            }
+            verifyNavigation()
+            val details = descendants(root).single { it.tag == "start-details" }
+            val entry = Rect(0, 0, details.width, details.height)
+            root.offsetDescendantRectToMyCoords(details, entry)
+            assertTrue("setup $entry viewport ${scroll.height}", entry.bottom <= scroll.bottom)
             val auto = button(R.string.di_connect_connect_android_auto)
             val apple = button(R.string.connect_phone)
             for (action in listOf(auto, apple)) {
@@ -116,13 +158,18 @@ class DiConnectHomeScreenshotsTest {
             frame("carplay")
             assertEquals(activity.getString(R.string.open_carplay), apple.text.toString())
             bind(false, false)
-            root.scrollTo(0, root.getChildAt(0).height)
+            assertTrue(details.performClick())
+            frame("setup")
+            verifyNavigation()
+            assertTrue(button(R.string.connection_setup).isShown)
+            assertTrue(!auto.isShown)
+            scroll.scrollTo(0, scroll.getChildAt(0).height)
             frame("controls")
-            assertTrue(root.scrollY > 0)
+            verifyNavigation()
             val restart = button(R.string.di_connect_restart)
             val bounds = Rect(0, 0, restart.width, restart.height)
             root.offsetDescendantRectToMyCoords(restart, bounds)
-            assertTrue(bounds.bottom - root.scrollY <= root.height)
+            assertTrue(bounds.bottom <= scroll.bottom)
             val toggle = descendants(root).filterIsInstance<android.widget.Switch>().single {
                 it.contentDescription == activity.getString(R.string.connect_when_diplay_opens)
             }
@@ -131,6 +178,12 @@ class DiConnectHomeScreenshotsTest {
             toggle.performClick()
             assertEquals(!before, toggle.isChecked)
             assertEquals(before, DiPlayPreferences.autoConnect(activity))
+            button(R.string.connect).performClick()
+            frame("returned")
+            assertTrue(auto.isShown && scroll.scrollY == 0)
+            assertTrue(details.performClick())
+            activity.onBackPressedDispatcher.onBackPressed()
+            assertTrue(auto.isShown)
             button(R.string.settings).performClick()
             assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
         } finally {
@@ -156,9 +209,26 @@ class DiConnectHomeScreenshotsTest {
             val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
             val metrics = activity.resources.displayMetrics
             val width = (activity.resources.configuration.screenWidthDp * metrics.density).toInt()
-            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-            root.layout(0, 0, width, root.measuredHeight)
+            val details = descendants(root).singleOrNull { it.tag == "start-details" }
+            fun layoutStart() {
+                root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                root.layout(0, 0, width, root.measuredHeight)
+            }
+            layoutStart()
+            if (details != null) {
+                val height = (activity.resources.configuration.screenHeightDp * metrics.density).toInt()
+                root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                root.layout(0, 0, width, height)
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                try {
+                    root.draw(Canvas(bitmap))
+                    val file = File("build/reports/di-connect-home/$name-primary.png")
+                    file.parentFile.mkdirs()
+                    file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                } finally { bitmap.recycle() }
+            }
             fun action(id: Int) = descendants(root).filterIsInstance<TextView>().single {
                 it.isClickable && it.text.toString() == activity.getString(id)
             }
@@ -167,6 +237,11 @@ class DiConnectHomeScreenshotsTest {
             }
             val aa = action(R.string.di_connect_connect_android_auto)
             val carPlay = action(R.string.connect_phone)
+            if (details != null) {
+                assertTrue(bounds(details).top >= maxOf(bounds(aa).bottom, bounds(carPlay).bottom))
+                assertTrue(details.performClick())
+                layoutStart()
+            }
             val setup = action(R.string.connection_setup)
             val shortcuts = listOf(R.string.settings, R.string.di_connect_themes, R.string.di_connect_restart).map(::action)
             val hotspot = if (gwm) action(R.string.open_car_hotspot_settings) else null
@@ -194,7 +269,7 @@ class DiConnectHomeScreenshotsTest {
                 assertTrue("Start label must not be clipped: ${button.text}",
                     layout.height <= button.height - button.compoundPaddingTop - button.compoundPaddingBottom)
             }
-            assertTrue("Setup follows both projection actions",
+            if (details == null) assertTrue("Setup follows both projection actions",
                 bounds(setup).top >= maxOf(bounds(aa).bottom, bounds(carPlay).bottom))
             if (activity.resources.configuration.screenWidthDp <= 320 && fontScale >= 1.3f) {
                 assertTrue("Large text gets full-width Theme and Restart buttons on a compact screen",
@@ -212,6 +287,10 @@ class DiConnectHomeScreenshotsTest {
                 file.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             } finally { image.recycle() }
 
+            if (details != null) {
+                action(R.string.connect).performClick()
+                layoutStart()
+            }
             if (name == "wide-dark" || name == "wide-light") {
                 // Replace both listeners before exercising the surrounding tiles.
                 val taps = mutableListOf<TextView>()
@@ -226,6 +305,7 @@ class DiConnectHomeScreenshotsTest {
                 }
                 assertEquals(actions, taps)
             }
+            details?.performClick()
             assertTrue(setup.performClick())
             assertEquals("connection", ReflectionHelpers.getField<String>(activity, "page"))
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "navigateBack")
