@@ -1251,7 +1251,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         })
     }
 
-    private fun settingsHeader(compact: Boolean): LinearLayout = row().apply {
+    private fun settingsHeader(compact: Boolean): LinearLayout = row().run {
         val controlHeight = dp(if (compact) 44 else 52)
         val iconOnlySearch = compact || resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         gravity = Gravity.CENTER_VERTICAL
@@ -1262,6 +1262,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             resources.configuration.screenWidthDp >= 1400 -> 54
             isExpandedSettingsLayout -> 38
             else -> 28
+        }
+        val separateTitle = compact && !settingsSearchExpanded && resources.configuration.let {
+            it.screenWidthDp < 360 * it.fontScale
         }
         val settingsTitle = label(getString(R.string.settings), headline, TEXT, true).apply {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
@@ -1275,7 +1278,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         // Reserve the action buttons first; only the title may shrink in a narrow header.
-        addView(settingsTitle, LinearLayout.LayoutParams(
+        if (separateTitle) addView(space(1), LinearLayout.LayoutParams(0, 1, 1f))
+        else addView(settingsTitle, LinearLayout.LayoutParams(
             if (settingsSearchExpanded) -2 else 0, -2,
             if (settingsSearchExpanded) 0f else 1f,
         ))
@@ -1320,6 +1324,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             })
         }
         addView(appearanceButton(), LinearLayout.LayoutParams(controlHeight, controlHeight))
+        if (separateTitle) {
+            val tools = this
+            column().apply {
+                addView(tools)
+                settingsTitle.setPadding(0, dp(8), 0, 0)
+                addView(settingsTitle, LinearLayout.LayoutParams(-1, -2))
+            }
+        } else this
     }
 
     private fun appearanceButton(): ImageButton = iconButton(

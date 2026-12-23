@@ -54,6 +54,26 @@ class EditorialSettingsScreenshotsTest {
     @Test @Config(sdk = [29], qualifiers = "ar-ldrtl-w1440dp-h800dp-land-mdpi")
     fun rtlRail() = capture("rtl", scale = 1.5f)
 
+    @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-xhdpi")
+    fun settingsFooterRoutesWithoutStartingProjection() {
+        for ((index, expected) in listOf(0 to "settings", 1 to "home", 2 to "themes", 3 to "settings")) {
+            val app = RuntimeEnvironment.getApplication()
+            val intent = Intent(app, DiPlayActivity::class.java).putExtra("page", "settings")
+            val controller = Robolectric.buildActivity(DiPlayActivity::class.java, intent).setup()
+            val activity = controller.get()
+            try {
+                val footer = activity.window.decorView.findViewWithTag<ViewGroup>("settings-navigation")
+                assertTrue(footer.getChildAt(index).performClick())
+                assertEquals(expected, ReflectionHelpers.getField<String>(activity, "page"))
+                val started = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+                if (index == 0) {
+                    assertEquals(Intent.ACTION_MAIN, started.action)
+                    assertTrue(started.hasCategory(Intent.CATEGORY_HOME))
+                } else org.junit.Assert.assertNull(started)
+            } finally { controller.pause().stop().destroy() }
+        }
+    }
+
     private fun capture(name: String, appearance: AppAppearance = AppAppearance.DARK,
                         scale: Float = 1f, accent: Int = 0, fromConnect: Boolean = false) {
         RuntimeEnvironment.setFontScale(scale)
