@@ -16,6 +16,7 @@ import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import com.shilapi.xcertplay.media.CarPlayVideoLayout
 import com.shilapi.xcertplay.orchestration.CarPlayController
 import com.shilapi.xcertplay.orchestration.CarPlayRuntimeConfig
+import com.shilapi.xcertplay.network.WirelessStartupFailure
 import com.shilapi.xcertplay.orchestration.CarPlayStatus
 import com.shilapi.xcertplay.orchestration.MfiTarget
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
@@ -89,6 +90,59 @@ class CarPlayHostDisplaySizeTest {
         assertEquals(0, getField("restartGeneration"))
         assertFalse(getField("handshakeResetInProgress") as Boolean)
         assertEquals(2, keepLogs())
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun reporter(generation: Int) = activity.javaClass
+        .getDeclaredMethod("createStatusReporter", Int::class.javaPrimitiveType)
+        .apply { isAccessible = true }.invoke(activity, generation) as (CarPlayStatus) -> Unit
+
+    @Test fun displayRestartRetiresOnlyItsOwnTimerAndPreservesStartupBackoff() {
+        activity.setTheme(android.R.style.Theme_Material_NoActionBar)
+        AirPlayPersistence.saveAdaptPipResolution(activity, true)
+        startSession()
+        val handler = getField("mainHandler") as Handler
+        val failure = CarPlayStatus.Failed("timeout", startupFailure = WirelessStartupFailure.FIRST_TCP_TIMEOUT)
+        reporter(0)(failure)
+        val retired = getField("pendingReconnect") as Runnable
+        assertTrue(handler.hasCallbacks(retired))
+        applySize(700, 990)
+        assertEquals(1, getField("restartGeneration"))
+        assertFalse(handler.hasCallbacks(retired))
+        assertNull(getField("pendingReconnect"))
+        finishTeardown()
+        val replacement = reporter(1)
+        replacement(failure)
+        replacement(failure)
+        val current = getField("pendingReconnect") as Runnable
+        assertNotSame(retired, current)
+        retired.run()
+        assertSame(current, getField("pendingReconnect"))
+        assertEquals(true, getField("reconnectScheduled"))
+        assertEquals(2, (getField("startupRetryBudget") as WirelessStartupRetryBudget).retries)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(3999))
+        assertTrue(handler.hasCallbacks(current))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1))
+        assertEquals(2, getField("restartGeneration"))
+        assertNull(getField("pendingReconnect"))
+    }
+
+    @Test fun recoveredControlSkipsRestartAndConsumedTimerCannotClearLaterLoss() {
+        activity.setTheme(android.R.style.Theme_Material_NoActionBar)
+        startSession()
+        val report = reporter(0)
+        report(CarPlayStatus.Failed("transport lost"))
+        val consumed = getField("pendingReconnect") as Runnable
+        report(CarPlayStatus.RunningControl)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertEquals(0, getField("restartGeneration"))
+        assertNull(getField("pendingReconnect"))
+        report(CarPlayStatus.Failed("later loss"))
+        val current = getField("pendingReconnect") as Runnable
+        consumed.run()
+        assertSame(current, getField("pendingReconnect"))
+        assertTrue((getField("mainHandler") as Handler).hasCallbacks(current))
+        assertEquals(0, getField("restartGeneration"))
     }
 
     @Test fun aNarrowWindowIsNotTreatedAsScreenRotation() {
