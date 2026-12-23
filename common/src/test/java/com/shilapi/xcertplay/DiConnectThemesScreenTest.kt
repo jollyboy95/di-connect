@@ -126,6 +126,29 @@ class DiConnectThemesScreenTest {
         }
     }
 
+    @Test fun connectOpensSeparateGlassCardsInTech() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            ReflectionHelpers.setField(activity, "page", "home")
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+            fun tap(id: Int) = assertTrue(views(activity).filterIsInstance<TextView>()
+                .first { it.isClickable && it.text.toString() == activity.getString(id) }.performClick())
+            tap(R.string.di_connect_themes)
+            tap(R.string.di_connect_theme_category_tech)
+            val carPlay = ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id
+            val pins = ClusterThemeStore.favourites(activity)
+            for (id in listOf(ClusterThemes.LIQUID_CHROMATIC, ClusterThemes.PRISMATIC)) {
+                val theme = requireNotNull(ClusterThemes.byId(id))
+                assertTrue(views(activity).filterIsInstance<LinearLayout>()
+                    .first { it.isFocusable && it.contentDescription == theme.name }.performClick())
+                assertEquals(id, ClusterThemeStore.selected(activity, ClusterConnection.ANDROID_AUTO).id)
+                assertEquals(carPlay, ClusterThemeStore.selected(activity, ClusterConnection.CARPLAY).id)
+                assertEquals(pins, ClusterThemeStore.favourites(activity))
+            }
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun homeHasThemesAndRestartAndTheTabsSwitchTheGallery() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()

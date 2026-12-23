@@ -162,7 +162,7 @@ internal class ThemedClusterView(
             }
             ClusterTheme.Layout.SADDLE_HORIZON, ClusterTheme.Layout.SCARLET_FOIL,
             ClusterTheme.Layout.CHAMPAGNE_NOIR, ClusterTheme.Layout.PLATINUM_HORIZON,
-            ClusterTheme.Layout.NOIR_HORIZON, ClusterTheme.Layout.DESIGNER_COLLECTION -> {
+            ClusterTheme.Layout.NOIR_HORIZON, ClusterTheme.Layout.DESIGNER_COLLECTION, ClusterTheme.Layout.OPTICAL_GLASS -> {
                 drawLuxuryInspired(canvas,w,h,showMusic,preview || NavDemo.active ||
                     ClusterThemeStore.directionsCard(context))
                 return
@@ -2162,6 +2162,7 @@ internal class ThemedClusterView(
     ).joinToString("  ·  ")
 
     private val saddleHorizonDashboard by lazy { SaddleHorizonDashboard(context,fuelDoorLeft=h7FuelDoorLeft) }
+    private val glassDashboard by lazy { OpticalGlassDashboard(context, theme) }
     private val designerCollectionDashboard by lazy { DesignerCollectionDashboard(context, theme) }
     private val coutureDashboard by lazy { CoutureClusterDashboard(context, theme.layout == ClusterTheme.Layout.SCARLET_FOIL,h7FuelDoorLeft) }
     private val metalLeatherHorizonDashboard by lazy {
@@ -2203,6 +2204,7 @@ internal class ThemedClusterView(
             val bounds = if (metal) metalLeatherHorizonDashboard.mediaBox.at(w,h).let { RectF(it.left,it.top,it.right,it.bottom) }
             else (when (style) {
                 ClusterTheme.Layout.SADDLE_HORIZON -> SaddleHorizonLayout.media
+                ClusterTheme.Layout.OPTICAL_GLASS -> glassDashboard.mediaBox
                 ClusterTheme.Layout.DESIGNER_COLLECTION -> designerCollectionDashboard.mediaBox
                 else -> coutureDashboard.media
             }).scale(w,h).let { RectF(it.left,it.top,it.right,it.bottom) }
@@ -2229,6 +2231,7 @@ internal class ThemedClusterView(
         val now = luxuryWallClockMillis()
         if (metal) metalLeatherHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
         else if (style == ClusterTheme.Layout.SADDLE_HORIZON) saddleHorizonDashboard.draw(canvas,w,h,frame,now,arrow)
+        else if (style == ClusterTheme.Layout.OPTICAL_GLASS) glassDashboard.draw(canvas,w,h,frame,now,arrow)
         else if (style == ClusterTheme.Layout.DESIGNER_COLLECTION) designerCollectionDashboard.draw(canvas,w,h,frame,now,arrow)
         else coutureDashboard.draw(canvas,w,h,frame,now,arrow)
     }
