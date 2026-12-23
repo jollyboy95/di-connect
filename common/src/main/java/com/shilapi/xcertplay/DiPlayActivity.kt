@@ -1571,11 +1571,26 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         card.addView(label(getString(R.string.settings_accent_description), 14, MUTED).apply { setPadding(0, 0, 0, dp(10)) })
         val current = DiConnectAccent.index(this)
         // Flow the swatches using the actual panel width; never squeeze the tap targets.
-        card.addView(object : android.widget.GridLayout(this) {
+        card.addView(object : ViewGroup(this) {
+            private val pitch = dp(48) + 2 * dp(2)
+            private fun columns(width: Int) = (width / pitch).coerceAtLeast(1)
+
             override fun onMeasure(w: Int, h: Int) {
-                val count = (View.MeasureSpec.getSize(w) / (dp(48) + 2 * dp(2))).coerceIn(1, childCount)
-                if (columnCount != count) columnCount = count
-                super.onMeasure(w, h)
+                val width = View.MeasureSpec.getSize(w)
+                val count = columns(width)
+                measureChildren(w, h)
+                setMeasuredDimension(width, ((childCount + count - 1) / count) * pitch)
+            }
+
+            override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+                val count = columns(width)
+                for (i in 0 until childCount) {
+                    val child = getChildAt(i)
+                    val start = (i % count) * pitch + dp(2)
+                    val x = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) width - start - child.measuredWidth else start
+                    val y = (i / count) * pitch + dp(2)
+                    child.layout(x, y, x + child.measuredWidth, y + child.measuredHeight)
+                }
             }
         }.apply {
             DiConnectAccent.CHOICES.forEachIndexed { i, choice ->
@@ -1594,11 +1609,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                         checkForAppearanceChange()
                         render()
                     }
-                }, android.widget.GridLayout.LayoutParams().apply {
-                    width = dp(48)
-                    height = dp(48)
-                    setMargins(dp(2), dp(2), dp(2), dp(2))
-                })
+                }, ViewGroup.LayoutParams(dp(48), dp(48)))
             }
         })
     }
@@ -2521,7 +2532,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             SettingsCategory.DIAGNOSTICS to R.string.settings_diagnostics_summary,
             SettingsCategory.ADVANCED to R.string.settings_advanced_subtitle,
         )
-        val categoryGap = dp(6)
+        val categoryGap = dp(SETTINGS_BLOCK_GAP_DP)
         val twoColumns = pairedSettings
         if (twoColumns) {
             val columns = row().apply { gravity = Gravity.TOP }
