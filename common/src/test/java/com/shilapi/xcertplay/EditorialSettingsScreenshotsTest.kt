@@ -171,7 +171,12 @@ class EditorialSettingsScreenshotsTest {
                 results.layout(0, 0, results.measuredWidth, results.measuredHeight)
                 val bitmap = Bitmap.createBitmap(results.width, results.height, Bitmap.Config.ARGB_8888)
                 try {
-                    results.draw(Canvas(bitmap))
+                    val canvas = Canvas(bitmap)
+                    popup.background?.apply {
+                        setBounds(0, 0, bitmap.width, bitmap.height)
+                        draw(canvas)
+                    }
+                    results.draw(canvas)
                     File("build/reports/di-connect-home/settings-$name-results.png").outputStream().use {
                         assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
                     }

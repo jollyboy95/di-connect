@@ -1133,7 +1133,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // A stopped window still dispatches pre-draw but skips layout, so wait for a real layout;
         // the listener stays on this view and goes away with it.
         previousScrollY?.let { y ->
-            scroll.doOnLayout {
+            // Settings restores header focus in the outer shell. Restore the viewport
+            // afterwards, so focus cannot pull a repainted compact page back to its top.
+            val restoreAfter = if (page == "settings") root else scroll
+            restoreAfter.doOnLayout {
                 if (rootScroll === scroll) {
                     scroll.scrollTo(0, y)
                     pendingScrollY = null
@@ -1268,7 +1271,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
             androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
             setPadding(dp(12), 0, dp(12), 0)
-            setSingleLine(true)
+            maxLines = if (compact && !settingsSearchExpanded) 3 else 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         // Reserve the action buttons first; only the title may shrink in a narrow header.
@@ -8906,7 +8909,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (compact) textSize = 16f
         includeFontPadding = false
         setTextColor(TEXT)
-        setSingleLine(true)
+        if (page == "settings") {
+            // The label is static. Keep the text layout inside its measured button.
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        } else setSingleLine(true)
         gravity = Gravity.CENTER
         val iconSize = headerIconSize(compact)
         val drawable = getDrawable(icon)?.mutate()?.apply {
