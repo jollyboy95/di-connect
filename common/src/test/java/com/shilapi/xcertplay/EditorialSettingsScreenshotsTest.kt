@@ -203,6 +203,23 @@ class EditorialSettingsScreenshotsTest {
                 } finally { bitmap.recycle() }
                 activity.onBackPressedDispatcher.onBackPressed()
                 snapshot("search-closed")
+                // Follow the same rail actions as a driver, without invoking any device controls.
+                for (category in listOf(SettingsCategory.CONNECTION, SettingsCategory.DISPLAY,
+                    SettingsCategory.AUDIO, SettingsCategory.APPEARANCE, SettingsCategory.DIAGNOSTICS)) {
+                    val rail = ReflectionHelpers.getField<ScrollView>(activity, "settingsRailScroll")
+                    val list = (rail.getChildAt(0) as ViewGroup).getChildAt(0) as ViewGroup
+                    val item = list.getChildAt(category.ordinal)
+                    rail.scrollTo(0, item.top)
+                    assertTrue(item.performClick())
+                    assertEquals(category, ReflectionHelpers.getField<SettingsCategory>(activity, "settingsCategory"))
+                    val key = category.name.lowercase(java.util.Locale.ROOT)
+                    snapshot(key)
+                    val pane = ReflectionHelpers.getField<ScrollView>(activity, "rootScroll")
+                    val contents = pane.getChildAt(0)
+                    pane.scrollTo(0, contents.height)
+                    assertTrue(contents.bottom - pane.scrollY <= pane.height)
+                    if (pane.scrollY > 0) snapshot("$key-end")
+                }
             }
             activity.onBackPressedDispatcher.onBackPressed()
             val expanded = SettingsLayoutPolicy.isExpanded(config.screenWidthDp, config.screenHeightDp, config.fontScale)
