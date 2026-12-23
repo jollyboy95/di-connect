@@ -1169,7 +1169,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             setPadding(if (compact) dp(8) else dp(12), 0, 0, 0)
             // In compact headers the app icon carries the identity; reserve the flexible gap.
             if (compact) visibility = View.INVISIBLE
-        }, LinearLayout.LayoutParams(0, if (compact) dp(44) else dp(52), 1f))
+            if (editorialStart && resources.configuration.screenWidthDp < 850 * resources.configuration.fontScale) {
+                visibility = View.GONE
+            }
+        }, if (editorialStart) LinearLayout.LayoutParams(-2, -2)
+            else LinearLayout.LayoutParams(0, if (compact) dp(44) else dp(52), 1f))
         addView(appearanceButton(), LinearLayout.LayoutParams(dp(if (compact) 44 else 52), dp(if (compact) 44 else 52)).apply {
             marginEnd = dp(if (compact) 8 else 12)
         })
@@ -8059,6 +8063,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             else -> getString(R.string.di_connect_home_title)
         }
         homeConnectionHint?.visibility = if (wired) View.GONE else View.VISIBLE
+        if (editorialStart) {
+            // Android Auto already reports its active state in the status field.
+            homeCardTitle?.visibility = if (aaConnected && !running) View.GONE else View.VISIBLE
+        }
         homeStatusDot?.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(if (active || aaConnected) READY

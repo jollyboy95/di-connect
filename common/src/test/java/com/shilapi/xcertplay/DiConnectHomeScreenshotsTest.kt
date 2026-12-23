@@ -194,8 +194,17 @@ class DiConnectHomeScreenshotsTest {
             assertTrue(details.performClick())
             activity.onBackPressedDispatcher.onBackPressed()
             assertTrue(auto.isShown)
-            button(R.string.settings).performClick()
-            assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
+            button(R.string.car_home).performClick()
+            val homeIntent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+            assertEquals(android.content.Intent.ACTION_MAIN, homeIntent.action)
+            assertTrue(homeIntent.hasCategory(android.content.Intent.CATEGORY_HOME))
+            if (prefix == "h7") {
+                button(R.string.settings).performClick()
+                assertEquals("settings", ReflectionHelpers.getField<String>(activity, "page"))
+            } else {
+                button(R.string.di_connect_themes).performClick()
+                assertEquals("themes", ReflectionHelpers.getField<String>(activity, "page"))
+            }
         } finally {
             controller.pause().stop().destroy()
         }
