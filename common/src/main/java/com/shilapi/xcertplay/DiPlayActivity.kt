@@ -1041,7 +1041,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val content = column()
         scroll.addView(content)
         val header by lazy { if (page == "settings") settingsHeader(compact) else standardHeader(compact) }
-        val root: View = if (page == "settings" && isExpandedSettingsLayout) {
+        val pageBody: View = if (page == "settings" && isExpandedSettingsLayout) {
             content.setPadding(0, 0, 0, dp(32))
             settingsCategoryContent(content)
             expandedSettingsShell(header, scroll)
@@ -1095,6 +1095,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 })
             } else scroll
         }
+        val root = if (page == "settings") settingsWithNavigation(pageBody) else pageBody
         // Keep the background full screen, but all controls inside the camera and
         // visible system/keyboard bounds. Insets are physical pixels, not scaled dp.
         val baseLeft = root.paddingLeft
@@ -1132,7 +1133,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         // A stopped window still dispatches pre-draw but skips layout, so wait for a real layout;
         // the listener stays on this view and goes away with it.
         previousScrollY?.let { y ->
-            scroll.doOnLayout {
+            // Settings restores header focus in the outer shell. Restore the viewport
+            // afterwards, so focus cannot pull a repainted compact page back to its top.
+            val restoreAfter = if (page == "settings") root else scroll
+            restoreAfter.doOnLayout {
                 if (rootScroll === scroll) {
                     scroll.scrollTo(0, y)
                     pendingScrollY = null
@@ -1225,21 +1229,58 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         render()
     }
 
-    private fun settingsHeader(compact: Boolean): LinearLayout = row().apply {
+    private fun settingsWithNavigation(body: View) = column().apply {
+        layoutDirection = resources.configuration.layoutDirection
+        background = body.background
+        body.background = null
+        addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        addView(View(context).apply { setBackgroundColor(BORDER) }, LinearLayout.LayoutParams(-1, dp(1)))
+        val iconsOnly = resources.configuration.let { it.screenWidthDp < 700 * it.fontScale }
+        addView(editorialNavigation(R.string.settings, iconsOnly) { destination ->
+            if (destination != R.string.settings) {
+                setSearchKeyboard(settingsSearchBox, false)
+                when (destination) {
+                    R.string.car_home -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+                    R.string.connect -> { page = "home"; render() }
+                    R.string.di_connect_themes -> { page = "themes"; render() }
+                }
+            }
+        }.apply {
+            tag = "settings-navigation"
+            setBackgroundColor(galleryBase())
+        })
+    }
+
+    private fun settingsHeader(compact: Boolean): LinearLayout = row().run {
         val controlHeight = dp(if (compact) 44 else 52)
         val iconOnlySearch = compact || resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         gravity = Gravity.CENTER_VERTICAL
         addView(headerButton(getString(R.string.back), R.drawable.ic_dp_back, compact, ::navigateBack),
             LinearLayout.LayoutParams(-2, if (compact) dp(44) else dp(52)))
-        val settingsTitle = label(getString(R.string.settings), if (compact) 20 else 26, TEXT, true,
-            centreGlyphs = true).apply {
+        val headline = when {
+            compact || settingsSearchExpanded -> 20
+            resources.configuration.screenWidthDp >= 1400 -> 54
+            isExpandedSettingsLayout -> 38
+            else -> 28
+        }
+        val separateTitle = compact && !settingsSearchExpanded && resources.configuration.let {
+            it.screenWidthDp < 360 * it.fontScale
+        }
+        val settingsTitle = label(getString(R.string.settings), headline, TEXT, true).apply {
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setAllCaps(true)
+            includeFontPadding = false
+            letterSpacing = -.035f
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
             setPadding(dp(12), 0, dp(12), 0)
-            setSingleLine(true)
+            maxLines = if (compact && !settingsSearchExpanded) 3 else 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         // Reserve the action buttons first; only the title may shrink in a narrow header.
-        addView(settingsTitle, LinearLayout.LayoutParams(
-            if (settingsSearchExpanded) -2 else 0, controlHeight,
+        if (separateTitle) addView(space(1), LinearLayout.LayoutParams(0, 1, 1f))
+        else addView(settingsTitle, LinearLayout.LayoutParams(
+            if (settingsSearchExpanded) -2 else 0, -2,
             if (settingsSearchExpanded) 0f else 1f,
         ))
         val searchGap = dp(if (compact) SETTINGS_HEADER_COMPACT_GAP_DP else SETTINGS_HEADER_GAP_DP)
@@ -1283,6 +1324,14 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             })
         }
         addView(appearanceButton(), LinearLayout.LayoutParams(controlHeight, controlHeight))
+        if (separateTitle) {
+            val tools = this
+            column().apply {
+                addView(tools)
+                settingsTitle.setPadding(0, dp(8), 0, 0)
+                addView(settingsTitle, LinearLayout.LayoutParams(-1, -2))
+            }
+        } else this
     }
 
     private fun appearanceButton(): ImageButton = iconButton(
@@ -1766,11 +1815,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
     }
 
-    private fun editorialNavigation(selectedId: Int, onDestination: (Int) -> Unit) = row().apply {
+    private fun editorialNavigation(selectedId: Int, iconsOnly: Boolean = false, onDestination: (Int) -> Unit) = row().apply {
         isBaselineAligned = false
         val scale = (resources.configuration.screenWidthDp / 960f).coerceIn(1f, 1.8f)
         fun destination(id: Int, icon: Int) {
             val current = id == selectedId
+            if (iconsOnly) {
+                val fill = if (DiConnectAccent.index(this@DiPlayActivity) == 0) Color.rgb(38, 69, 246)
+                    else DiConnectAccent.fill(this@DiPlayActivity)
+                addView(iconButton(icon, getString(id)) { onDestination(id) }.apply {
+                    isSelected = current
+                    imageTintList = ColorStateList.valueOf(if (current) Color.WHITE else TEXT)
+                    background = RippleDrawable(ColorStateList.valueOf(RIPPLE),
+                        ColorDrawable(if (current) fill else Color.TRANSPARENT), null)
+                    foreground = focusRing(2)
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+                return
+            }
             val action = startAction(getString(id), current) { onDestination(id) }.apply {
                 isSelected = current
                 background = ColorDrawable(if (!current) Color.TRANSPARENT
@@ -2284,9 +2345,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun expandedSettingsShell(header: View, categoryScroll: ScrollView): LinearLayout = column().apply {
         background = cockpitBackdrop()
         categoryScroll.background = null
-        setPadding(dp(32), dp(24), dp(32), 0)
+        val gap = if (resources.configuration.screenHeightDp < 600) 10 else 18
+        setPadding(dp(24), dp(gap), dp(24), 0)
         addView(header)
-        addView(space(24))
+        addView(View(context).apply { setBackgroundColor(editorialGalleryAccent()) },
+            LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(gap); bottomMargin = dp(gap) })
         addView(reconnectBar(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(SETTINGS_BLOCK_GAP_DP) })
         val split = row().apply { gravity = Gravity.TOP }
         // The rail scrolls on its own only when the window is too short for every destination.
@@ -2307,7 +2370,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         background = settingsPanel()
         setPadding(dp(12), dp(12), dp(12), dp(12))
         SettingsCategory.entries.forEach { category ->
-            addView(settingsRailDestination(category), matchButton(0, 52).apply {
+            addView(settingsRailDestination(category), LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = if (category == SettingsCategory.entries.last()) 0 else dp(8)
             })
         }
@@ -2316,8 +2379,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun settingsRailDestination(category: SettingsCategory): View {
         val selected = settingsCategory == category
         val title = settingsCategoryTitle(category)
+        val fill = if (DiConnectAccent.index(this) == 0) Color.rgb(38, 69, 246) else DiConnectAccent.fill(this)
+        val ink = if (selected) Color.WHITE else TEXT
         return row().apply {
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(52)
             isClickable = true
             isFocusable = true
             isSelected = selected
@@ -2325,25 +2391,25 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             contentDescription = getString(R.string.settings_open_category, title)
             background = android.graphics.drawable.RippleDrawable(
                 ColorStateList.valueOf(RIPPLE),
-                if (selected) settingsPanel(highlighted = true) else ColorDrawable(Color.TRANSPARENT),
+                ColorDrawable(if (selected) fill else Color.TRANSPARENT),
                 null,
             )
             setPadding(dp(8), 0, dp(12), 0)
             addView(View(this@DiPlayActivity).apply {
                 background = GradientDrawable().apply {
-                    setColor(if (selected) editorialGalleryAccent() else Color.TRANSPARENT)
+                    setColor(if (selected) Color.WHITE else Color.TRANSPARENT)
                     cornerRadius = dp(2).toFloat()
                 }
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(dp(4), dp(34)).apply { marginEnd = dp(10) })
             addView(ImageView(this@DiPlayActivity).apply {
                 setImageResource(settingsCategoryIcon(category))
-                imageTintList = ColorStateList.valueOf(if (selected) ACCENT else TEXT)
+                imageTintList = ColorStateList.valueOf(ink)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(12) })
-            addView(label(title, 16, TEXT, true,
+            addView(label(title, 16, ink, true,
                 centreGlyphs = usesChineseGlyphAlignment(resources.configuration.locales[0].language, title)),
-                LinearLayout.LayoutParams(0, -1, 1f))
+                LinearLayout.LayoutParams(0, -2, 1f))
             setOnClickListener {
                 openSettingsCategory(category)
             }
@@ -2576,7 +2642,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             addView(DiConnectStyle.iconTile(this@DiPlayActivity, settingsCategoryIcon(category),
                 tint, dp(46)), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(18) })
             addView(column().apply {
-                addView(label(settingsCategoryTitle(category), 17, if (warning) WARNING else TEXT, true))
+                addView(label(settingsCategoryTitle(category), 19, if (warning) WARNING else TEXT, true).apply {
+                    typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                })
                 addView(label(summary, 15, MUTED).apply { setPadding(0, dp(3), 0, 0) })
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(ImageView(this@DiPlayActivity).apply {
@@ -2591,14 +2659,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun settingsPageTitle(content: LinearLayout, title: String, subtitle: String) {
         val narrow = resources.configuration.let { it.screenWidthDp < 480 || it.fontScale > 1.25f }
-        val size = dp(if (narrow) 42 else 72)
+        val spacious = !narrow && resources.configuration.screenWidthDp >= 1400
+        val size = dp(if (narrow) 42 else if (spacious) 100 else 72)
         content.addView(row().apply {
             layoutDirection = resources.configuration.layoutDirection
             gravity = Gravity.CENTER_VERTICAL
             addView(connectFold(), LinearLayout.LayoutParams(size, size).apply {
                 marginEnd = dp(SETTINGS_BLOCK_GAP_DP)
             })
-            addView(label(title, if (narrow) 25 else 40, TEXT, true).apply {
+            addView(label(title, if (narrow) 25 else if (spacious) 56 else 40, TEXT, true).apply {
                 typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 setAllCaps(true)
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
@@ -2877,6 +2946,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         box.getLocationOnScreen(location)
         val top = location[1] + box.height + dp(SETTINGS_SEARCH_RESULTS_GAP_DP)
         val width = minOf(box.width, visible.width())
+        val footer = box.rootView.findViewWithTag<View>("settings-navigation")
+        if (footer != null && footer.isLaidOut) {
+            val origin = IntArray(2)
+            footer.getLocationOnScreen(origin)
+            if (origin[1] > top) visible.bottom = minOf(visible.bottom, origin[1])
+        }
         val maxHeight = minOf(
             visible.bottom - top,
             dp(if (resources.configuration.screenHeightDp < 600)
@@ -8846,7 +8921,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (compact) textSize = 16f
         includeFontPadding = false
         setTextColor(TEXT)
-        setSingleLine(true)
+        if (page == "settings") {
+            // The label is static. Keep the text layout inside its measured button.
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        } else setSingleLine(true)
         gravity = Gravity.CENTER
         val iconSize = headerIconSize(compact)
         val drawable = getDrawable(icon)?.mutate()?.apply {
