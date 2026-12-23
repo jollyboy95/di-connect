@@ -54,7 +54,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS, HYPER_DRIVE, OBSIDIAN_BLADE, SPECTRAL_GLASS, TOURING_CHRONO, NOCTURNE_GREEN, NOCTURNE_LAVENDER, PANORAMIC_HORIZON, SADDLE_HORIZON, SCARLET_FOIL, CHAMPAGNE_NOIR, PLATINUM_HORIZON, NOIR_HORIZON, JADE_CANOPY, DESIGNER_COLLECTION }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, NIGHT_SHIFT, SILVERGLASS, ONE_DRIVE, BASALT_ATLAS, HYPER_DRIVE, OBSIDIAN_BLADE, SPECTRAL_GLASS, TOURING_CHRONO, NOCTURNE_GREEN, NOCTURNE_LAVENDER, PANORAMIC_HORIZON, SADDLE_HORIZON, SCARLET_FOIL, CHAMPAGNE_NOIR, PLATINUM_HORIZON, NOIR_HORIZON, JADE_CANOPY, DESIGNER_COLLECTION, OPTICAL_GLASS }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -92,7 +92,7 @@ internal data class ClusterTheme(
         Layout.PLATINUM_HORIZON -> if (id == ClusterThemes.PLATINUM_HORIZON) DiConnectViews.MapWindow.FULL else PLATINUM_HORIZON_WINDOW
         // These two artwork layers use the same standard full cluster stream,
         // including its default provider hints. The leather mask is independent.
-        Layout.PANORAMIC_HORIZON, Layout.DESIGNER_COLLECTION -> DiConnectViews.MapWindow.FULL
+        Layout.PANORAMIC_HORIZON, Layout.DESIGNER_COLLECTION, Layout.OPTICAL_GLASS -> DiConnectViews.MapWindow.FULL
         Layout.NOIR_HORIZON -> when (id) {
             ClusterThemes.CHROMATIC_NOIR -> DiConnectViews.MapWindow.FULL
             ClusterThemes.NOIR_HORIZON -> DiConnectViews.MapWindow.FULL
@@ -108,7 +108,7 @@ internal data class ClusterTheme(
 
     val requiresAttachedMap: Boolean get() = when (layout) {
         Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.NIGHT_SHIFT, Layout.ONE_DRIVE, Layout.BASALT_ATLAS, Layout.HYPER_DRIVE, Layout.OBSIDIAN_BLADE, Layout.SPECTRAL_GLASS, Layout.TOURING_CHRONO, Layout.NOCTURNE_GREEN, Layout.NOCTURNE_LAVENDER, Layout.PANORAMIC_HORIZON, Layout.SADDLE_HORIZON,
-        Layout.SCARLET_FOIL, Layout.CHAMPAGNE_NOIR, Layout.PLATINUM_HORIZON, Layout.NOIR_HORIZON, Layout.JADE_CANOPY, Layout.DESIGNER_COLLECTION -> true
+        Layout.SCARLET_FOIL, Layout.CHAMPAGNE_NOIR, Layout.PLATINUM_HORIZON, Layout.NOIR_HORIZON, Layout.JADE_CANOPY, Layout.DESIGNER_COLLECTION, Layout.OPTICAL_GLASS -> true
         else -> false
     }
 
@@ -195,6 +195,8 @@ internal object ClusterThemes {
     const val LOEWE_COGNAC = "loewe-puzzle-cognac"
     const val LOEWE_OBSIDIAN = "loewe-puzzle-obsidian"
     const val PANORAMA_GT = "panorama-gt"
+    const val LIQUID_CHROMATIC = "liquid-chromatic"
+    const val PRISMATIC = "prismatic"
     const val PANORAMIC_HORIZON = "panoramic-horizon"
     const val RALLY_WORKS = "rally-works"
     const val OPAL_TOURER = "opal-tourer"
@@ -321,6 +323,10 @@ internal object ClusterThemes {
             surface = Color.rgb(23, 22, 20)),
         ClusterTheme("mono-line", "Mono Line", ThemeCategory.EVERYDAY, panel = ClusterTheme.Panel.NONE,
             layout = ClusterTheme.Layout.MONO_LINE, accent = Color.rgb(127, 224, 255)),
+        ClusterTheme(LIQUID_CHROMATIC, "Liquid Chromatic", ThemeCategory.TECH,
+            layout = ClusterTheme.Layout.OPTICAL_GLASS, text = Color.WHITE, accent = Color.rgb(98, 248, 234)),
+        ClusterTheme(PRISMATIC, "Prismatic", ThemeCategory.TECH,
+            layout = ClusterTheme.Layout.OPTICAL_GLASS, text = Color.WHITE, accent = Color.rgb(202, 176, 255)),
         ClusterTheme("widget", "Widget Glass", ThemeCategory.TECH, panel = ClusterTheme.Panel.WIDGET,
             speed = ClusterTheme.Speed.HEADED, accent = Color.rgb(10, 132, 255), charge = Color.rgb(48, 209, 88),
             surface = Color.argb(178, 30, 30, 34), secondary = Color.argb(160, 235, 235, 245)),
@@ -688,6 +694,7 @@ internal object ClusterThemeFamilies {
             .values.groupBy { it.first().category }
 
     fun key(theme: ClusterTheme): Any {
+        if (theme.layout == ClusterTheme.Layout.OPTICAL_GLASS) return theme.id
         ClusterDesignerGallery.designer(theme)?.let { return it }
         val rawPackId = theme.id.takeIf { it.startsWith(ThemePacks.ID_PREFIX) }
             ?.removePrefix(ThemePacks.ID_PREFIX)

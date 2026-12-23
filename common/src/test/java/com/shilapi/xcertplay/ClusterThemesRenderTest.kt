@@ -99,7 +99,8 @@ class ClusterThemesRenderTest {
                     bitmap.getPixel((width * .10f).toInt(), (height * .18f).toInt()))
                 assertEquals("Panoramic Horizon keeps the right provider area clear", background,
                     bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
-            } else if (connection == ClusterConnection.ANDROID_AUTO && theme.layout == ClusterTheme.Layout.DESIGNER_COLLECTION) {
+            } else if (connection == ClusterConnection.ANDROID_AUTO &&
+                (theme.layout == ClusterTheme.Layout.DESIGNER_COLLECTION || theme.layout == ClusterTheme.Layout.OPTICAL_GLASS)) {
                 view.setGuidance(null)
                 val idle = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                 idle.eraseColor(background)
