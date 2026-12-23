@@ -96,10 +96,19 @@ class DiConnectHomeScreenshotsTest {
         } finally { controller.pause().stop().destroy() }
     }
 
-    private fun headUnit(prefix: String) {
+    @Test @Config(sdk = [29], qualifiers = "en-w1920dp-h1080dp-land-mdpi")
+    fun h7Update() = headUnit("h7-update", true)
+
+    @Test @Config(sdk = [29], qualifiers = "en-w960dp-h540dp-land-xhdpi")
+    fun h7DenseUpdate() = headUnit("h7-dense-update", true)
+
+    private fun headUnit(prefix: String, withUpdate: Boolean = false) {
         val app = RuntimeEnvironment.getApplication()
         AirPlayPersistence.saveGwmForced(app, true)
         AirPlayPersistence.saveAppAppearance(app, AppAppearance.DARK)
+        val updates = com.shilapi.xcertplay.update.UpdateAvailability
+        if (withUpdate) updates.save(app, com.shilapi.xcertplay.update.UpdateRelease(
+            "v99.0.0", "DiPlay.apk", "https://example.com/DiPlay.apk", "https://example.com/SHA256SUMS.txt"))
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
         try {
@@ -142,6 +151,26 @@ class DiConnectHomeScreenshotsTest {
             assertTrue("hotspot $shortcut viewport ${scroll.height}", hotspot.isShown && scroll.scrollY == 0 &&
                 shortcut.top >= 0 && shortcut.bottom <= scroll.bottom && shortcut.right <= root.width &&
                 !Rect.intersects(shortcut, entry))
+            val updateLabel = activity.getString(R.string.update_available_home)
+            if (withUpdate) {
+                val update = button(R.string.update_available_home)
+                val badge = Rect(0, 0, update.width, update.height)
+                root.offsetDescendantRectToMyCoords(update, badge)
+                val status = ReflectionHelpers.getField<TextView>(activity, "status")
+                val live = Rect(0, 0, status.width, status.height)
+                root.offsetDescendantRectToMyCoords(status, live)
+                assertTrue("update $badge status $live", update.isShown && update.isFocusable &&
+                    badge.height() >= 48 * activity.resources.displayMetrics.density &&
+                    badge.left >= 0 && badge.top >= 0 && badge.right <= root.width &&
+                    badge.bottom <= scroll.bottom && !Rect.intersects(live, badge) &&
+                    !Rect.intersects(entry, badge) && !Rect.intersects(shortcut, badge))
+                assertTrue(update.layout.height <= update.height - update.paddingTop - update.paddingBottom)
+                details.performClick()
+                frame("details")
+                assertTrue(update.isShown && update.isClickable)
+                return
+            }
+            assertTrue(descendants(root).filterIsInstance<TextView>().none { it.text == updateLabel })
             assertTrue(hotspot.performClick())
             val intent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
             assertTrue(intent.action in listOf("com.android.settings.WIFI_TETHER_SETTINGS", android.provider.Settings.ACTION_WIRELESS_SETTINGS))
@@ -206,6 +235,7 @@ class DiConnectHomeScreenshotsTest {
                 assertEquals("themes", ReflectionHelpers.getField<String>(activity, "page"))
             }
         } finally {
+            if (withUpdate) updates.clearAllForTest(app)
             controller.pause().stop().destroy()
         }
     }

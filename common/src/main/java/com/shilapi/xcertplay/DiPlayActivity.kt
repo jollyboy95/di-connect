@@ -1893,7 +1893,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                         showConnectionDetails?.invoke(true)
                     }.apply {
                         tag = "start-details"
-                        if (setupError != null || availableUpdate != null || HotspotBandGuard.needsHelp() && GwmMode.active(context)) {
+                        if (setupError != null || HotspotBandGuard.needsHelp() && GwmMode.active(context)) {
                             setTextColor(WARNING)
                             text = getString(R.string.connection_setup) + "  •  ›"
                         }
@@ -2016,7 +2016,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         availableUpdate?.let { release ->
             val message = getString(R.string.update_available_home)
             val tint = { alpha: Int -> (WARNING and 0x00FFFFFF) or (alpha shl 24) }
-            side.addView(label(message, 14, WARNING, true).apply {
+            // Keep a single action in the shared header across both Connect views.
+            val update = label(message, (16 * secondaryScale).roundToInt(), WARNING, true).apply {
                 gravity = Gravity.CENTER
                 minHeight = dp(56)
                 setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -2030,7 +2031,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 )
                 foreground = focusRing(radiusDp = 16)
                 setOnClickListener { openAvailableUpdate(release) }
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            }
+            if (large || windowDp < 850) {
+                content.addView(update, content.indexOfChild(primary), homeConnectionAction(6))
+            } else {
+                masthead.addView(update, masthead.childCount - 1,
+                    LinearLayout.LayoutParams(dp(windowDp / 5), -2).apply { marginEnd = dp(12) })
+            }
         }
         side.addView(label(getString(R.string.home_public_preview, version()), 12, MUTED).apply {
             letterSpacing = .08f
