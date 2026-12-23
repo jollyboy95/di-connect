@@ -2370,7 +2370,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             settingsRailScroll = this
         },
             LinearLayout.LayoutParams(dp(SettingsLayoutPolicy.railWidthDp(resources.configuration.fontScale)), -2))
-        split.addView(View(this).apply { setBackgroundColor(BORDER) },
+        split.addView(View(this@DiPlayActivity).apply { setBackgroundColor(BORDER) },
             LinearLayout.LayoutParams(dp(1), -1).apply { marginStart = dp(6); marginEnd = dp(14) })
         split.addView(categoryScroll, LinearLayout.LayoutParams(0, -1, 1f))
         addView(split, LinearLayout.LayoutParams(-1, 0, 1f))
