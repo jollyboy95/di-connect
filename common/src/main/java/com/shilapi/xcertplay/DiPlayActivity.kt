@@ -213,6 +213,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private val gwmSteeringEvents = ArrayDeque<String>()
     private var gwmSteeringLabel: TextView? = null
     private var status: TextView? = null
+    private val editorialStart: Boolean
+        get() = page == "home" && !isCompactLayout && resources.configuration.screenWidthDp >= 700
+    private var connectionDetails = false
+    private var showConnectionDetails: ((Boolean) -> Unit)? = null
+    private var startViewportHeight = 0
     private var homeCardTitle: TextView? = null
     private var homeConnectionHint: TextView? = null
     private var homeStatusDot: View? = null
@@ -505,7 +510,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (page != "home") navigateBack()
+                if (editorialStart && connectionDetails) showConnectionDetails?.invoke(false)
+                else if (page != "home") navigateBack()
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
             }
         })
@@ -1013,7 +1019,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             "settings" -> !SettingsLayoutPreferences.isActive(this)
             else -> true
         }
-        val scroll = ScrollView(this).apply {
+        showConnectionDetails = null
+        if (!editorialStart) connectionDetails = false
+        val scroll = object : ScrollView(this) {
+            override fun onMeasure(w: Int, h: Int) {
+                // The shell already deducted the safe insets and measured navigation.
+                if (editorialStart) startViewportHeight = MeasureSpec.getSize(h)
+                super.onMeasure(w, h)
+            }
+        }.apply {
             when (page) {
                 "settings" -> background = cockpitBackdrop()
                 "themes" -> Unit // The gallery draws its own canvas.
@@ -1032,15 +1046,17 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             settingsCategoryContent(content)
             expandedSettingsShell(header, scroll)
         } else {
-            if (compact) content.setPadding(dp(12), dp(10), dp(12), dp(12))
+            if (editorialStart) content.setPadding(dp(24), dp(4), dp(24), 0)
+            else if (compact) content.setPadding(dp(12), dp(10), dp(12), dp(12))
             else content.setPadding(dp(32), dp(24), dp(32), dp(32))
             if (page != "themes") {
                 content.addView(header)
-                if (page == "home") {
+                if (page == "home" && !editorialStart) {
                     content.addView(View(this).apply { setBackgroundColor(BORDER) },
                         LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(8) })
                 }
                 content.addView(space(when {
+                    editorialStart -> 2
                     page == "home" -> 10
                     compact && (page == "settings" || page == "home") -> SETTINGS_BLOCK_GAP_DP
                     compact -> 8
@@ -1064,6 +1080,19 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 content.background = editorialGalleryBackdrop()
                 content.layoutDirection = resources.configuration.layoutDirection
                 addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            } else if (editorialStart) column().apply {
+                setBackgroundColor(galleryBase())
+                layoutDirection = resources.configuration.layoutDirection
+                addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+                addView(View(context).apply { setBackgroundColor(BORDER) }, LinearLayout.LayoutParams(-1, dp(1)))
+                addView(editorialNavigation(R.string.connect) { destination ->
+                    when (destination) {
+                        R.string.car_home -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+                        R.string.connect -> showConnectionDetails?.invoke(false)
+                        R.string.di_connect_themes -> { page = "themes"; render() }
+                        R.string.settings -> { page = "settings"; render() }
+                    }
+                })
             } else scroll
         }
         // Keep the background full screen, but all controls inside the camera and
@@ -1140,10 +1169,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             setPadding(if (compact) dp(8) else dp(12), 0, 0, 0)
             // In compact headers the app icon carries the identity; reserve the flexible gap.
             if (compact) visibility = View.INVISIBLE
-        }, LinearLayout.LayoutParams(0, if (compact) dp(44) else dp(52), 1f))
+            if (editorialStart && resources.configuration.screenWidthDp < 850 * resources.configuration.fontScale) {
+                visibility = View.GONE
+            }
+        }, if (editorialStart) LinearLayout.LayoutParams(-2, -2)
+            else LinearLayout.LayoutParams(0, if (compact) dp(44) else dp(52), 1f))
         addView(appearanceButton(), LinearLayout.LayoutParams(dp(if (compact) 44 else 52), dp(if (compact) 44 else 52)).apply {
             marginEnd = dp(if (compact) 8 else 12)
         })
+        if (editorialStart) return@apply
         addView(headerButton(if (page == "home") getString(R.string.car_home) else getString(R.string.back),
             if (page == "home") R.drawable.ic_dp_car else R.drawable.ic_dp_back, compact) {
             if (page == "home") startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
@@ -1732,6 +1766,39 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
     }
 
+    private fun editorialNavigation(selectedId: Int, onDestination: (Int) -> Unit) = row().apply {
+        isBaselineAligned = false
+        val scale = (resources.configuration.screenWidthDp / 960f).coerceIn(1f, 1.8f)
+        fun destination(id: Int, icon: Int) {
+            val current = id == selectedId
+            val action = startAction(getString(id), current) { onDestination(id) }.apply {
+                isSelected = current
+                background = ColorDrawable(if (!current) Color.TRANSPARENT
+                    else if (DiConnectAccent.index(this@DiPlayActivity) == 0) Color.rgb(38, 69, 246)
+                    else DiConnectAccent.fill(this@DiPlayActivity))
+                textSize = 16f * scale
+                setPaddingRelative(dp(6), dp(6), dp(6), dp(6))
+                val mark = requireNotNull(context.getDrawable(icon)).mutate()
+                val size = (dp(22) * scale).roundToInt()
+                mark.setBounds(0, 0, size, size)
+                mark.setTint(if (current) Color.WHITE else TEXT)
+                compoundDrawablePadding = dp(8)
+                setCompoundDrawablesRelative(mark, null, null, null)
+                addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+                    val groupWidth = size + compoundDrawablePadding + paint.measureText(text.toString()).toInt()
+                    val inset = maxOf(dp(6), (right - left - groupWidth) / 2 - dp(3))
+                    if (paddingStart != inset) setPaddingRelative(inset, paddingTop, inset, paddingBottom)
+                }
+                minimumHeight = (dp(52) * scale).roundToInt()
+            }
+            addView(action, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        destination(R.string.car_home, R.drawable.ic_dp_home)
+        destination(R.string.connect, R.drawable.ic_dp_display)
+        destination(R.string.di_connect_themes, R.drawable.ic_dp_dashboard)
+        destination(R.string.settings, R.drawable.ic_dp_advanced)
+    }
+
     private fun homeConcept(content: LinearLayout) {
         fun homeButton(title: String, primary: Boolean, click: () -> Unit) = startAction(title, primary, click)
         content.clipToPadding = false
@@ -1786,6 +1853,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             page = "settings"
             openSettingsCategory(SettingsCategory.VEHICLE)
         }
+        val hasDirectHotspotShortcut = GwmMode.active(this)
         val gutter = content.paddingLeft
         val hero = column().apply {
             layoutDirection = direction
@@ -1817,24 +1885,52 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     addView(space(CONTROL_GAP_DP), LinearLayout.LayoutParams(dp(CONTROL_GAP_DP), 1))
                     addView(tile(connectButton!!, false), LinearLayout.LayoutParams(0, -2, 1f))
                 })
-                addView(row().apply {
+                val stackedActions = large || windowDp < 850
+                addView((if (stackedActions) column() else row()).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    addView(homeConnectionSetupButton().apply {
+                    isBaselineAligned = false
+                    addView(homeButton(getString(R.string.connection_setup) + "  ›", false) {
+                        showConnectionDetails?.invoke(true)
+                    }.apply {
+                        tag = "start-details"
+                        if (setupError != null || HotspotBandGuard.needsHelp() && GwmMode.active(context)) {
+                            setTextColor(WARNING)
+                            text = getString(R.string.connection_setup) + "  •  ›"
+                        }
                         background = null
                         textSize = maxOf(18f, unit * 17f)
                         setPadding(0, 0, dp(10), 0)
-                    }, LinearLayout.LayoutParams(-2, -2))
-                    addView(View(context).apply { setBackgroundColor(TEXT) }, LinearLayout.LayoutParams(0, dp(1), 1f))
+                    }, if (!stackedActions && hasDirectHotspotShortcut) LinearLayout.LayoutParams(0, -2, .43f)
+                        else LinearLayout.LayoutParams(-2, -2))
+                    if (hasDirectHotspotShortcut) {
+                        addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings).apply {
+                            textSize = maxOf(16f, unit * 15f)
+                            setPaddingRelative(dp(6), dp(5), dp(6), dp(5))
+                        }, if (stackedActions) homeConnectionAction(6) else LinearLayout.LayoutParams(0, -2, .57f))
+                    } else if (!stackedActions) {
+                        addView(View(context).apply { setBackgroundColor(TEXT) }, LinearLayout.LayoutParams(0, dp(1), 1f))
+                    }
                 }, homeConnectionAction(10))
             }
-            addView(choices, homeConnectionAction(14).apply {
-                val inset = (dp(windowDp) * .38f).toInt() - gutter
-                if (direction == View.LAYOUT_DIRECTION_RTL) rightMargin = inset else leftMargin = inset
-            })
+            addView(choices, homeConnectionAction(8))
         }
-        content.addView(FrameLayout(this).apply {
+        val primary = object : FrameLayout(this) {
+            override fun onMeasure(w: Int, h: Int) {
+                val width = MeasureSpec.getSize(w)
+                val paper = getChildAt(0)
+                paper.layoutParams.width = (width * .36f).toInt()
+                val cards = hero.getChildAt(1)
+                val margins = cards.layoutParams as LinearLayout.LayoutParams
+                val inset = ((width * .38f).toInt() - gutter).coerceAtLeast(0)
+                if (direction == View.LAYOUT_DIRECTION_RTL) margins.rightMargin = inset else margins.leftMargin = inset
+                val header = content.getChildAt(0)
+                val available = (startViewportHeight - content.paddingTop - header.measuredHeight - dp(2)).coerceAtLeast(0)
+                if (minimumHeight != available) minimumHeight = available
+                super.onMeasure(w, h)
+            }
+        }.apply {
             layoutDirection = direction
-            addView(startPaper(), FrameLayout.LayoutParams((dp(windowDp) * .36f).toInt(), -1,
+            addView(startPaper(), FrameLayout.LayoutParams(0, -1,
                 if (direction == View.LAYOUT_DIRECTION_RTL) Gravity.RIGHT else Gravity.LEFT).apply {
                 topMargin = scaled(if (large) 65 else 57)
             })
@@ -1842,23 +1938,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 leftMargin = gutter
                 rightMargin = gutter
             })
-        }, homeConnectionAction().apply { leftMargin = -gutter; rightMargin = -gutter })
-        content.addView(View(this).apply { setBackgroundColor(BORDER) }, LinearLayout.LayoutParams(-1, dp(1)))
+        }
+        content.addView(primary, homeConnectionAction().apply { leftMargin = -gutter; rightMargin = -gutter })
         val secondaryScale = (unit / 1.35f).coerceIn(1f, 1.65f)
-        content.addView(row().apply {
+        val masthead = content.getChildAt(0) as LinearLayout
+        masthead.addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
             homeStatusDot = View(context).also { addView(it, LinearLayout.LayoutParams(dp(10), dp(10))) }
             homeCardTitle = label(getString(R.string.di_connect_home_title), (15 * secondaryScale).roundToInt(), MUTED, true)
             addView(homeCardTitle, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
             status = label(getString(R.string.ready_when_you_are), (18 * secondaryScale).roundToInt(), TEXT, true).apply { gravity = Gravity.END }
             addView(status, LinearLayout.LayoutParams(0, -2, 1f))
-        }, homeConnectionAction(14))
-        val hasDirectHotspotShortcut = GwmMode.active(this)
-        if (hasDirectHotspotShortcut) {
-            connectionCard.addView(homeButton(getString(R.string.open_car_hotspot_settings), false, ::openCarWifiSettings),
-                homeConnectionAction(CONTROL_GAP_DP))
-            appendHotspotBandCheck(connectionCard)
-        }
+        }, masthead.childCount - 1, LinearLayout.LayoutParams(0, -2, 3f).apply {
+            marginStart = dp(12)
+            marginEnd = dp(12)
+        })
+        connectionCard.addView(homeConnectionSetupButton(), homeConnectionAction())
+        if (hasDirectHotspotShortcut) appendHotspotBandCheck(connectionCard)
         setupError?.let { connectionCard.addView(label(it, 16, WARNING).apply { setPadding(0, dp(16), 0, 0) }) }
         stage.addView(connectionCard)
         stage.addView(label("Your drive. Connected.", 18, MUTED, true), homeConnectionAction(16))
@@ -1916,22 +2012,12 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val side = column()
         side.addView(panel)
         side.addView(vehicle, homeConnectionAction(CONTROL_GAP_DP))
-        val shortcuts = listOf(
-            homeButton(getString(R.string.settings), false) { page = "settings"; render() },
-            homeButton(getString(R.string.di_connect_themes), false) { page = "themes"; render() },
-            homeButton(getString(R.string.di_connect_restart), false) { confirmRestart() },
-        )
-        val stackShortcuts = resources.configuration.fontScale >= 1.3f
-        val shortcutGroup = if (stackShortcuts) column() else row().apply { isBaselineAligned = false }
-        shortcuts.forEachIndexed { index, action ->
-            shortcutGroup.addView(action, if (stackShortcuts) homeConnectionAction(if (index == 0) 0 else CONTROL_GAP_DP)
-                else LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) marginStart = dp(CONTROL_GAP_DP) })
-        }
-        side.addView(shortcutGroup, homeConnectionAction(14))
+        side.addView(homeButton(getString(R.string.di_connect_restart), false) { confirmRestart() }, homeConnectionAction(14))
         availableUpdate?.let { release ->
             val message = getString(R.string.update_available_home)
             val tint = { alpha: Int -> (WARNING and 0x00FFFFFF) or (alpha shl 24) }
-            side.addView(label(message, 14, WARNING, true).apply {
+            // Keep a single action in the shared header across both Connect views.
+            val update = label(message, (16 * secondaryScale).roundToInt(), WARNING, true).apply {
                 gravity = Gravity.CENTER
                 minHeight = dp(56)
                 setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -1945,7 +2031,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 )
                 foreground = focusRing(radiusDp = 16)
                 setOnClickListener { openAvailableUpdate(release) }
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            }
+            if (large || windowDp < 850) {
+                content.addView(update, content.indexOfChild(primary), homeConnectionAction(6))
+            } else {
+                masthead.addView(update, masthead.childCount - 1,
+                    LinearLayout.LayoutParams(dp(windowDp / 5), -2).apply { marginEnd = dp(12) })
+            }
         }
         side.addView(label(getString(R.string.home_public_preview, version()), 12, MUTED).apply {
             letterSpacing = .08f
@@ -1972,6 +2064,17 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         if (secondaryScale > 1f) scaleDetails(body)
         content.addView(body, homeConnectionAction(CONTROL_GAP_DP))
+        fun present(details: Boolean) {
+            connectionDetails = details
+            primary.visibility = if (details) View.GONE else View.VISIBLE
+            body.visibility = if (details) View.VISIBLE else View.GONE
+        }
+        present(connectionDetails)
+        showConnectionDetails = { details ->
+            present(details)
+            pendingScrollY = null
+            rootScroll?.scrollTo(0, 0)
+        }
     }
 
     private fun home(content: LinearLayout) {
@@ -7967,6 +8070,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             else -> getString(R.string.di_connect_home_title)
         }
         homeConnectionHint?.visibility = if (wired) View.GONE else View.VISIBLE
+        if (editorialStart) {
+            // Android Auto already reports its active state in the status field.
+            homeCardTitle?.visibility = if (aaConnected && !running) View.GONE else View.VISIBLE
+        }
         homeStatusDot?.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(if (active || aaConnected) READY
