@@ -136,6 +136,16 @@ class DiConnectHomeScreenshotsTest {
             val entry = Rect(0, 0, details.width, details.height)
             root.offsetDescendantRectToMyCoords(details, entry)
             assertTrue("setup $entry viewport ${scroll.height}", entry.bottom <= scroll.bottom)
+            val hotspot = button(R.string.open_car_hotspot_settings)
+            val shortcut = Rect(0, 0, hotspot.width, hotspot.height)
+            root.offsetDescendantRectToMyCoords(hotspot, shortcut)
+            assertTrue("hotspot $shortcut viewport ${scroll.height}", hotspot.isShown && scroll.scrollY == 0 &&
+                shortcut.top >= 0 && shortcut.bottom <= scroll.bottom && shortcut.right <= root.width &&
+                !Rect.intersects(shortcut, entry))
+            assertTrue(hotspot.performClick())
+            val intent = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+            assertTrue(intent.action in listOf("com.android.settings.WIFI_TETHER_SETTINGS", android.provider.Settings.ACTION_WIRELESS_SETTINGS))
+            assertTrue(details.isShown)
             val auto = button(R.string.di_connect_connect_android_auto)
             val apple = button(R.string.connect_phone)
             for (action in listOf(auto, apple)) {
@@ -246,9 +256,11 @@ class DiConnectHomeScreenshotsTest {
             val shortcuts = listOf(R.string.settings, R.string.di_connect_themes, R.string.di_connect_restart).map(::action)
             val hotspot = if (gwm) action(R.string.open_car_hotspot_settings) else null
             val bandCheck = if (gwm) action(R.string.settings_gwm_hotspot_5ghz_now) else null
-            hotspot?.let { assertTrue("Direct hotspot settings follows Connection setup", bounds(it).top >= bounds(setup).bottom) }
+            if (details == null) hotspot?.let {
+                assertTrue("Direct hotspot settings follows Connection setup", bounds(it).top >= bounds(setup).bottom)
+            }
             if (bandCheck != null && hotspot != null) {
-                assertTrue(bounds(bandCheck).top >= bounds(hotspot).bottom)
+                assertTrue(bounds(bandCheck).top >= bounds(if (details == null) hotspot else setup).bottom)
                 assertEquals(!bandChecking, bandCheck.isEnabled)
             } else {
                 assertTrue(descendants(root).filterIsInstance<TextView>()
