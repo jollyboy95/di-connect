@@ -1259,8 +1259,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             LinearLayout.LayoutParams(-2, if (compact) dp(44) else dp(52)))
         val headline = when {
             compact || settingsSearchExpanded -> 20
-            resources.configuration.screenWidthDp >= 1400 -> 54
-            isExpandedSettingsLayout -> 38
+            resources.configuration.screenWidthDp >= 1400 -> 34
+            isExpandedSettingsLayout -> 26
             else -> 28
         }
         val separateTitle = compact && !settingsSearchExpanded && resources.configuration.let {
@@ -1570,10 +1570,30 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         card.addView(label(getString(R.string.settings_accent), 17, TEXT, true).apply { setPadding(0, dp(14), 0, dp(4)) })
         card.addView(label(getString(R.string.settings_accent_description), 14, MUTED).apply { setPadding(0, 0, 0, dp(10)) })
         val current = DiConnectAccent.index(this)
-        card.addView(row().apply {
-            gravity = Gravity.CENTER_VERTICAL
+        // Flow the swatches using the actual panel width; never squeeze the tap targets.
+        card.addView(object : ViewGroup(this) {
+            private val pitch = dp(48) + 2 * dp(2)
+            private fun columns(width: Int) = (width / pitch).coerceAtLeast(1)
+
+            override fun onMeasure(w: Int, h: Int) {
+                val width = View.MeasureSpec.getSize(w)
+                val count = columns(width)
+                measureChildren(w, h)
+                setMeasuredDimension(width, ((childCount + count - 1) / count) * pitch)
+            }
+
+            override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+                val count = columns(width)
+                for (i in 0 until childCount) {
+                    val child = getChildAt(i)
+                    val start = (i % count) * pitch + dp(2)
+                    val x = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) width - start - child.measuredWidth else start
+                    val y = (i / count) * pitch + dp(2)
+                    child.layout(x, y, x + child.measuredWidth, y + child.measuredHeight)
+                }
+            }
+        }.apply {
             DiConnectAccent.CHOICES.forEachIndexed { i, choice ->
-                if (i > 0) addView(space(12), LinearLayout.LayoutParams(dp(12), 1))
                 addView(View(this@DiPlayActivity).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
@@ -1589,7 +1609,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                         checkForAppearanceChange()
                         render()
                     }
-                }, LinearLayout.LayoutParams(dp(52), dp(52)))
+                }, ViewGroup.LayoutParams(dp(48), dp(48)))
             }
         })
     }
@@ -2332,11 +2352,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun cockpitTone(base: Int, tint: Int, amount: Float): Int =
         androidx.core.graphics.ColorUtils.blendARGB(base, tint, amount)
 
-    private fun settingsPanelRadius() = layoutCornerRadius() / 3f
+    private fun settingsPanelRadius() = dp(3).toFloat()
 
     private fun settingsPanel(highlighted: Boolean = false) = GradientDrawable().apply {
         val accent = editorialGalleryAccent()
-        setColor(if (highlighted) cockpitTone(galleryBase(), accent, .12f) else galleryBase())
+        setColor(if (highlighted) cockpitTone(galleryBase(), accent, .09f) else galleryBase())
         cornerRadius = settingsPanelRadius()
         setStroke(dp(1), if (highlighted) accent else BORDER)
     }
@@ -2345,8 +2365,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun expandedSettingsShell(header: View, categoryScroll: ScrollView): LinearLayout = column().apply {
         background = cockpitBackdrop()
         categoryScroll.background = null
-        val gap = if (resources.configuration.screenHeightDp < 600) 10 else 18
-        setPadding(dp(24), dp(gap), dp(24), 0)
+        val gap = if (resources.configuration.screenHeightDp < 600) 6 else 12
+        setPadding(dp(16), dp(gap), dp(16), 0)
         addView(header)
         addView(View(context).apply { setBackgroundColor(editorialGalleryAccent()) },
             LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(gap); bottomMargin = dp(gap) })
@@ -2361,17 +2381,19 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             settingsRailScroll = this
         },
             LinearLayout.LayoutParams(dp(SettingsLayoutPolicy.railWidthDp(resources.configuration.fontScale)), -2))
-        split.addView(space(24), LinearLayout.LayoutParams(dp(24), 1))
+        split.addView(View(this@DiPlayActivity).apply { setBackgroundColor(BORDER) },
+            LinearLayout.LayoutParams(dp(1), -1).apply { marginStart = dp(6); marginEnd = dp(14) })
         split.addView(categoryScroll, LinearLayout.LayoutParams(0, -1, 1f))
         addView(split, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
     private fun settingsRail(): LinearLayout = column().apply {
-        background = settingsPanel()
-        setPadding(dp(12), dp(12), dp(12), dp(12))
+        setPaddingRelative(0, 0, dp(6), 0)
         SettingsCategory.entries.forEach { category ->
             addView(settingsRailDestination(category), LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = if (category == SettingsCategory.entries.last()) 0 else dp(8)
+                // Break the index into connection, vehicle, personalisation and support groups.
+                if (category in setOf(SettingsCategory.OVERVIEW, SettingsCategory.AUDIO,
+                        SettingsCategory.VEHICLE, SettingsCategory.LANGUAGE)) bottomMargin = dp(10)
             })
         }
     }
@@ -2380,10 +2402,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val selected = settingsCategory == category
         val title = settingsCategoryTitle(category)
         val fill = if (DiConnectAccent.index(this) == 0) Color.rgb(38, 69, 246) else DiConnectAccent.fill(this)
-        val ink = if (selected) Color.WHITE else TEXT
+        val ink = if (selected && !appNight) fill else TEXT
         return row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(52)
+            minimumHeight = dp(48)
             isClickable = true
             isFocusable = true
             isSelected = selected
@@ -2391,23 +2413,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             contentDescription = getString(R.string.settings_open_category, title)
             background = android.graphics.drawable.RippleDrawable(
                 ColorStateList.valueOf(RIPPLE),
-                ColorDrawable(if (selected) fill else Color.TRANSPARENT),
+                ColorDrawable(if (selected) cockpitTone(galleryBase(), fill, .20f) else Color.TRANSPARENT),
                 null,
             )
-            setPadding(dp(8), 0, dp(12), 0)
+            setPaddingRelative(0, 0, dp(6), 0)
             addView(View(this@DiPlayActivity).apply {
                 background = GradientDrawable().apply {
-                    setColor(if (selected) Color.WHITE else Color.TRANSPARENT)
+                    setColor(if (selected) editorialGalleryAccent() else Color.TRANSPARENT)
                     cornerRadius = dp(2).toFloat()
                 }
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(4), dp(34)).apply { marginEnd = dp(10) })
+            }, LinearLayout.LayoutParams(dp(3), dp(28)).apply { marginEnd = dp(10) })
             addView(ImageView(this@DiPlayActivity).apply {
                 setImageResource(settingsCategoryIcon(category))
-                imageTintList = ColorStateList.valueOf(ink)
+                imageTintList = ColorStateList.valueOf(if (selected) ACCENT else MUTED)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(12) })
-            addView(label(title, 16, ink, true,
+            }, LinearLayout.LayoutParams(dp(21), dp(21)).apply { marginEnd = dp(12) })
+            addView(label(title, 16, ink, selected,
                 centreGlyphs = usesChineseGlyphAlignment(resources.configuration.locales[0].language, title)),
                 LinearLayout.LayoutParams(0, -2, 1f))
             setOnClickListener {
@@ -2511,9 +2533,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             SettingsCategory.ADVANCED to R.string.settings_advanced_subtitle,
         )
         val categoryGap = dp(SETTINGS_BLOCK_GAP_DP)
-        val twoColumns = isExpandedSettingsLayout && resources.configuration.let {
-            SettingsLayoutPolicy.overviewHasTwoColumns(it.screenWidthDp, it.fontScale)
-        }
+        val twoColumns = pairedSettings
         if (twoColumns) {
             val columns = row().apply { gravity = Gravity.TOP }
             val setup = column()
@@ -2630,7 +2650,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         val warning = category == SettingsCategory.ADVANCED
         val tint = if (warning) WARNING else ACCENT
         background = settingsPanel()
-        setPadding(dp(24), dp(10), dp(24), dp(10))
+        setPadding(dp(12), dp(10), dp(12), dp(10))
         isClickable = true
         isFocusable = true
         foreground = android.graphics.drawable.LayerDrawable(arrayOf(
@@ -2639,8 +2659,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         contentDescription = getString(R.string.settings_open_category, settingsCategoryTitle(category))
         addView(row().apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(DiConnectStyle.iconTile(this@DiPlayActivity, settingsCategoryIcon(category),
-                tint, dp(46)), LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(18) })
+            addView(ImageView(context).apply {
+                setImageResource(settingsCategoryIcon(category))
+                imageTintList = ColorStateList.valueOf(tint)
+            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(12) })
             addView(column().apply {
                 addView(label(settingsCategoryTitle(category), 19, if (warning) WARNING else TEXT, true).apply {
                     typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
@@ -2657,28 +2679,49 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         setOnClickListener { openSettingsCategory(category) }
     }
 
+    // Reserve room for two readable panels after the rail and page gutters.
+    private val pairedSettings: Boolean
+        get() = page == "settings" && isExpandedSettingsLayout && resources.configuration.let {
+            it.screenWidthDp - SettingsLayoutPolicy.railWidthDp(it.fontScale) - 68 >= 640 * it.fontScale.coerceAtLeast(1f)
+        }
+
     private fun settingsPageTitle(content: LinearLayout, title: String, subtitle: String) {
-        val narrow = resources.configuration.let { it.screenWidthDp < 480 || it.fontScale > 1.25f }
-        val spacious = !narrow && resources.configuration.screenWidthDp >= 1400
-        val size = dp(if (narrow) 42 else if (spacious) 100 else 72)
-        content.addView(row().apply {
-            layoutDirection = resources.configuration.layoutDirection
-            gravity = Gravity.CENTER_VERTICAL
-            addView(connectFold(), LinearLayout.LayoutParams(size, size).apply {
-                marginEnd = dp(SETTINGS_BLOCK_GAP_DP)
-            })
-            addView(label(title, if (narrow) 25 else if (spacious) 56 else 40, TEXT, true).apply {
-                typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                setAllCaps(true)
-                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-        })
-        content.addView(label(subtitle, 16, TEXT).apply { setPadding(0, dp(6), 0, dp(SETTINGS_BLOCK_GAP_DP)) })
+        val wide = pairedSettings
+        val heading = label(title, if (wide) 23 else 22, TEXT, true).apply {
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+        }
+        val summary = label(subtitle, 15, MUTED)
+        val line = if (wide) row().apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false } else column()
+        if (wide) {
+            line.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+            summary.gravity = Gravity.END
+            line.addView(summary, LinearLayout.LayoutParams(0, -2, 1.7f).apply { marginStart = dp(12) })
+        } else {
+            line.addView(heading)
+            line.addView(summary)
+        }
+        content.addView(line, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
     private fun connectionSettings(content: LinearLayout) {
         settingsPageTitle(content, getString(R.string.connection), getString(R.string.settings_connection_summary))
-        renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.CONNECTION))
+        val sections = SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.CONNECTION)
+        if (!pairedSettings) return renderSections(content, sections)
+        // Build once, in the usual order. Let the two stacks flow without matching
+        // heights: an expanded authentication section must not push Auto controls down.
+        val cards = column()
+        renderSections(cards, sections)
+        val first = column()
+        val second = column()
+        var left = true
+        while (cards.childCount > 0) {
+            val panel = cards.getChildAt(0)
+            cards.removeViewAt(0)
+            (if (left) first else second).addView(panel)
+            left = !left
+        }
+        content.addView(settingsColumns(first, second))
     }
 
     private fun displaySettings(content: LinearLayout) {
@@ -3128,8 +3171,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 card.addView(label(getString(R.string.settings_auth_import_description), 14, MUTED).apply { setPadding(0, dp(10), 0, 0) })
             }
         }
-        filteredSection(content, SettingsSection.DIAGNOSTICS,
-            getString(R.string.diagnostics), R.drawable.ic_dp_diagnostics) { card ->
+        pairedSection(content, SettingsSection.DIAGNOSTICS,
+            getString(R.string.diagnostics), R.drawable.ic_dp_diagnostics) { card, storage ->
             exportButton = button(if (exportInProgress) getString(R.string.saving_report) else getString(R.string.save_diagnostic_report), false) {
                 saveReportToDownloads()
             }.apply { isEnabled = !exportInProgress }
@@ -3147,11 +3190,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             card.addView(button(getString(R.string.haval_connection_report), false) {
                 showHavalConnectionReport()
             }, matchButton(10, 60))
-            card.addView(button(getString(R.string.choose_save_location), false) { chooseReportDestination() }, matchButton(10, 60))
-            card.addView(button(getString(R.string.settings_report_on_phone), false) { openBackup(SettingsCategory.DIAGNOSTICS) }, matchButton(10, 60))
+            storage.addView(button(getString(R.string.choose_save_location), false) { chooseReportDestination() }, matchButton(10, 60))
+            storage.addView(button(getString(R.string.settings_report_on_phone), false) { openBackup(SettingsCategory.DIAGNOSTICS) }, matchButton(10, 60))
             val destination = getString(R.string.reports_save_to_downloads_diplay)
-            card.addView(label(destination + getString(R.string.nothing_is_sent_automatically_protocol_payloads_and_creden), 14, MUTED).apply { setPadding(0, dp(12), 0, 0) })
-            toggle(card, getString(R.string.settings_fps_counter), getString(R.string.settings_fps_counter_description),
+            storage.addView(label(destination + getString(R.string.nothing_is_sent_automatically_protocol_payloads_and_creden), 14, MUTED).apply { setPadding(0, dp(12), 0, 0) })
+            toggle(storage, getString(R.string.settings_fps_counter), getString(R.string.settings_fps_counter_description),
                 AirPlayPersistence.loadFpsCounter(this)) { AirPlayPersistence.saveFpsCounter(this, it) }
         }
         filteredSection(content, SettingsSection.AUTOMATIC_CONNECTION,
@@ -3230,8 +3273,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             card.addView(label(getString(R.string.settings_usb_charging_description), 14, MUTED))
         }
         if (settingsSectionFilter?.contains(SettingsSection.BYD_ADB) != false) bydAdbSettings(content)
-        filteredSection(content, SettingsSection.DISPLAY_AND_PERFORMANCE,
-            getString(R.string.display_and_performance), R.drawable.ic_dp_display) { card ->
+        pairedSection(content, SettingsSection.DISPLAY_AND_PERFORMANCE,
+            getString(R.string.display_and_performance), R.drawable.ic_dp_display) { card, layout ->
             val nightModes = CarPlayNightMode.entries
             val nightMode = AirPlayPersistence.loadCarPlayNightMode(this)
             val ambientControls = column().apply {
@@ -3284,23 +3327,23 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 save = { AirPlayPersistence.saveDisplayScalePercent(this, it) },
             )
             frameRateControl(card)
-            carPlayDockControl(card)
+            carPlayDockControl(layout)
             addSystemBarControls(
                 hideTopBar = AirPlayPersistence.loadHideTopBar(this),
                 hideBottomBar = AirPlayPersistence.loadHideBottomBar(this),
                 onHideTopBarChanged = { AirPlayPersistence.saveHideTopBar(this, it); applyFullscreenMode() },
                 onHideBottomBarChanged = { AirPlayPersistence.saveHideBottomBar(this, it); applyFullscreenMode() },
             ) { label, checked, onChanged ->
-                toggle(card, getString(label), getString(R.string.hide_the_car_s_system_bars_while_carplay_is_open), checked, save = onChanged)
+                toggle(layout, getString(label), getString(R.string.hide_the_car_s_system_bars_while_carplay_is_open), checked, save = onChanged)
             }
-            toggle(card, getString(R.string.adapt_pip_resolution), getString(R.string.adapt_pip_resolution_description), AirPlayPersistence.loadAdaptPipResolution(this)) {
+            toggle(layout, getString(R.string.adapt_pip_resolution), getString(R.string.adapt_pip_resolution_description), AirPlayPersistence.loadAdaptPipResolution(this)) {
                 AirPlayPersistence.saveAdaptPipResolution(this, it)
             }
-            card.addView(button("${getString(R.string.settings_interface_size)} · ${InterfaceSize.displayName(this, InterfaceSize.preference(this))}", false) {
+            layout.addView(button("${getString(R.string.settings_interface_size)} · ${InterfaceSize.displayName(this, InterfaceSize.preference(this))}", false) {
                 InterfaceSize.showPicker(this)
             }, matchButton(12, 60))
-            card.addView(label(getString(R.string.settings_interface_size_hint), 14, MUTED))
-            if (!isNaturallyExpandedSettingsLayout) toggle(card, getString(R.string.settings_force_full_settings),
+            layout.addView(label(getString(R.string.settings_interface_size_hint), 14, MUTED))
+            if (!isNaturallyExpandedSettingsLayout) toggle(layout, getString(R.string.settings_force_full_settings),
                 getString(R.string.settings_force_full_settings_hint), SettingsLayoutPreferences.forceFull(this)) {
                 SettingsLayoutPreferences.saveForceFull(this, it)
                 render()
@@ -3435,8 +3478,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         filteredSection(content, SettingsSection.CAR_BUTTON,
             getString(R.string.car_button_in_carplay), R.drawable.ic_dp_car) { card -> carButtonCard = card; carButtonControls(card) }
-        filteredSection(content, SettingsSection.AUDIO_ROUTING,
-            getString(R.string.audio_routing), R.drawable.ic_dp_audio) { card ->
+        pairedSection(content, SettingsSection.AUDIO_ROUTING,
+            getString(R.string.audio_routing), R.drawable.ic_dp_audio) { card, playback ->
             mediaChannelControl(card)
             navigationChannelControl(card)
             val gainSlider = overlaySliderRow(
@@ -3459,9 +3502,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             card.addView(label(getString(R.string.settings_navigation_attenuation_description), 14, MUTED).apply {
                 setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             })
-            musicBufferChoice(card, wireless = true)
-            musicBufferChoice(card, wireless = false)
-            toggle(card, getString(R.string.settings_call_speakerphone), getString(R.string.settings_call_speakerphone_description),
+            musicBufferChoice(playback, wireless = true)
+            musicBufferChoice(playback, wireless = false)
+            toggle(playback, getString(R.string.settings_call_speakerphone), getString(R.string.settings_call_speakerphone_description),
                 AirPlayPersistence.loadCallSpeakerphone(this)) { AirPlayPersistence.saveCallSpeakerphone(this, it) }
         }
         filteredSection(content, SettingsSection.NAVIGATION_WHEEL,
@@ -3523,8 +3566,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         filteredSection(content, SettingsSection.CLIMATE_LIVE,
             getString(R.string.settings_climate_live), R.drawable.ic_dc_fan) { card -> climateLive(card) }
-        filteredSection(content, SettingsSection.APPEARANCE,
-            getString(R.string.settings_appearance), R.drawable.ic_dp_night) { card ->
+        pairedSection(content, SettingsSection.APPEARANCE,
+            getString(R.string.settings_appearance), R.drawable.ic_dp_night) { card, homeOptions ->
             val appearances = AppAppearance.entries
             choice(
                 card,
@@ -3543,22 +3586,22 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             }
             card.addView(label(getString(R.string.settings_app_appearance_description), 14, MUTED))
             accentPicker(card)
-            card.addView(label(getString(R.string.settings_home_preview_description), 14, MUTED).apply { setPadding(0, dp(14), 0, 0) })
-            card.addView(button(getString(R.string.settings_home_preview), false) {
+            homeOptions.addView(label(getString(R.string.settings_home_preview_description), 14, MUTED).apply { setPadding(0, dp(14), 0, 0) })
+            homeOptions.addView(button(getString(R.string.settings_home_preview), false) {
                 startActivity(android.content.Intent(this, HomeDashboardActivity::class.java))
             }, matchButton(CONTROL_GAP_DP, 52))
             choice(
-                card,
+                homeOptions,
                 getString(R.string.settings_home_theme),
                 listOf(getString(R.string.settings_home_theme_night), getString(R.string.settings_home_theme_headlights)),
                 if (HomeTheme.followsHeadlights(this)) 1 else 0,
                 reconnects = false,
             ) { index -> HomeTheme.saveFollowsHeadlights(this, index == 1) }
-            card.addView(label(getString(R.string.settings_home_theme_description), 14, MUTED))
-            card.addView(label(getString(R.string.settings_home_default_app_description), 14, MUTED).apply {
+            homeOptions.addView(label(getString(R.string.settings_home_theme_description), 14, MUTED))
+            homeOptions.addView(label(getString(R.string.settings_home_default_app_description), 14, MUTED).apply {
                 setPadding(0, dp(SETTINGS_BLOCK_GAP_DP), 0, 0)
             })
-            card.addView(button(getString(R.string.settings_home_default_app), false) {
+            homeOptions.addView(button(getString(R.string.settings_home_default_app), false) {
                 if (!HomeDashboardActivity.openDefaultHomePicker(this)) {
                     runCatching { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
                 }
@@ -7048,6 +7091,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         card.removeViews(1, card.childCount - 1)
         carButtonControls(card)
         normalizeSpacing(card)
+        if (pairedSettings || resources.configuration.fontScale > 1.1f) fitSettingsLabels(card)
     }
 
     private fun carPlaySizeControl(parent: LinearLayout) {
@@ -8514,7 +8558,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
     private fun fitSettingsLabels(card: LinearLayout) {
         for (index in 0 until card.childCount) {
             val button = card.getChildAt(index) as? SettingButton ?: continue
-            button.minHeight = dp(CONTROL_HEIGHT_DP)
+            button.minHeight = dp(if (pairedSettings) 48 else CONTROL_HEIGHT_DP)
+            button.minimumHeight = button.minHeight
             button.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
         }
     }
@@ -8532,20 +8577,32 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     private fun section(parent: LinearLayout, title: String, icon: Int? = null, build: (LinearLayout) -> Unit) {
         searchIndexSink?.add(title)
+        val editorial = page == "settings"
         val card = card()
-        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(16)) }
+        if (editorial) {
+            card.background = settingsPanel()
+            card.setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val heading = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(if (editorial) 8 else 16)) }
         if (icon != null) heading.addView(ImageView(this).apply {
             setImageResource(icon); imageTintList = ColorStateList.valueOf(ACCENT)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
-        heading.addView(label(title, 22, TEXT, true,
+        heading.addView(label(title, if (editorial) 18 else 22, TEXT, true,
             centreGlyphs = icon != null && usesChineseGlyphAlignment(resources.configuration.locales[0].language, title)),
             LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(heading)
+        if (editorial) {
+            heading.foreground = android.graphics.drawable.LayerDrawable(arrayOf(ColorDrawable(BORDER))).apply {
+                setLayerHeight(0, dp(1))
+                setLayerGravity(0, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+            }
+        }
+        card.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { if (editorial) bottomMargin = dp(8) })
         build(card)
         if (page == "settings") {
             normalizeSpacing(card)
-            if (settingsCategory == SettingsCategory.LANGUAGE) fitSettingsLabels(card)
+            if (settingsCategory == SettingsCategory.LANGUAGE || pairedSettings ||
+                resources.configuration.fontScale > 1.1f) fitSettingsLabels(card)
         }
         parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(SETTINGS_BLOCK_GAP_DP) })
     }
@@ -8572,6 +8629,31 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         parent.addView(dependent)
     }
 
+
+    private fun settingsColumns(first: LinearLayout, second: LinearLayout) = row().apply {
+        isBaselineAligned = false
+        gravity = Gravity.TOP
+        addView(first, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(second, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(14) })
+    }
+
+    /** The same builder and callbacks feed both layouts. A narrow page uses one parent. */
+    private fun pairedSection(parent: LinearLayout, key: SettingsSection, title: String, icon: Int,
+                              build: (LinearLayout, LinearLayout) -> Unit) {
+        filteredSection(parent, key, title, icon) { panel ->
+            if (!pairedSettings) build(panel, panel)
+            else {
+                val first = column()
+                val second = column()
+                build(first, second)
+                for (group in listOf(first, second)) {
+                    normalizeSpacing(group)
+                    fitSettingsLabels(group)
+                }
+                panel.addView(settingsColumns(first, second))
+            }
+        }
+    }
 
     private fun filteredSection(
         parent: LinearLayout,
@@ -8922,6 +9004,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         includeFontPadding = false
         setTextColor(TEXT)
         if (page == "settings") {
+            settingRow = true
             // The label is static. Keep the text layout inside its measured button.
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -8974,7 +9057,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         searchIndexSink?.add(title.substringBefore(VALUE_SEPARATOR))
         setOnClickListener { click() }
         doOnLayout {
-            val shape = buttonShape(if (primary) primaryFill() else BUTTON, if (primary) ACCENT else BORDER, height)
+            val shape = if (settingRow) GradientDrawable().apply {
+                setColor(if (primary) primaryFill() else cockpitTone(galleryBase(), TEXT, .055f))
+                cornerRadius = settingsPanelRadius()
+            } else buttonShape(if (primary) primaryFill() else BUTTON, if (primary) ACCENT else BORDER, height)
             background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(RIPPLE), shape, null)
             foreground = focusRing((shape.cornerRadius / resources.displayMetrics.density).roundToInt())
         }
@@ -9013,6 +9099,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         private val accent: Int,
     ) : Button(context) {
         var action = false
+        var settingRow = false
         var contentOffsetY = 0f
         var alignVisibleGlyphs = true
         private val glyphBounds = android.graphics.Rect()
@@ -9108,6 +9195,11 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             val lp = child.layoutParams as? LinearLayout.LayoutParams ?: continue
             when {
                 child is Button -> {
+                    if (page == "settings" && child is SettingButton) {
+                        child.settingRow = true
+                        child.setPaddingRelative(dp(12), dp(5), dp(12), dp(5))
+                        child.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    }
                     lp.height = dp(CONTROL_HEIGHT_DP); lp.topMargin = 0
                     lp.bottomMargin = dp(if (isNote(next)) NOTE_ATTACH_GAP_DP else CONTROL_GAP_DP)
                 }

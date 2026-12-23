@@ -203,6 +203,48 @@ class EditorialSettingsScreenshotsTest {
                 } finally { bitmap.recycle() }
                 activity.onBackPressedDispatcher.onBackPressed()
                 snapshot("search-closed")
+                // Follow the same rail actions as a driver, without invoking any device controls.
+                for (category in listOf(SettingsCategory.CONNECTION, SettingsCategory.DISPLAY,
+                    SettingsCategory.AUDIO, SettingsCategory.APPEARANCE, SettingsCategory.DIAGNOSTICS)) {
+                    val rail = ReflectionHelpers.getField<ScrollView>(activity, "settingsRailScroll")
+                    val list = (rail.getChildAt(0) as ViewGroup).getChildAt(0) as ViewGroup
+                    val item = list.getChildAt(category.ordinal)
+                    rail.scrollTo(0, item.top)
+                    assertTrue(item.performClick())
+                    assertEquals(category, ReflectionHelpers.getField<SettingsCategory>(activity, "settingsCategory"))
+                    val key = category.name.lowercase(java.util.Locale.ROOT)
+                    snapshot(key)
+                    val pane = ReflectionHelpers.getField<ScrollView>(activity, "rootScroll")
+                    if (category == SettingsCategory.CONNECTION) {
+                        fun actionBounds(id: Int): Rect {
+                            val control = descendants(pane).filterIsInstance<android.widget.Button>()
+                                .single { it.text.toString() == activity.getString(id) }
+                            val bounds = Rect(0, 0, control.width, control.height)
+                            pane.offsetDescendantRectToMyCoords(control, bounds)
+                            assertTrue("$name $key ${control.text}: $bounds / ${pane.height}",
+                                bounds.top >= 0 && bounds.bottom <= pane.height && bounds.height() >= 48 * density)
+                            return bounds
+                        }
+                        val autoPanel = actionBounds(R.string.settings_di_connect_aa_advanced)
+                        val setupPanel = actionBounds(R.string.open_connection_setup)
+                        assertTrue(autoPanel.right < setupPanel.left)
+                    }
+                    if (category == SettingsCategory.APPEARANCE) {
+                        for (index in DiConnectAccent.CHOICES.indices) {
+                            val swatch = descendants(pane).single {
+                                it.contentDescription == "${activity.getString(R.string.settings_accent)} ${index + 1}"
+                            }
+                            val bounds = Rect(0, 0, swatch.width, swatch.height)
+                            pane.offsetDescendantRectToMyCoords(swatch, bounds)
+                            assertTrue(bounds.left >= 0 && bounds.right <= pane.width &&
+                                bounds.width() >= 48 * density && bounds.height() >= 48 * density)
+                        }
+                    }
+                    val contents = pane.getChildAt(0)
+                    pane.scrollTo(0, contents.height)
+                    assertTrue(contents.bottom - pane.scrollY <= pane.height)
+                    if (pane.scrollY > 0) snapshot("$key-end")
+                }
             }
             activity.onBackPressedDispatcher.onBackPressed()
             val expanded = SettingsLayoutPolicy.isExpanded(config.screenWidthDp, config.screenHeightDp, config.fontScale)
