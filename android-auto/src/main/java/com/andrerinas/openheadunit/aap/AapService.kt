@@ -535,6 +535,18 @@ class AapService : Service(), UsbReceiver.Listener {
      * paused or silent phone is never sent a stray key.
      */
     private val centreMediaPause = H7CentreMediaPause()
+    @Volatile private var vehicleStandby: Boolean? = null
+    private val standbyMonitor by lazy {
+        com.andrerinas.openheadunit.gwm.GwmStandbyMonitor(this, serviceScope) { standby ->
+            vehicleStandby = standby
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                com.andrerinas.openheadunit.gwm.GwmOutputs.setVehicleStandby(standby)
+            }
+            if (centreMediaPause.onDisplay(standby, commManager.isConnected)) requestCentreMediaPause()
+            AppLog.i("Haval: infotainment standby=$standby")
+        }
+    }
+
     private var centreDisplayManager: DisplayManager? = null
     private val centreDisplayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = onDisplayChanged(displayId)
@@ -542,6 +554,12 @@ class AapService : Service(), UsbReceiver.Listener {
         override fun onDisplayChanged(displayId: Int) {
             if (displayId == Display.DEFAULT_DISPLAY) recordCentreDisplayState()
         }
+    }
+
+    private fun stopStandbyMonitor() {
+        if (!com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay) return
+        standbyMonitor.stop()
+        vehicleStandby = null
     }
 
     private fun registerCentreDisplayObserver() {
@@ -575,7 +593,7 @@ class AapService : Service(), UsbReceiver.Listener {
             com.andrerinas.openheadunit.gwm.GwmOutputs.onCentreDisplayChanged(observed)
         }
         if (com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay &&
-            centreMediaPause.onDisplay(observed == Display.STATE_OFF, commManager.isConnected)) {
+            centreMediaPause.onDisplay(vehicleStandby ?: (observed == Display.STATE_OFF), commManager.isConnected)) {
             requestCentreMediaPause()
         }
     }
@@ -589,7 +607,8 @@ class AapService : Service(), UsbReceiver.Listener {
 
     private fun requestCentreMediaPause() {
         if (isDestroying || !commManager.isConnected) return
-        val stillOff = runCatching {
+        val standby = vehicleStandby
+        val stillOff = standby ?: runCatching {
             centreDisplayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.state == Display.STATE_OFF
         }.getOrDefault(false)
         if (!stillOff) {
@@ -597,8 +616,9 @@ class AapService : Service(), UsbReceiver.Listener {
             return
         }
         recordExitAudio(AaExitAudioEvidence.Event.PAUSE_REQUESTED)
-        commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, true, null, "centre-display-off")
-        commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, false, null, "centre-display-off")
+        val source = if (standby == true) "haval-standby" else "centre-display-off"
+        commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, true, null, source)
+        commManager.sendKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, false, null, source)
     }
 
     private fun pausePhoneMusicForScreenOff() {
@@ -973,6 +993,7 @@ class AapService : Service(), UsbReceiver.Listener {
                         launchAapProjectionActivity()
                     }
                     is CommManager.ConnectionState.TransportStarted -> {
+                        if (com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay) standbyMonitor.start()
                         hasEverConnected = true
                         accessoryHandshakeFailures = 0
                         sendBroadcast(Intent(ACTION_REQUEST_NIGHT_MODE_UPDATE).apply {
@@ -1289,6 +1310,7 @@ class AapService : Service(), UsbReceiver.Listener {
      * 4. Scheduling a reconnect attempt if applicable (see [scheduleReconnectIfNeeded])
      */
     private fun onDisconnected(state: CommManager.ConnectionState.Disconnected) {
+        stopStandbyMonitor()
         centreMediaPause.resetSession()
         recordExitAudio(AaExitAudioEvidence.Event.SESSION_END)
         com.andrerinas.openheadunit.hud.BydNavigationOutputs.stop()
@@ -1932,6 +1954,7 @@ class AapService : Service(), UsbReceiver.Listener {
         com.andrerinas.openheadunit.hud.BydNavigationOutputs.stop()
         AppLog.i("AapService destroying... (wakeLock held=${bootWakeLock?.isHeld == true})")
         isDestroying = true
+        stopStandbyMonitor()
         mediaMetadataDecodeJob?.cancel()
         cachedAaAlbumArtBitmap = null
         mediaNotification.cancel()
@@ -2036,6 +2059,7 @@ class AapService : Service(), UsbReceiver.Listener {
                 setPackage(packageName)
             })
             isDestroying = true
+        stopStandbyMonitor()
             if (commManager.isConnected) commManager.disconnect(sendByeBye = true)
             stopForeground(true)
             stopSelf()

@@ -55,6 +55,7 @@ internal object GwmOutputs {
     private var appContext: Context? = null
     private var running = false
     private var clusterHiddenByCentreDisplay = false
+    private var vehicleInStandby = false
 
     private var clusterManager: WindowManager? = null
     private var clusterRoot: View? = null
@@ -133,7 +134,19 @@ internal object GwmOutputs {
     fun onCentreDisplayChanged(state: Int?) {
         val wasHidden = clusterHiddenByCentreDisplay
         updateCentreVisibility(state)
-        if (!running || wasHidden == clusterHiddenByCentreDisplay) return
+        if (wasHidden == clusterHiddenByCentreDisplay) return
+        reconcileRunningCluster()
+    }
+
+    /** A vehicle standby transition only changes ownership of the Android Auto cluster window. */
+    fun setVehicleStandby(standby: Boolean) {
+        if (vehicleInStandby == standby) return
+        vehicleInStandby = standby
+        reconcileRunningCluster()
+    }
+
+    private fun reconcileRunningCluster() {
+        if (!running) return
         val app = appContext ?: return
         reconcileCluster(app, GwmSettings(app))
         updateGuidanceTick()
@@ -155,6 +168,10 @@ internal object GwmOutputs {
             !GwmMode.clusterRoute(app) -> {
                 hideCluster("cluster output is off")
                 clusterStatus = "Off: turn on \"Cluster map on display ${gwm.clusterDisplayId}\" and reconnect."
+            }
+            vehicleInStandby -> {
+                hideCluster("vehicle entered standby")
+                clusterStatus = "Hidden while the vehicle is in standby."
             }
             clusterHiddenByCentreDisplay -> {
                 hideCluster("centre display is off")
