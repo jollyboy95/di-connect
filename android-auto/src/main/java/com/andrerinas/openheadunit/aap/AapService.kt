@@ -393,7 +393,7 @@ class AapService : Service(), UsbReceiver.Listener {
         mediaSessionIsPlaying = isPlayingFromStatus
         // Use only explicit phone media state; focus, game PCM and the absence of a packet
         // are not evidence of a pausable media session.
-        if (com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay &&
+        if (monitorsHavalStandby &&
             status.hasState() &&
             centreMediaPause.onPlayback(isPlayingFromStatus, commManager.isConnected)) {
             requestCentreMediaPause()
@@ -535,6 +535,11 @@ class AapService : Service(), UsbReceiver.Listener {
      * paused or silent phone is never sent a stray key.
      */
     private val centreMediaPause = H7CentreMediaPause()
+    private val monitorsHavalStandby: Boolean
+        get() = com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay ||
+            (Build.MANUFACTURER.equals("GWM", ignoreCase = true) &&
+                Build.MODEL.equals("HAVAL", ignoreCase = true) && Build.DEVICE == "sa8155_v35_b16ovs")
+
     @Volatile private var vehicleStandby: Boolean? = null
     private val standbyMonitor by lazy {
         com.andrerinas.openheadunit.gwm.GwmStandbyMonitor(this, serviceScope) { standby ->
@@ -557,7 +562,7 @@ class AapService : Service(), UsbReceiver.Listener {
     }
 
     private fun stopStandbyMonitor() {
-        if (!com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay) return
+        if (!monitorsHavalStandby) return
         standbyMonitor.stop()
         vehicleStandby = null
     }
@@ -671,7 +676,7 @@ class AapService : Service(), UsbReceiver.Listener {
                     AppLog.i("WakeDetect: SCREEN_OFF")
                     // On the identified H7 only the centre display's own reported OFF
                     // counts. Other head units keep their prior broadcast behaviour.
-                    if (com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay) {
+                    if (vehicleStandby != null || com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay) {
                         recordCentreDisplayState()
                     } else {
                         pausePhoneMusicForScreenOff()
@@ -993,7 +998,7 @@ class AapService : Service(), UsbReceiver.Listener {
                         launchAapProjectionActivity()
                     }
                     is CommManager.ConnectionState.TransportStarted -> {
-                        if (com.andrerinas.openheadunit.DiConnectViews.clusterFollowsCentreDisplay) standbyMonitor.start()
+                        if (monitorsHavalStandby) standbyMonitor.start()
                         hasEverConnected = true
                         accessoryHandshakeFailures = 0
                         sendBroadcast(Intent(ACTION_REQUEST_NIGHT_MODE_UPDATE).apply {
@@ -2059,7 +2064,7 @@ class AapService : Service(), UsbReceiver.Listener {
                 setPackage(packageName)
             })
             isDestroying = true
-        stopStandbyMonitor()
+            stopStandbyMonitor()
             if (commManager.isConnected) commManager.disconnect(sendByeBye = true)
             stopForeground(true)
             stopSelf()
