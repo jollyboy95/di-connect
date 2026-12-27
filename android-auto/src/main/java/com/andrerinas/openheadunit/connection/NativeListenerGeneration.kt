@@ -11,6 +11,14 @@ internal class NativeListenerGeneration {
         private set
     private val tickets = mutableSetOf<Ticket>()
 
+    fun discover(register: () -> Unit) {
+        try {
+            register()
+        } finally {
+            discovered()
+        }
+    }
+
     @Synchronized fun discovered() { discovering = false }
 
     @Synchronized fun active(busy: () -> Boolean): Boolean =

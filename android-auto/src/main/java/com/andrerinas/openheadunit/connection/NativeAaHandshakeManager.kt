@@ -293,6 +293,11 @@ class NativeAaHandshakeManager(
 
         isRunning = true
         val generation = NativeListenerGeneration().also { listeners = it }
+        generation.discover { startServers(adapter, generation) }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startServers(adapter: BluetoothAdapter, generation: NativeListenerGeneration) {
         // Local Bluetooth radio name; logged on every accept so a dual-radio head unit's logs
         // show which radio the phone actually reached (compare with the HU name in the phone's
         // log). Uses adapter.name, not adapter.address: getAddress() returns the fixed masked
@@ -303,14 +308,14 @@ class NativeAaHandshakeManager(
 
         // Start AA RFCOMM Server
         val aa = generation.reserve(aa = true)
-        if (aa != null) scope.launch(Dispatchers.IO + CoroutineName("NativeAa-RfcommServer")) {
+        if (aa != null) aa.launchOwned("NativeAa-RfcommServer") {
             try {
                 val server = adapter.listenUsingRfcommWithServiceRecord("AA BT Listener", AA_UUID)
-                if (!aa.attach(server)) return@launch
+                if (!aa.attach(server)) return@launchOwned
                 AppLog.i("NativeAA: ACTIVELY LISTENING on Android Auto UUID ($AA_UUID) on radio [$localRadioName]... Waiting for phone to connect back!")
                 while (aa.current() && isActive) {
                     val socket = server.accept()
-                    if (!aa.current()) {
+                    if (!isActive || !aa.current()) {
                         runCatching { socket?.close() }
                         break
                     }
@@ -329,14 +334,14 @@ class NativeAaHandshakeManager(
                     AppLog.d("NativeAA: AA Server socket closed cleanly.")
                 }
             }
-        }.invokeOnCompletion { aa.finish() }
+        }
 
         // Start HFP RFCOMM Server (Required by some phones to detect HU)
         val hfp = generation.reserve(aa = false) ?: return
-        scope.launch(Dispatchers.IO + CoroutineName("NativeAa-HfpServer")) {
+        hfp.launchOwned("NativeAa-HfpServer") {
             try {
                 val server = adapter.listenUsingRfcommWithServiceRecord("Hands-Free Unit", HFP_UUID)
-                if (!hfp.attach(server)) return@launch
+                if (!hfp.attach(server)) return@launchOwned
                 while (hfp.current() && isActive) {
                     val socket = server.accept()
                     if (!hfp.current()) {
@@ -357,7 +362,7 @@ class NativeAaHandshakeManager(
                     AppLog.d("NativeAA: HFP Server socket closed cleanly.")
                 }
             }
-        }.invokeOnCompletion { hfp.finish() }
+        }
 
         // Some head units have two Bluetooth radios (e.g. "K706" and "CAR8032"). The phone may
         // be bonded to whichever one isn't the primary, so it never reaches the listener above.
@@ -394,7 +399,6 @@ class NativeAaHandshakeManager(
             AppLog.i("NativeAA: Opening AA listeners on ${secondaries.size} secondary Bluetooth radio(s) for dual-radio head units: ${secondaries.joinToString { it.serviceName }}")
             secondaries.forEach { launchExtraServers(it.serviceName, it.adapter, generation) }
         }
-        generation.discovered()
     }
 
     /**
@@ -407,14 +411,14 @@ class NativeAaHandshakeManager(
         // address is always the masked placeholder, the name is the real, useful identifier.
         val radioName = try { extra.name ?: "?" } catch (e: Exception) { "?" }
         val aa = generation.reserve(aa = true)
-        if (aa != null) scope.launch(Dispatchers.IO + CoroutineName("NativeAa-RfcommServer-2")) {
+        if (aa != null) aa.launchOwned("NativeAa-RfcommServer-2") {
             try {
                 val server = extra.listenUsingRfcommWithServiceRecord("AA BT Listener", AA_UUID)
-                if (!aa.attach(server)) return@launch
+                if (!aa.attach(server)) return@launchOwned
                 AppLog.i("NativeAA: ACTIVELY LISTENING on Android Auto UUID on secondary radio '$serviceName' [$radioName]")
                 while (aa.current() && isActive) {
                     val socket = server.accept()
-                    if (!aa.current()) {
+                    if (!isActive || !aa.current()) {
                         runCatching { socket?.close() }
                         break
                     }
@@ -429,12 +433,12 @@ class NativeAaHandshakeManager(
                 else if (isRunning) AppLog.e("NativeAA: Secondary AA server error ['$serviceName' $radioName]: ${e.message}", e)
                 else AppLog.d("NativeAA: Secondary AA server closed cleanly ['$serviceName' $radioName].")
             }
-        }.invokeOnCompletion { aa.finish() }
+        }
         val hfp = generation.reserve(aa = false) ?: return
-        scope.launch(Dispatchers.IO + CoroutineName("NativeAa-HfpServer-2")) {
+        hfp.launchOwned("NativeAa-HfpServer-2") {
             try {
                 val server = extra.listenUsingRfcommWithServiceRecord("Hands-Free Unit", HFP_UUID)
-                if (!hfp.attach(server)) return@launch
+                if (!hfp.attach(server)) return@launchOwned
                 while (hfp.current() && isActive) {
                     val socket = server.accept()
                     if (!hfp.current()) {
@@ -452,7 +456,7 @@ class NativeAaHandshakeManager(
                 if (isRunning) AppLog.e("NativeAA: Secondary HFP server error ['$serviceName' $radioName]: ${e.message}", e)
                 else AppLog.d("NativeAA: Secondary HFP server closed cleanly ['$serviceName' $radioName].")
             }
-        }.invokeOnCompletion { hfp.finish() }
+        }
     }
 
     /**
@@ -468,6 +472,19 @@ class NativeAaHandshakeManager(
         generation.retire(handoff = true)
     }
 
+    // Register completion even if the scope was cancelled before the body could run.
+    private fun NativeListenerGeneration.Ticket.launchOwned(
+        name: String, block: suspend CoroutineScope.() -> Unit,
+    ) {
+        try {
+            scope.launch(Dispatchers.IO + CoroutineName(name), block = block)
+                .invokeOnCompletion { finish() }
+        } catch (failure: Throwable) {
+            finish()
+            throw failure
+        }
+    }
+
     private fun queueHandshake(generation: NativeListenerGeneration, socket: BluetoothSocket, radio: String) {
         val pending = generation.reserve(aa = true)
         if (pending == null) {
@@ -475,9 +492,9 @@ class NativeAaHandshakeManager(
             return
         }
         if (!pending.attach(socket)) return
-        scope.launch(Dispatchers.IO + CoroutineName("NativeAa-Handshake")) {
+        pending.launchOwned("NativeAa-Handshake") {
             handleHandshake(socket, radio, generation, pending)
-        }.invokeOnCompletion { pending.finish() }
+        }
     }
 
     /**

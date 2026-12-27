@@ -125,4 +125,27 @@ class NativeListenerGenerationTest {
         }
         check(rearms == 1)
     }
+
+    @Test fun failedDiscoveryPropagatesAndDoesNotMaskListenerLoss() {
+        val failure = IllegalStateException("discovery")
+        val thrown = runCatching { cycle.discover { aa().finish(); throw failure } }
+        check(thrown.exceptionOrNull() === failure)
+        check(!active())
+    }
+
+    @Test fun cancelledDiscoveryStillCountsPendingSecondaryUntilCompletion() {
+        lateinit var pending: NativeListenerGeneration.Ticket
+        val cancellation = java.util.concurrent.CancellationException()
+        val thrown = runCatching {
+            cycle.discover {
+                aa().finish()
+                pending = aa()
+                throw cancellation
+            }
+        }
+        check(thrown.exceptionOrNull() === cancellation)
+        check(active())
+        pending.finish()
+        check(!active())
+    }
 }
