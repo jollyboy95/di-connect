@@ -104,7 +104,8 @@ object AirPlayPortSelector {
         }
         // Some libcore versions retain only the symbolic errno in the bind message.
         // An opaque BindException can retry the whole port, never drop an address.
-        val symbol = if (cause == null) bindMessage.matchEntire(error.message.orEmpty())?.groupValues?.get(1) else null
+        if (cause != null) return null
+        val symbol = bindMessage.matchEntire(error.message.orEmpty())?.groupValues?.get(1)
         return symbol ?: if (error is BindException) "EADDRINUSE" else null
     }
 

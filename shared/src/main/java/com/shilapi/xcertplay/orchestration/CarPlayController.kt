@@ -1312,28 +1312,15 @@ class CarPlayController(
                 appContext.getSharedPreferences(WIRELESS_PREFS, Context.MODE_PRIVATE)
                     .getString(HOTSPOT_FAMILY_PREFERENCE_KEY, null),
             )
-            val addressRecovery = HotspotAddressRecovery(
-                sample = { hotspotCandidates(hotspotInfo, fallbackToSnapshot = false) },
+            fun recovery(startup: Boolean) = HotspotAddressRecovery(
+                sample = { hotspotCandidates(hotspotInfo, startup) },
                 cancelled = { isStaleWirelessRun(generation) },
                 pause = Thread::sleep,
                 log = { if (!isStaleWirelessRun(generation)) debugLog(it) },
             )
-            val candidates = addressRecovery.awaitCandidates(hotspotCandidates(hotspotInfo), preferredFamily)
-            // Existing Wi-Fi is pinned to the manager's explicit link selection. For a new
-            // hotspot retain the existing late-family preference on its named interface.
-            val selected = if (hotspotInfo.backend == WirelessHotspotBackend.EXISTING_WIFI) {
-                hotspotInfo.hostAddresses
-            } else {
-                listOfNotNull(HotspotAddressPolicy.select(candidates, preferredFamily)) + hotspotInfo.hostAddresses
-            }
-            fun selectedListeners(): List<InetAddress> {
-                val iface = hotspotInfo.interfaceName?.let { NetworkInterface.getByName(it) }
-                    ?: throw IOException("Selected wireless interface unavailable")
-                return HotspotAddressPolicy.listenerAddresses(
-                    selected, iface.inetAddresses.toList(), iface.index, preferredFamily,
-                ).ifEmpty { throw IOException("Selected wireless addresses unavailable") }
-            }
-            val hostAddress = selectedListeners().first()
+            val candidates = recovery(startup = true).awaitCandidates(hotspotCandidates(hotspotInfo), preferredFamily)
+            val listeners = HotspotAddressPolicy.listeners(candidates, hotspotInfo.hostAddresses, preferredFamily)
+            val hostAddress = listeners.firstOrNull() ?: throw IOException("Selected wireless addresses unavailable")
             val hostAddressText = hostAddressText(hostAddress)
             val deviceIdentifier = hotspotInfo.bssid
                 ?.takeUnless { it.equals(ADAPTER_ADDRESS_PLACEHOLDER, ignoreCase = true) }
@@ -1408,7 +1395,6 @@ class CarPlayController(
             val served = synchronized(wirelessResourceLock) {
                 if (isStaleWirelessRun(generation)) return
                 startedHotspot?.validateReady()
-                val listeners = selectedListeners()
                 when (
                     val result = service.attachWireless(
                         bindAddress = listeners.first(),
@@ -1434,7 +1420,7 @@ class CarPlayController(
                     ?: throw IOException("Wireless listener attachment retired")
                 if (isStaleWirelessRun(generation)) return
                 wirelessPublishedAddress = bound.primary
-                wirelessAddressRecovery = addressRecovery
+                wirelessAddressRecovery = recovery(startup = false)
                 bound
             }
             val listenerPort = served.port
@@ -2868,16 +2854,10 @@ class CarPlayController(
         debugLog("wireless address family flip published=$from next=$next")
     }
 
-    private fun hotspotCandidates(info: WirelessHotspotInfo, fallbackToSnapshot: Boolean = true): List<InetAddress> {
-        val name = info.interfaceName ?: return info.hostAddresses
-        val scanned = try {
-            NetworkInterface.getByName(name)?.inetAddresses?.toList().orEmpty()
-        } catch (error: Exception) {
-            debugLog("wireless interface scan failed iface=$name error=${error.javaClass.simpleName}")
-            emptyList()
+    private fun hotspotCandidates(info: WirelessHotspotInfo, startup: Boolean = true): List<InetAddress> =
+        HotspotAddressPolicy.sampleSelected(info.interfaceName, info.hostAddresses, startup) { name ->
+            NetworkInterface.getByName(name)?.let { it.index to it.inetAddresses.toList() }
         }
-        return if (scanned.isEmpty() && fallbackToSnapshot) info.hostAddresses else scanned
-    }
 
     private fun hostAddressText(address: InetAddress): String {
         val text = address.hostAddress?.substringBefore('%')

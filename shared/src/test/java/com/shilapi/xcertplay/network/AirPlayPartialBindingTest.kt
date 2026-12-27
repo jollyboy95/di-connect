@@ -52,7 +52,7 @@ class AirPlayPartialBindingTest {
             }
             check(served.primary === good && served.additional.isEmpty() && served.port == 7000)
             check(served.iapAddress == requireNotNull(good.hostAddress).substringBefore('%'))
-            check(served.ownedBy(owner) && !served.ownedBy(AirPlayListenerIdentity(1)))
+            check(served.current(true, owner) === served && served.current(true, AirPlayListenerIdentity(1)) == null)
         }
     }
 
@@ -70,13 +70,17 @@ class AirPlayPartialBindingTest {
     @Test fun exactScopeAndSelectedNetworkOnly() {
         val other = scoped(8)
         val foreign = InetAddress.getByAddress(byteArrayOf(10, 0, 1, 1))
-        val selected = HotspotAddressPolicy.listenerAddresses(
+        fun select(snapshot: List<InetAddress>, live: List<InetAddress>, index: Int, family: String?) =
+            HotspotAddressPolicy.listeners(
+                HotspotAddressPolicy.sampleSelected("wifi7", snapshot, true) { index to live }, snapshot, family,
+            )
+        val selected = select(
             both, listOf(other, foreign, v6, v4), 7, "IPv6",
         )
         check(selected.first() === v6 && selected.drop(1) == listOf(v4))
-        check(HotspotAddressPolicy.listenerAddresses(both, listOf(other, foreign), 8, null).isEmpty())
-        check(HotspotAddressPolicy.listenerAddresses(both, listOf(other, v4), 7, "IPv6") == listOf(v4))
-        check(HotspotAddressPolicy.listenerAddresses(both, listOf(v6), 7, "IPv4").single() === v6)
+        check(select(both, listOf(other, foreign), 8, null).isEmpty())
+        check(select(both, listOf(other, v4), 7, "IPv6") == listOf(v4))
+        check(select(both, listOf(v6), 7, "IPv4").single() === v6)
         val result = attempt(listOf(other, v6)) { a, _ ->
             if (a === other) throw SocketException("bind failed: EAFNOSUPPORT")
         }
@@ -90,6 +94,9 @@ class AirPlayPartialBindingTest {
         for (error in listOf(SocketException("EINVAL"), SecurityException(), SocketException("mentions EADDRNOTAVAIL"))) {
             check(runCatching { attempt(both) { a, _ -> if (a == v6) throw error } }.exceptionOrNull() === error)
         }
+        val unrelated = BindException("EADDRNOTAVAIL").apply { initCause(SecurityException()) }
+        val rejected = runCatching { attempt(both) { a, _ -> if (a == v6) throw unrelated } }
+        check(rejected.exceptionOrNull() === unrelated)
         val unavailable = runCatching { attempt(both) { _, _ -> throw BindException("EADDRNOTAVAIL") } }
         check(unavailable.exceptionOrNull() is BindException)
         check(unavailable.exceptionOrNull() !is WirelessStartupException)
@@ -100,5 +107,54 @@ class AirPlayPartialBindingTest {
         check(runCatching {
             attempt(both, { _, _ -> error("callback") }) { _, port -> if (port == 7000) throw BindException() }
         }.exceptionOrNull()?.message == "callback")
+    }
+
+    @Test fun failedScanUsesOnlyNamedManagerSnapshotDuringStartup() {
+        fun sample(name: String?, startup: Boolean = true, fail: Boolean = false) =
+            HotspotAddressPolicy.sampleSelected(name, both, startup) {
+                check(it == "wifi7")
+                if (fail) throw SocketException("transient")
+                null
+            }
+        check(sample(null).isEmpty() && sample("").isEmpty())
+        check(sample("wifi7") == both && sample("wifi7", fail = true) == both)
+        check(sample("wifi7", startup = false, fail = true).isEmpty())
+        check(HotspotAddressPolicy.sampleSelected("wifi7", both, true) {
+            7 to emptyList()
+        } == both)
+        check(HotspotAddressPolicy.sampleSelected("wifi7", both, true) {
+            8 to emptyList()
+        } == listOf(v4))
+    }
+
+    @Test fun latePreferenceRequiresTheSelectedLinkAndScope() {
+        val foreign = InetAddress.getByAddress(byteArrayOf(10, 0, 1, 1))
+        fun sample(live: List<InetAddress>) =
+            HotspotAddressPolicy.sampleSelected("wifi7", listOf(v4), true) { name ->
+                check(name == "wifi7")
+                7 to live
+            }
+        check(sample(listOf(foreign, v6)).isEmpty())
+        check(sample(listOf(foreign, v4, scoped(8))) == listOf(v4))
+        var time = 0L
+        val recovery = HotspotAddressRecovery(
+            sample = { sample(listOf(foreign, v4, v6)) },
+            cancelled = { false }, pause = { time += it }, nowMillis = { time },
+        )
+        val candidates = recovery.awaitCandidates(sample(listOf(v4)), "IPv6")
+        check(time == WirelessStartupPolicy.INTERFACE_POLL_MILLIS)
+        check(HotspotAddressPolicy.listeners(candidates, listOf(v4), "IPv6") == listOf(v6, v4))
+        check(HotspotAddressPolicy.listeners(candidates, listOf(v4), null) == listOf(v4))
+    }
+
+    @Test fun retiredAttachmentCannotSupplyEitherAdvertisement() {
+        val first = attempt(both)
+        check(first.current(true, owner) === first)
+        check(first.current(false, owner) == null)
+        val successor = AirPlayListenerIdentity(1)
+        check(first.current(true, successor) == null)
+        val second = ServedAirPlay(successor, listOf(AirPlayPortSelector.Bound(v6, 7001, Fake())))
+        check(second.current(true, owner) == null)
+        check(second.current(true, successor) === second && second.port == 7001)
     }
 }

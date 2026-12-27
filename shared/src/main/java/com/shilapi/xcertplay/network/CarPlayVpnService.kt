@@ -179,7 +179,7 @@ class CarPlayVpnService : VpnService() {
 
     @Synchronized
     internal fun servedWireless(owner: AirPlayListenerIdentity): ServedAirPlay? =
-        attachment?.served?.takeIf { active.get() && it.ownedBy(owner) }
+        attachment?.served?.current(active.get(), owner)
 
     fun isAttached(): Boolean = active.get() && attachment != null
 
