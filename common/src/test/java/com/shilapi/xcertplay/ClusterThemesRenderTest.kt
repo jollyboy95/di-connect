@@ -156,7 +156,8 @@ class ClusterThemesRenderTest {
                 assertNotEquals("${theme.id} draws directions on the right", background,
                     bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
             }
-            if (!approvedRibbon && connection == ClusterConnection.CARPLAY && theme.layout !in conceptLayouts) {
+            // Touring dials already compare live versus idle guidance on both connections above.
+            if (!approvedRibbon && theme.layout != ClusterTheme.Layout.TOURING_DIAL && connection == ClusterConnection.CARPLAY && theme.layout !in conceptLayouts) {
                 assertNotEquals("${theme.id} draws the CarPlay directions card", background,
                     bitmap.getPixel((width * .77f).toInt(), (height * .45f).toInt()))
             }

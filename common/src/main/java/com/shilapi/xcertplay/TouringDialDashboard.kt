@@ -48,11 +48,8 @@ internal class TouringDialDashboard(context: Context, private val theme: Cluster
         }
         if (grand) {
             val save = canvas.save()
-            canvas.clipPath(Path().apply {
-                moveTo(0f, 0f); lineTo(2048f, 0f); lineTo(2048f, 125f)
-                lineTo(1540f, 125f); lineTo(1410f, 45f); lineTo(640f, 45f)
-                quadTo(265f, -65f, 0f, 195f); close()
-            })
+            // Both plates share the upper contour. Stop before the old auxiliary dial.
+            canvas.clipRect(0, 0, 2048, 186)
             layer(R.drawable.grand_tourer_trim)
             canvas.restoreToCount(save)
         }
@@ -64,9 +61,9 @@ internal class TouringDialDashboard(context: Context, private val theme: Cluster
         canvas.scale(out.width / 960f, out.height / 360f)
         val opening = Path().apply {
             moveTo(435f, 110f); lineTo(600f, 110f)
-            cubicTo(620f, 235f, 735f, 277f, 970f, 293f)
-            lineTo(970f, 370f); lineTo(675f, 370f)
-            cubicTo(675f, 281f, 540f, 265f, 435f, 260f)
+            cubicTo(625f, 212f, 798f, 302f, 970f, 263f)
+            lineTo(970f, 370f); lineTo(725f, 370f)
+            cubicTo(602f, 348f, 624f, 265f, 435f, 260f)
             close()
         }
         canvas.drawPath(opening, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -118,10 +115,12 @@ internal class TouringDialDashboard(context: Context, private val theme: Cluster
         }
         label(c, odo, if (grand) 208f else 76f, if (grand) 99f else 339f, 15f, 134f)
         clock.timeZone = TimeZone.getDefault()
-        if (turbo) {
-            line.color = 0xee101116.toInt()
-            c.drawRoundRect(557f, 4f, 722f, 33f, 8f, 8f, line)
+        line.color = when {
+            grand -> 0xf31b110b.toInt()
+            turbo -> 0xee101116.toInt()
+            else -> 0xf3080923.toInt()
         }
+        c.drawRoundRect(557f, 4f, 722f, 33f, 8f, 8f, line)
         label(c, clock.format(Date(now)), 606f, 24f, 15f, 89f)
         label(c, frame.outsideTempC?.takeIf(Float::isFinite)?.let { "${it.roundToInt()}°C" },
             686f, 24f, 15f, 61f)
