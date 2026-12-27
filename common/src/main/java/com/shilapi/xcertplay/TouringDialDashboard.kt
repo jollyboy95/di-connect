@@ -49,7 +49,11 @@ internal class TouringDialDashboard(context: Context, private val theme: Cluster
         if (grand) {
             val save = canvas.save()
             // Both plates share the upper contour. Stop before the old auxiliary dial.
-            canvas.clipRect(0, 0, 2048, 186)
+            canvas.clipPath(Path().apply {
+                moveTo(0f, 0f); lineTo(2048f, 0f); lineTo(2048f, 140f)
+                lineTo(765f, 140f); lineTo(637f, 95f)
+                lineTo(0f, 186f); close()
+            })
             layer(R.drawable.grand_tourer_trim)
             canvas.restoreToCount(save)
         }
