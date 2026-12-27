@@ -220,7 +220,10 @@ class LegacyClusterReadoutTest {
                 eraseColor(Color.rgb(29,55,64))
                 ClusterThemePreview.drawMap(Canvas(this),w.toFloat(),h.toFloat(),theme.projectionWindow)
             }
-            val view = ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview = true).apply {
+            // Only the odometer input may vary between whole-frame comparisons.
+            var clockMillis = 1_800_000_000_000L
+            val view = ThemedClusterView(app,theme,ClusterConnection.ANDROID_AUTO,preview = true,
+                luxuryWallClockMillis = { clockMillis }).apply {
                 layout(0,0,w,h)
                 setMapWindow(theme.projectionWindow)
             }
@@ -263,6 +266,15 @@ class LegacyClusterReadoutTest {
                     if (on) File(output,"${name.lowercase().replace(' ','-')}-$w.png").outputStream().use {
                         assertTrue(rendered.compress(Bitmap.CompressFormat.PNG,100,it))
                     }
+                }
+                if (theme.layout == ClusterTheme.Layout.WOODLAND_RETREAT) {
+                    val before = paint(null, false)
+                    clockMillis += 60_000L
+                    val after = paint(null, false)
+                    val header = differences(before, after, pixels(.51f, 0f, .63f, .12f))
+                    assertTrue("Woodland clock must advance with the supplied minute ($name)", header > 0)
+                    assertEquals("Only the clock may change ($name)", header,
+                        differences(before, after, intArrayOf(0, 0, w, h)))
                 }
             } finally { rendered.recycle(); source.recycle() }
         }

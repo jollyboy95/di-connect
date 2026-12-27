@@ -3799,7 +3799,7 @@ internal class ThemedClusterView(
         line.color=withAlpha(theme.accent,140);line.strokeWidth=.002f*h;canvas.drawPath(p,line)
         // The actual gear letter is the H7's own layer, in the centre of this surround.
         snapshot?.outsideTempC?.let{studioText(canvas,"${it.roundToInt()}°C",.428f*w,.073f*h,.033f*h,Color.rgb(235,240,238),align=Paint.Align.CENTER)}
-        studioText(canvas,SimpleDateFormat("h:mm a",Locale.getDefault()).format(Date()),.57f*w,.073f*h,.033f*h,Color.rgb(235,240,238),align=Paint.Align.CENTER)
+        studioText(canvas,SimpleDateFormat("h:mm a",Locale.getDefault()).format(Date(luxuryWallClockMillis())),.57f*w,.073f*h,.033f*h,Color.rgb(235,240,238),align=Paint.Align.CENTER)
     }
 
     private fun atelierMusic(canvas:Canvas,box:RectF) {
