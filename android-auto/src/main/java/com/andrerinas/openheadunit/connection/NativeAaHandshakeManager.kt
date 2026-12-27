@@ -3,7 +3,6 @@ package com.andrerinas.openheadunit.connection
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import com.andrerinas.openheadunit.aap.AapService
@@ -128,17 +127,8 @@ class NativeAaHandshakeManager(
 
     private val settings = com.andrerinas.openheadunit.App.provide(context).settings
     private val commManager = com.andrerinas.openheadunit.App.provide(context).commManager
-    private var aaServerSocket: BluetoothServerSocket? = null
-    private var hfpServerSocket: BluetoothServerSocket? = null
-    // Extra RFCOMM listeners opened on secondary Bluetooth radios (dual-Bluetooth head units).
-    // Split by UUID so a successful handoff can close just the AA listeners (see
-    // closeAaListeners()) without taking down the HFP ones too.
-    private val extraAaServerSockets = java.util.Collections.synchronizedList(mutableListOf<BluetoothServerSocket>())
-    private val extraHfpServerSockets = java.util.Collections.synchronizedList(mutableListOf<BluetoothServerSocket>())
-    private var isRunning = false
-    // Set by closeAaListeners() so the AA accept loops can tell "we closed this on purpose
-    // after a successful handoff" apart from a real socket error, for logging only.
-    @Volatile private var aaListenersClosedForSession = false
+    @Volatile private var listeners: NativeListenerGeneration? = null
+    @Volatile private var isRunning = false
     // Whether the "already have a hands-free link, not poking" line has been said at info level for
     // the current run of skips. Cleared as soon as a poke does go ahead, so a later skip says so
     // again rather than hiding behind a line from minutes earlier.
@@ -240,13 +230,12 @@ class NativeAaHandshakeManager(
         credentials = null
     }
 
-    // isRunning alone isn't enough once closeAaListeners() can close the AA_UUID listener while
-    // leaving the manager otherwise running (HFP stays up) — callers like AutoStartReceiver's
-    // BT-reconnect re-arm need to know whether a connection can actually be accepted right now,
-    // not just whether the manager was start()ed. See the "Re-arm on Bluetooth reconnect" fix
-    // this restores the invariant for: isActive() must mean "genuinely able to accept," not
-    // "believed to be running."
-    fun isActive(): Boolean = isRunning && !aaListenersClosedForSession
+    // A dead AA accept loop must allow the existing service re-arm paths, even if
+    // HFP is still running. Don't force re-init underneath an accepted phone.
+    fun isActive(): Boolean = listeners?.active {
+        isAttemptInFlight() || commManager.isConnected ||
+            commManager.connectionState.value is CommManager.ConnectionState.Connecting
+    } == true
 
     fun isHandshakeInFlight(): Boolean =
         NativeHandoffPolicy.isHandshaking(handshakeStartedAt, SystemClock.elapsedRealtime())
@@ -303,7 +292,7 @@ class NativeAaHandshakeManager(
         }
 
         isRunning = true
-        aaListenersClosedForSession = false
+        val generation = NativeListenerGeneration().also { listeners = it }
         // Local Bluetooth radio name; logged on every accept so a dual-radio head unit's logs
         // show which radio the phone actually reached (compare with the HU name in the phone's
         // log). Uses adapter.name, not adapter.address: getAddress() returns the fixed masked
@@ -313,23 +302,26 @@ class NativeAaHandshakeManager(
         AppLog.i("NativeAA: Starting Bluetooth Handshake Servers (primary radio [$localRadioName])...")
 
         // Start AA RFCOMM Server
-        scope.launch(Dispatchers.IO + CoroutineName("NativeAa-RfcommServer")) {
+        val aa = generation.reserve(aa = true)
+        if (aa != null) scope.launch(Dispatchers.IO + CoroutineName("NativeAa-RfcommServer")) {
             try {
-                aaServerSocket = adapter.listenUsingRfcommWithServiceRecord("AA BT Listener", AA_UUID)
+                val server = adapter.listenUsingRfcommWithServiceRecord("AA BT Listener", AA_UUID)
+                if (!aa.attach(server)) return@launch
                 AppLog.i("NativeAA: ACTIVELY LISTENING on Android Auto UUID ($AA_UUID) on radio [$localRadioName]... Waiting for phone to connect back!")
-                while (isRunning && isActive) {
-                    val socket = aaServerSocket?.accept()
+                while (aa.current() && isActive) {
+                    val socket = server.accept()
+                    if (!aa.current()) {
+                        runCatching { socket?.close() }
+                        break
+                    }
                     if (socket != null) {
                         AppLog.i("NativeAA: Connection accepted from ${socket.remoteDevice.name} (${socket.remoteDevice.address}) on local radio [$localRadioName]")
                         if (refuseWhileBackedOff(socket)) continue
-                        // [FIX] Launch handshake in a separate coroutine so the server can accept the next connection!
-                        scope.launch(Dispatchers.IO + CoroutineName("NativeAa-Handshake-${socket.remoteDevice.address}")) {
-                            handleHandshake(socket, localRadioName)
-                        }
+                        queueHandshake(generation, socket, localRadioName)
                     }
                 }
             } catch (e: Exception) {
-                if (aaListenersClosedForSession) {
+                if (generation.handedOff) {
                     AppLog.d("NativeAA: AA Server socket closed after successful handoff.")
                 } else if (isRunning) {
                     AppLog.e("NativeAA: AA Server socket error: ${e.message}", e)
@@ -337,14 +329,20 @@ class NativeAaHandshakeManager(
                     AppLog.d("NativeAA: AA Server socket closed cleanly.")
                 }
             }
-        }
+        }.invokeOnCompletion { aa.finish() }
 
         // Start HFP RFCOMM Server (Required by some phones to detect HU)
+        val hfp = generation.reserve(aa = false) ?: return
         scope.launch(Dispatchers.IO + CoroutineName("NativeAa-HfpServer")) {
             try {
-                hfpServerSocket = adapter.listenUsingRfcommWithServiceRecord("Hands-Free Unit", HFP_UUID)
-                while (isRunning && isActive) {
-                    val socket = hfpServerSocket?.accept()
+                val server = adapter.listenUsingRfcommWithServiceRecord("Hands-Free Unit", HFP_UUID)
+                if (!hfp.attach(server)) return@launch
+                while (hfp.current() && isActive) {
+                    val socket = server.accept()
+                    if (!hfp.current()) {
+                        runCatching { socket?.close() }
+                        break
+                    }
                     if (socket != null) {
                         logHfpAccept(socket, localRadioName)
                         scope.launch(Dispatchers.IO + CoroutineName("NativeAa-HfpResponder-${socket.remoteDevice.address}")) {
@@ -359,7 +357,7 @@ class NativeAaHandshakeManager(
                     AppLog.d("NativeAA: HFP Server socket closed cleanly.")
                 }
             }
-        }
+        }.invokeOnCompletion { hfp.finish() }
 
         // Some head units have two Bluetooth radios (e.g. "K706" and "CAR8032"). The phone may
         // be bonded to whichever one isn't the primary, so it never reaches the listener above.
@@ -394,8 +392,9 @@ class NativeAaHandshakeManager(
         val secondaries = allHandles.filter { it.serviceName in secondaryNames }
         if (secondaries.isNotEmpty()) {
             AppLog.i("NativeAA: Opening AA listeners on ${secondaries.size} secondary Bluetooth radio(s) for dual-radio head units: ${secondaries.joinToString { it.serviceName }}")
-            secondaries.forEach { launchExtraServers(it.serviceName, it.adapter) }
+            secondaries.forEach { launchExtraServers(it.serviceName, it.adapter, generation) }
         }
+        generation.discovered()
     }
 
     /**
@@ -403,37 +402,45 @@ class NativeAaHandshakeManager(
      * bonded to that radio (dual-Bluetooth head units) can still reach us. Experimental, and
      * fully guarded so a bad radio cannot affect the primary listener.
      */
-    private fun launchExtraServers(serviceName: String, extra: BluetoothAdapter) {
+    private fun launchExtraServers(serviceName: String, extra: BluetoothAdapter, generation: NativeListenerGeneration) {
         // extra.name, not extra.address - see the comment on localRadioName in start(); the
         // address is always the masked placeholder, the name is the real, useful identifier.
         val radioName = try { extra.name ?: "?" } catch (e: Exception) { "?" }
-        scope.launch(Dispatchers.IO + CoroutineName("NativeAa-RfcommServer-2")) {
+        val aa = generation.reserve(aa = true)
+        if (aa != null) scope.launch(Dispatchers.IO + CoroutineName("NativeAa-RfcommServer-2")) {
             try {
                 val server = extra.listenUsingRfcommWithServiceRecord("AA BT Listener", AA_UUID)
-                extraAaServerSockets.add(server)
+                if (!aa.attach(server)) return@launch
                 AppLog.i("NativeAA: ACTIVELY LISTENING on Android Auto UUID on secondary radio '$serviceName' [$radioName]")
-                while (isRunning && isActive) {
+                while (aa.current() && isActive) {
                     val socket = server.accept()
+                    if (!aa.current()) {
+                        runCatching { socket?.close() }
+                        break
+                    }
                     if (socket != null) {
                         AppLog.i("NativeAA: Connection accepted (secondary radio '$serviceName' [$radioName]) from ${socket.remoteDevice.name} (${socket.remoteDevice.address})")
                         if (refuseWhileBackedOff(socket)) continue
-                        scope.launch(Dispatchers.IO + CoroutineName("NativeAa-Handshake-${socket.remoteDevice.address}")) {
-                            handleHandshake(socket, radioName)
-                        }
+                        queueHandshake(generation, socket, radioName)
                     }
                 }
             } catch (e: Exception) {
-                if (aaListenersClosedForSession) AppLog.d("NativeAA: Secondary AA server closed after successful handoff ['$serviceName' $radioName].")
+                if (generation.handedOff) AppLog.d("NativeAA: Secondary AA server closed after successful handoff ['$serviceName' $radioName].")
                 else if (isRunning) AppLog.e("NativeAA: Secondary AA server error ['$serviceName' $radioName]: ${e.message}", e)
                 else AppLog.d("NativeAA: Secondary AA server closed cleanly ['$serviceName' $radioName].")
             }
-        }
+        }.invokeOnCompletion { aa.finish() }
+        val hfp = generation.reserve(aa = false) ?: return
         scope.launch(Dispatchers.IO + CoroutineName("NativeAa-HfpServer-2")) {
             try {
                 val server = extra.listenUsingRfcommWithServiceRecord("Hands-Free Unit", HFP_UUID)
-                extraHfpServerSockets.add(server)
-                while (isRunning && isActive) {
+                if (!hfp.attach(server)) return@launch
+                while (hfp.current() && isActive) {
                     val socket = server.accept()
+                    if (!hfp.current()) {
+                        runCatching { socket?.close() }
+                        break
+                    }
                     if (socket != null) {
                         logHfpAccept(socket, "$serviceName $radioName")
                         scope.launch(Dispatchers.IO + CoroutineName("NativeAa-HfpResponder-${socket.remoteDevice.address}")) {
@@ -445,7 +452,7 @@ class NativeAaHandshakeManager(
                 if (isRunning) AppLog.e("NativeAA: Secondary HFP server error ['$serviceName' $radioName]: ${e.message}", e)
                 else AppLog.d("NativeAA: Secondary HFP server closed cleanly ['$serviceName' $radioName].")
             }
-        }
+        }.invokeOnCompletion { hfp.finish() }
     }
 
     /**
@@ -457,13 +464,20 @@ class NativeAaHandshakeManager(
      * pairing loop). HFP listeners are left running. Re-opened the next time start() runs, which
      * AapService already does on disconnect.
      */
-    private fun closeAaListeners() {
-        aaListenersClosedForSession = true
-        try { aaServerSocket?.close() } catch (e: Exception) {}
-        synchronized(extraAaServerSockets) {
-            extraAaServerSockets.forEach { try { it.close() } catch (e: Exception) {} }
-            extraAaServerSockets.clear()
+    private fun closeAaListeners(generation: NativeListenerGeneration) {
+        generation.retire(handoff = true)
+    }
+
+    private fun queueHandshake(generation: NativeListenerGeneration, socket: BluetoothSocket, radio: String) {
+        val pending = generation.reserve(aa = true)
+        if (pending == null) {
+            runCatching { socket.close() }
+            return
         }
+        if (!pending.attach(socket)) return
+        scope.launch(Dispatchers.IO + CoroutineName("NativeAa-Handshake")) {
+            handleHandshake(socket, radio, generation, pending)
+        }.invokeOnCompletion { pending.finish() }
     }
 
     /**
@@ -872,11 +886,10 @@ class NativeAaHandshakeManager(
         if (activeHandshakeSocket === socket) block()
     }
 
-    private suspend fun handleHandshake(socket: BluetoothSocket, localRadio: String? = null) = withContext(Dispatchers.IO) {
-        // The phone reached us. Recorded here rather than at either accept site so both the
-        // primary and the secondary-radio loops are covered by one statement.
-        everAcceptedAaConnection = true
-        pokesSinceLastAccept = 0
+    private suspend fun handleHandshake(
+        socket: BluetoothSocket, localRadio: String, generation: NativeListenerGeneration,
+        pending: NativeListenerGeneration.Ticket,
+    ) = withContext(Dispatchers.IO) {
 
         // The wake poke is deliberately left running here. It used to be cancelled on entry, on
         // the reasoning that a real AA_UUID connection means the poke has done its job and is now
@@ -893,24 +906,29 @@ class NativeAaHandshakeManager(
         // The listener stays open across the settling window, so the phone can reconnect over
         // Bluetooth while an earlier handoff is still settling. That reconnect means the earlier
         // one failed: retire it rather than serving both from the same manager state.
-        val previousSocket = activeHandshakeSocket
-        val previousJob = activeHandshakeJob
+        var previousSocket: BluetoothSocket? = null
+        var previousJob: Job? = null
         // Ownership is claimed *before* the previous session is torn down, not after: cancelling
         // it makes its finally block run on another thread at a moment we do not control, and the
         // only thing keeping that block off this handshake's state is the ifOwner fence. Take
         // ownership first and the fence is already closed when the old one unwinds.
-        activeHandshakeSocket = socket
-        activeHandshakeJob = coroutineContext[Job]
-        // Stamped after claiming ownership above, so a superseded handshake's cleanup — which
-        // only fires when it still owns activeHandshakeSocket — can't wipe this one's stamp.
-        handshakeStartedAt = SystemClock.elapsedRealtime()
+        val job = coroutineContext[Job]
+        val claimed = pending.claim {
+            previousSocket = activeHandshakeSocket
+            previousJob = activeHandshakeJob
+            activeHandshakeSocket = socket
+            activeHandshakeJob = job
+            handshakeStartedAt = SystemClock.elapsedRealtime()
+            everAcceptedAaConnection = true
+            pokesSinceLastAccept = 0
+        }
+        if (!claimed) return@withContext
         if (previousSocket != null && previousSocket !== socket) {
             AppLog.i("NativeAA: A new handshake arrived while one was still settling — closing the previous session.")
             handoffSettlingSince = 0L
-            // Cancel *and* close, in that order: see activeHandshakeJob. Cancelling first means
-            // the old coroutine cannot mistake the close for a phone-side drop and act on it.
+            // Cancel before close so the old coroutine cannot mistake the close for a phone-side drop and act on it.
             previousJob?.cancel()
-            try { previousSocket.close() } catch (_: Exception) {}
+            try { previousSocket?.close() } catch (_: Exception) {}
         }
         // Whether this handshake put anything on the wire at all, and whether the phone answered
         // any of it. Together with abortedLocally they decide, once in the fenced finally below,
@@ -927,7 +945,7 @@ class NativeAaHandshakeManager(
         var readerJob: Job? = null
         try {
             val device = socket.remoteDevice
-            AppLog.i("NativeAA: Handling handshake for ${device.name} (${device.address}) on local radio [${localRadio ?: "?"}]")
+            AppLog.i("NativeAA: Handling handshake for ${device.name} (${device.address}) on local radio [$localRadio]")
 
             if (commManager.isConnected ||
                 commManager.connectionState.value is CommManager.ConnectionState.Connecting) {
@@ -1041,7 +1059,7 @@ class NativeAaHandshakeManager(
                             // otherwise the phone's immediate reconnect-retry gets accepted,
                             // bounced (already connected), and retried again in a tight loop. See
                             // closeAaListeners() kdoc.
-                            closeAaListeners()
+                            closeAaListeners(generation)
                         }
                     }
                     is WppAction.Fail -> {
@@ -1428,18 +1446,8 @@ class NativeAaHandshakeManager(
 
     fun stop() {
         isRunning = false
-        try { aaServerSocket?.close() } catch (e: Exception) {}
-        try { hfpServerSocket?.close() } catch (e: Exception) {}
-        synchronized(extraAaServerSockets) {
-            extraAaServerSockets.forEach { try { it.close() } catch (e: Exception) {} }
-            extraAaServerSockets.clear()
-        }
-        synchronized(extraHfpServerSockets) {
-            extraHfpServerSockets.forEach { try { it.close() } catch (e: Exception) {} }
-            extraHfpServerSockets.clear()
-        }
-        aaServerSocket = null
-        hfpServerSocket = null
+        listeners?.retire(handoff = false)
+        listeners = null
         credentials = null
         pokeJob?.cancel()
         pokeJob = null
