@@ -389,6 +389,10 @@ class AapService : Service(), UsbReceiver.Listener {
             lastAaPlaybackPositionMs = status.playbackSeconds.protoUint32ToLong() * 1000L
         }
         val isPlayingFromStatus = resolveIsPlayingFromStatus(status)
+        if (monitorsHavalStandby && vehicleStandby != true && status.hasState() &&
+            isPlayingFromStatus && lastAaPlaybackIsPlaying != true) {
+            commManager.reclaimStaticFocusForPlayback()
+        }
         lastAaPlaybackIsPlaying = isPlayingFromStatus
         mediaSessionIsPlaying = isPlayingFromStatus
         // Use only explicit phone media state; focus, game PCM and the absence of a packet

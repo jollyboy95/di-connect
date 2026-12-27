@@ -532,11 +532,7 @@ class CommManager(
                         staticAudioFocus = true,
                         audioSinkEnabled = true,
                         btMediaLinkActive = btMediaLinkActive)) {
-                    transport.aapAudio?.requestFocusChange(
-                        AudioManager.STREAM_MUSIC,
-                        AudioManager.AUDIOFOCUS_GAIN,
-                        AudioManager.OnAudioFocusChangeListener { }
-                    )
+                    transport.aapAudio?.acquireStaticMediaFocus()
                 } else {
                     AppLog.i("CommManager: Static Audio Focus - leaving system audio focus alone " +
                             "(mode=$mode, bluetoothMedia=$btMediaLinkActive)")
@@ -549,6 +545,10 @@ class CommManager(
             _connectionState.emit(ConnectionState.Error("Start reading failed: ${e.message}"))
             disconnect()
         }
+    }
+
+    fun reclaimStaticFocusForPlayback() {
+        _transport?.aapAudio?.reclaimStaticFocusForPlayback()
     }
 
     /**

@@ -34,6 +34,25 @@ internal class AapAudio(
     private val attachHwDspEqualizer = settings.attachHwDspEqualizer
     private val playbackFocusMode = settings.effectivePlaybackFocusMode
 
+    @Volatile private var staticFocusLost = false
+    private val staticFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        staticFocusLost = change == AudioManager.AUDIOFOCUS_LOSS
+    }
+
+    /** Reuse one focus client when a fresh media Play follows permanent loss to another source. */
+    fun acquireStaticMediaFocus() {
+        val result = requestFocusChange(AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN, staticFocusListener)
+        staticFocusLost = result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    fun reclaimStaticFocusForPlayback() {
+        if (!staticFocusLost || !staticAudioFocus || !enableAudioSink) return
+        if (PlaybackFocusPolicy.shouldAcquirePermanent(playbackFocusMode, staticAudioFocus,
+                enableAudioSink, BluetoothHelper.isA2dpMediaLinkActive(context))) {
+            acquireStaticMediaFocus()
+        }
+    }
+
     private var audioFocusRequest: AudioFocusRequest? = null
     private var legacyFocusListener: AudioManager.OnAudioFocusChangeListener? = null
 
