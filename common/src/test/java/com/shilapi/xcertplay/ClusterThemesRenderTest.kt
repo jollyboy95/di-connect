@@ -57,7 +57,18 @@ class ClusterThemesRenderTest {
             // Google's card is hidden with the turn-card flag, so every Android Auto theme draws
             // Di-Connect's own directions somewhere; nothing needs keeping clear for Google.
             val approvedRibbon = theme.id in setOf("ribbon", "neon-ribbon")
-            if (approvedRibbon) {
+            if (theme.layout == ClusterTheme.Layout.TOURING_DIAL) {
+                view.setGuidance(null)
+                val idle = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                idle.eraseColor(background)
+                view.draw(Canvas(idle))
+                var changed = 0
+                for (y in 175*2 until 240*2) for (x in 765*2 until 960*2) {
+                    if (idle.getPixel(x,y) != bitmap.getPixel(x,y)) changed++
+                }
+                assertTrue("${theme.id} $connection draws live guidance", changed > 100)
+                idle.recycle()
+            } else if (approvedRibbon) {
                 // The two approved Ribbon designs place the live turn information
                 // in a split top bar on both connections, rather than covering the
                 // old right-hand provider window. Compare against no guidance so

@@ -54,7 +54,7 @@ internal data class ClusterTheme(
         ECLIPSE, FLOAT_GLASS, HORIZON_PLUS, PRISM,
         OVAL_FRAME, DUAL_DIAL, WIDE_HORIZON, ELONGATED,
         SIG_AURORA_EVO, SIG_ONYX, SIG_HORIZON, SIG_NEXUS, SIG_LUXE, SIG_TERRAIN, SIG_METRO, SIG_VELOCITY, SIG_SERENITY, SIG_NEBULA, SIG_CLASSIC, SIG_CRYSTAL, MAP_FOCUS, MAP_PANORAMIC, MAP_GLASS, MAP_TRIPLE_DIAL, MAP_COCKPIT, MAP_AURORA,
-        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, SILVERGLASS, ONE_DRIVE, PANORAMIC_HORIZON, SADDLE_HORIZON, SCARLET_FOIL, CHAMPAGNE_NOIR, PLATINUM_HORIZON, NOIR_HORIZON, JADE_CANOPY, DESIGNER_COLLECTION, OPTICAL_GLASS }
+        SIG_FLOW, SIG_GALAXY, SIG_OPEN_ROAD, SIG_HYPERDRIVE, SIG_PLAY, SIG_ELITE, SIG_VISION, SIG_AERO, SIG_FACET, WIDE_STAGE, SKYLINE, FORGED_TOURING, JUNCTION_LENS, PANORAMA_GT, RALLY_WORKS, OPAL_TOURER, MATERIAL_MOTION, ROADBOOK, SILVERGLASS, ONE_DRIVE, PANORAMIC_HORIZON, SADDLE_HORIZON, SCARLET_FOIL, CHAMPAGNE_NOIR, PLATINUM_HORIZON, NOIR_HORIZON, JADE_CANOPY, DESIGNER_COLLECTION, OPTICAL_GLASS, TOURING_DIAL }
     enum class Face { SANS, SERIF, MONO }
 
     /**
@@ -83,7 +83,7 @@ internal data class ClusterTheme(
         Layout.PLATINUM_HORIZON -> if (id == ClusterThemes.PLATINUM_HORIZON) DiConnectViews.MapWindow.FULL else PLATINUM_HORIZON_WINDOW
         // These two artwork layers use the same standard full cluster stream,
         // including its default provider hints. The leather mask is independent.
-        Layout.PANORAMIC_HORIZON, Layout.DESIGNER_COLLECTION, Layout.OPTICAL_GLASS -> DiConnectViews.MapWindow.FULL
+        Layout.PANORAMIC_HORIZON, Layout.DESIGNER_COLLECTION, Layout.OPTICAL_GLASS, Layout.TOURING_DIAL -> DiConnectViews.MapWindow.FULL
         Layout.NOIR_HORIZON -> when (id) {
             ClusterThemes.CHROMATIC_NOIR -> DiConnectViews.MapWindow.FULL
             ClusterThemes.NOIR_HORIZON -> DiConnectViews.MapWindow.FULL
@@ -305,17 +305,17 @@ internal object ClusterThemes {
             text = Color.rgb(244, 236, 220), secondary = Color.argb(205, 217, 184, 120), accent = Color.rgb(217, 184, 120),
             charge = Color.rgb(150, 220, 190), surface = Color.argb(210, 9, 10, 13), edge = Color.argb(140, 217, 184, 120)),
         ClusterTheme("grand-tourer", "Grand Tourer", ThemeCategory.LUXURY, panel = ClusterTheme.Panel.GOLD_LINE,
-            layout = ClusterTheme.Layout.TWIN_DIALS, face = ClusterTheme.Face.SERIF, text = Color.rgb(246, 238, 218),
+            layout = ClusterTheme.Layout.TOURING_DIAL, face = ClusterTheme.Face.SERIF, text = Color.rgb(246, 238, 218),
             secondary = Color.argb(200, 214, 176, 112), accent = Color.rgb(214, 176, 112), charge = Color.rgb(150, 210, 185),
             surface = Color.argb(242, 16, 13, 10), edge = Color.argb(170, 214, 176, 112)),
         ClusterTheme("rally", "Rally", ThemeCategory.SPORT, panel = ClusterTheme.Panel.CARBON,
             speed = ClusterTheme.Speed.ITALIC, flow = ClusterTheme.Flow.LED, accent = Color.rgb(255, 45, 60),
             charge = Color.rgb(58, 168, 255), surface = Color.argb(232, 21, 22, 26)),
         ClusterTheme("twin-turbo", "Twin Turbo", ThemeCategory.SPORT, panel = ClusterTheme.Panel.CARBON,
-            layout = ClusterTheme.Layout.TWIN_DIALS, accent = Color.rgb(255, 40, 40), charge = Color.rgb(60, 170, 255),
+            layout = ClusterTheme.Layout.TOURING_DIAL, accent = Color.rgb(255, 40, 40), charge = Color.rgb(60, 170, 255),
             surface = Color.argb(240, 16, 16, 19), edge = Color.argb(110, 255, 255, 255)),
         ClusterTheme("midnight-sapphire", "Midnight Sapphire", ThemeCategory.SPORT, panel = ClusterTheme.Panel.FROST,
-            layout = ClusterTheme.Layout.TWIN_DIALS, text = Color.rgb(240, 248, 255), secondary = Color.rgb(168, 194, 231),
+            layout = ClusterTheme.Layout.TOURING_DIAL, text = Color.rgb(240, 248, 255), secondary = Color.rgb(168, 194, 231),
             accent = Color.rgb(119, 177, 255), charge = Color.rgb(103, 229, 214), surface = Color.argb(246, 9, 21, 43),
             edge = Color.argb(155, 119, 177, 255)),
         ClusterTheme("ribbon", "Ribbon", ThemeCategory.SPORT, panel = ClusterTheme.Panel.FROST, layout = ClusterTheme.Layout.RIBBONS,
@@ -591,7 +591,7 @@ internal object ClusterThemeFamilies {
         "ribbon" to listOf("ribbon", "neon-ribbon", "silver-ribbon", "studio-vaporwave"),
         "deck" to listOf("horizon", "coastline", "eucalypt-tour", "candy-deck", "studio-pop-play"),
         "sidebar" to listOf("tower", "command", "forest", "studio-album-studio"),
-        "twin" to listOf("twin-turbo", "grand-tourer", "midnight-sapphire", "midnight-dials", "racing-green"),
+        "twin" to listOf("midnight-dials", "racing-green"),
         "gauge" to listOf("redline", "circuit", "lava"),
         "lcd" to listOf("retro-lcd", "vapour", "amber-lcd", "studio-retro-lcd"),
         "arcs" to listOf("vector", "solar", "glacier", "studio-orbital"),
@@ -621,7 +621,7 @@ internal object ClusterThemeFamilies {
             .values.groupBy { it.first().category }
 
     fun key(theme: ClusterTheme): Any {
-        if (theme.layout == ClusterTheme.Layout.OPTICAL_GLASS) return theme.id
+        if (theme.layout == ClusterTheme.Layout.OPTICAL_GLASS || theme.layout == ClusterTheme.Layout.TOURING_DIAL) return theme.id
         ClusterDesignerGallery.designer(theme)?.let { return it }
         val rawPackId = theme.id.takeIf { it.startsWith(ThemePacks.ID_PREFIX) }
             ?.removePrefix(ThemePacks.ID_PREFIX)

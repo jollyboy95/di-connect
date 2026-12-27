@@ -25,8 +25,10 @@ class ClusterThemeFamilyTest {
             assertEquals(listOf("vector", "solar"), family(ThemeCategory.TECH, "vector").map { it.id })
             assertEquals(listOf("ribbon"), family(ThemeCategory.SPORT, "ribbon").map { it.id })
             assertEquals(listOf("neon-ribbon"), family(ThemeCategory.NIGHT, "neon-ribbon").map { it.id })
-            assertEquals(listOf("grand-tourer", "twin-turbo", "midnight-sapphire").toSet(),
-                family(ThemeCategory.LUXURY, "midnight-sapphire").map { it.id }.toSet())
+            for ((id, category) in listOf("grand-tourer" to ThemeCategory.LUXURY,
+                "twin-turbo" to ThemeCategory.SPORT, "midnight-sapphire" to ThemeCategory.SPORT)) {
+                assertEquals(listOf(id), family(category, id).map { it.id })
+            }
             if (connection == ClusterConnection.ANDROID_AUTO) {
                 assertEquals(3, family(ThemeCategory.LUXURY_INSPIRED, ClusterThemes.CHROMATIC_NOIR).size)
             } else {
@@ -41,7 +43,6 @@ class ClusterThemeFamilyTest {
         val builtIn = ClusterThemes.builtIn.associateBy { it.id }
         for ((originalId, rawPackId) in listOf(
             "tower" to "forest", "horizon" to "candy-deck", "vector" to "glacier",
-            "grand-tourer" to "midnight-dials", "grand-tourer" to "racing-green",
             "circuit" to "lava", "halo" to "sunset-orbit",
         )) {
             val original = builtIn.getValue(originalId)
@@ -52,6 +53,10 @@ class ClusterThemeFamilyTest {
             assertEquals(ClusterThemeFamilies.key(original), ClusterThemeFamilies.key(variant))
             assertNotEquals(original.id, variant.id)
         }
+        val twins = listOf("midnight-dials", "racing-green").map { pack.getValue(ThemePacks.ID_PREFIX + it) }
+        assertEquals(1, twins.map(ClusterThemeFamilies::key).distinct().size)
+        assertEquals(listOf(twins), ClusterThemeFamilies.browseByCategory(twins).values.single())
+        assertNotEquals(ClusterThemeFamilies.key(builtIn.getValue("grand-tourer")), ClusterThemeFamilies.key(twins.first()))
         val focus = pack.getValue(ThemePacks.ID_PREFIX + "map-focus")
         val panorama = pack.getValue(ThemePacks.ID_PREFIX + "map-panoramic")
         assertNotEquals(ClusterThemeFamilies.key(focus), ClusterThemeFamilies.key(panorama))
