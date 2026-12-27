@@ -65,7 +65,7 @@ internal object GwmOutputs {
     private var dplayLayer: com.andrerinas.openheadunit.DiConnectViews.Layer? = null
     private var dplayLayerNavCard = false
     private var dplayHud: com.andrerinas.openheadunit.DiConnectViews.Layer? = null
-    private var surface: Surface? = null
+    private var mapSurface: ClusterMapSurface<SurfaceTexture, Surface>? = null
 
     private var hudManager: WindowManager? = null
     private var hudView: GwmHeadUpView? = null
@@ -254,6 +254,7 @@ internal object GwmOutputs {
         try {
             windows.addView(root, overlayParams(opaque = true))
         } catch (error: RuntimeException) {
+            retireMapSurface("overlay refused")
             layer = null
             dplayLayer?.release()
             dplayLayer = null
@@ -269,7 +270,7 @@ internal object GwmOutputs {
             // Keep the current surface, decoder and Android Auto session intact. Only the
             // TextureView's bounds change; its existing size callback reapplies codec margins.
             if (!sizedPanel || !requested.valid || clusterRoot !== root ||
-                !texture.isAvailable || surface?.isValid != true) {
+                !texture.isAvailable || mapSurface?.surface?.isValid != true) {
                 false
             } else if (requested == localWindow) {
                 true
@@ -307,12 +308,22 @@ internal object GwmOutputs {
             val m = ClusterMapConfig.cropMatrix(profile, width, height)
             texture.setTransform(Matrix().apply { setScale(m[0], m[1]); postTranslate(m[2], m[3]) })
         }
+        val owner = ClusterMapSurface<SurfaceTexture, Surface> { surface, reason ->
+            try {
+                App.provide(app).clusterVideoDecoder.stopIfCurrentSurface(surface, reason)
+            } finally {
+                surface.release()
+            }
+        }
+        mapSurface = owner
         texture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
-                st.setDefaultBufferSize(profile.codecWidth, profile.codecHeight)
-                applyCrop(width, height)
-                val s = Surface(st)
-                surface = s
+                if (texture.surfaceTexture !== st) return
+                val s = owner.available(st) {
+                    st.setDefaultBufferSize(profile.codecWidth, profile.codecHeight)
+                    applyCrop(width, height)
+                    Surface(st)
+                } ?: return
                 AppLog.i("GWM cluster: map surface ready ${width}x$height on display ${display.displayId}")
                 App.provide(app).clusterVideoDecoder.setSurface(s)
                 // A codec on a new surface needs a keyframe before it can draw anything.
@@ -320,26 +331,29 @@ internal object GwmOutputs {
                 dplayLayer?.onMapPreviewReady()
             }
 
-            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = applyCrop(width, height)
+            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
+                if (owner.owns(st)) applyCrop(width, height)
+            }
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
 
             override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                releaseSurface(app, "GWM cluster window closed")
+                owner.destroyed(st)
                 return true
             }
         }
         return texture
     }
 
-    private fun releaseSurface(app: Context, reason: String) {
-        val s = surface ?: return
-        surface = null
-        App.provide(app).clusterVideoDecoder.stopIfCurrentSurface(s, reason)
-        s.release()
+    private fun retireMapSurface(reason: String) {
+        val owner = mapSurface
+        mapSurface = null
+        // Losing a window during projection must retain the cluster codec's stream configuration.
+        owner?.retire(if (running) null else reason)
     }
 
     private fun hideCluster(reason: String) {
         GwmVehicleData.removeListener(vehicleListener)
+        retireMapSurface(reason)
         val root = clusterRoot
         val windows = clusterManager
         clusterRoot = null
@@ -353,8 +367,6 @@ internal object GwmOutputs {
             AppLog.i("GWM cluster: window removed ($reason)")
             clusterStatus = "Closed: $reason."
         }
-        // The TextureView's destroy callback normally frees this; a vanished display may skip it.
-        appContext?.let { releaseSurface(it, reason) }
     }
 
     // --- Head-up display ----------------------------------------------------------------------
