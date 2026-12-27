@@ -54,6 +54,7 @@ class CarPlayVpnService : VpnService() {
         val media: AirPlayMediaHandler,
         val additionalAddresses: List<InetAddress> = emptyList(),
         val listenerIdentity: AirPlayListenerIdentity? = null,
+        val served: ServedAirPlay? = null,
     )
 
     private val binder = LocalBinder()
@@ -176,6 +177,10 @@ class CarPlayVpnService : VpnService() {
         if (attachment?.listenerIdentity === owner) releaseLocked()
     }
 
+    @Synchronized
+    internal fun servedWireless(owner: AirPlayListenerIdentity): ServedAirPlay? =
+        attachment?.served?.takeIf { active.get() && it.ownedBy(owner) }
+
     fun isAttached(): Boolean = active.get() && attachment != null
 
     /** Port the AirPlay listener actually bound, which may differ from the configured port. */
@@ -219,20 +224,29 @@ class CarPlayVpnService : VpnService() {
         generation: Int,
         replacement: AirPlayAttachment,
     ) {
-        val servers = if (replacement.additionalAddresses.isEmpty()) {
-            listOf(AirPlayPortSelector.bind(replacement.address, replacement.config.port) { busy, bound ->
-                Log.w(TAG, "AirPlay port $busy is in use; listening on $bound instead")
-            })
-        } else {
-            AirPlayPortSelector.bindAll(listOf(replacement.address) + replacement.additionalAddresses,
-                replacement.config.port) { busy, bound ->
-                Log.w(TAG, "AirPlay port $busy is in use; listening on $bound instead")
-            }
+        val fallback = { busy: Int, bound: Int ->
+            Log.w(TAG, "AirPlay port $busy is in use; listening on $bound instead")
+            Unit
         }
-        val server = servers.first()
-        attachment = replacement.copy(config = replacement.config.copy(port = server.localPort))
-        serverSocket = server
+        val bindings = if (replacement.additionalAddresses.isEmpty()) {
+            val socket = AirPlayPortSelector.bind(replacement.address, replacement.config.port, onFallback = fallback)
+            listOf(AirPlayPortSelector.Bound(replacement.address, socket.localPort, socket))
+        } else {
+            AirPlayPortSelector.bindListeners(listOf(replacement.address) + replacement.additionalAddresses,
+                replacement.config.port, onFallback = fallback)
+        }
+        val servers = bindings.map { it.socket }
+        serverSocket = servers.first()
         additionalServers = servers.drop(1)
+        val primary = bindings.first()
+        attachment = replacement.copy(
+            address = primary.address,
+            config = replacement.config.copy(port = primary.port),
+            additionalAddresses = bindings.drop(1).map { it.address },
+            served = replacement.listenerIdentity?.let { owner ->
+                ServedAirPlay(owner, bindings)
+            },
+        )
         servers.forEach { bound ->
             runCatching { replacement.listener.onDebugLog(
                 "airplay listener ready family=${if (bound.inetAddress is Inet6Address) "IPv6" else "IPv4"} port=${bound.localPort}",

@@ -1,9 +1,14 @@
 package com.shilapi.xcertplay.network
 
+import android.system.ErrnoException
+import android.system.OsConstants
+import java.io.Closeable
 import java.net.BindException
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.SocketException
 
 /**
  * Binds the AirPlay control listener, falling back when the preferred port is already taken.
@@ -22,31 +27,88 @@ object AirPlayPortSelector {
         preferredPort: Int,
         fallbackPorts: Iterable<Int> = FALLBACK_PORTS,
         onFallback: (Int, Int) -> Unit = { _, _ -> },
-    ): List<ServerSocket> {
-        require(addresses.isNotEmpty()) { "At least one listener address is required" }
+    ): List<ServerSocket> = bindListeners(addresses, preferredPort, fallbackPorts, onFallback).map { it.socket }
+
+    internal class Bound<S>(val address: InetAddress, val port: Int, val socket: S)
+
+    internal fun bindListeners(
+        addresses: List<InetAddress>,
+        preferredPort: Int,
+        fallbackPorts: Iterable<Int> = FALLBACK_PORTS,
+        onFallback: (Int, Int) -> Unit,
+    ) = bindSelected(addresses, preferredPort, fallbackPorts, onFallback, ::ServerSocket) { server, address, port ->
+        server.bind(InetSocketAddress(address, port))
+        server.localPort
+    }
+
+    // Independent implementation of the partial listener recovery described in
+    // https://github.com/shihabal3amri/DiPlay/pull/1361 (GPL-3.0).
+    internal fun <S : Closeable> bindSelected(
+        addresses: List<InetAddress>,
+        preferredPort: Int,
+        fallbackPorts: Iterable<Int>,
+        onFallback: (Int, Int) -> Unit,
+        create: () -> S,
+        bind: (S, InetAddress, Int) -> Int,
+    ): List<Bound<S>> {
+        require(addresses.isNotEmpty() && addresses.none {
+            it.isAnyLocalAddress || (it is Inet6Address && it.isLinkLocalAddress && it.scopeId <= 0)
+        })
+        val selected = addresses.distinctBy { it to (it as? Inet6Address)?.scopeId }
         val candidates = listOf(preferredPort) + fallbackPorts.filter { it != preferredPort } + List(4) { 0 }
-        for (candidate in candidates) {
-            val servers = mutableListOf<ServerSocket>()
+        ports@ for (candidate in candidates) {
+            val servers = mutableListOf<Bound<S>>()
+            var unavailable: SocketException? = null
             try {
-                for (address in addresses.distinct()) {
-                    servers.add(bindPort(address, servers.firstOrNull()?.localPort ?: candidate))
+                for (address in selected) {
+                    val socket = create()
+                    val requested = servers.firstOrNull()?.port ?: candidate
+                    try {
+                        val port = bind(socket, address, requested)
+                        check(port in 1..65535 && (requested == 0 || requested == port))
+                        servers.add(Bound(address, port, socket))
+                    } catch (error: Throwable) {
+                        closeAfterFailure(socket, error)
+                        if (error !is SocketException) throw error
+                        when (bindErrno(error)) {
+                            "EADDRNOTAVAIL", "EAFNOSUPPORT" -> unavailable = error
+                            "EADDRINUSE" -> {
+                                servers.forEach { closeAfterFailure(it.socket, error) }
+                                continue@ports
+                            }
+                            else -> throw error
+                        }
+                    }
                 }
-            } catch (error: Throwable) {
-                servers.forEach { closeAfterFailure(it, error) }
-                if (error is BindException) continue
-                throw error
-            }
-            try {
-                val port = servers.first().localPort
+                if (servers.isEmpty()) throw checkNotNull(unavailable)
+                val port = servers.first().port
                 if (preferredPort != 0 && port != preferredPort) onFallback(preferredPort, port)
                 return servers
             } catch (error: Throwable) {
-                servers.forEach { closeAfterFailure(it, error) }
+                servers.forEach { closeAfterFailure(it.socket, error) }
                 throw error
             }
         }
         throw BindException("No common AirPlay port available for the selected interface addresses")
     }
+
+    private fun bindErrno(error: SocketException): String? {
+        val cause = error.cause
+        if (cause is ErrnoException) {
+            return when (cause.errno) {
+                OsConstants.EADDRNOTAVAIL -> "EADDRNOTAVAIL"
+                OsConstants.EAFNOSUPPORT -> "EAFNOSUPPORT"
+                OsConstants.EADDRINUSE -> "EADDRINUSE"
+                else -> null
+            }
+        }
+        // Some libcore versions retain only the symbolic errno in the bind message.
+        // An opaque BindException can retry the whole port, never drop an address.
+        val symbol = if (cause == null) bindMessage.matchEntire(error.message.orEmpty())?.groupValues?.get(1) else null
+        return symbol ?: if (error is BindException) "EADDRINUSE" else null
+    }
+
+    private val bindMessage = Regex("""(?:bind failed: )?(E[A-Z0-9]+)(?: \([^()]*\))?""")
 
     fun bind(
         address: InetAddress,
@@ -94,7 +156,7 @@ object AirPlayPortSelector {
         throw error
     }
 
-    private fun closeAfterFailure(server: ServerSocket, error: Throwable) {
+    private fun closeAfterFailure(server: Closeable, error: Throwable) {
         try {
             server.close()
         } catch (closeError: Throwable) {

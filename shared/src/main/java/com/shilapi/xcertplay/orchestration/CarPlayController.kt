@@ -291,7 +291,6 @@ class CarPlayController(
     @Volatile private var wiredSessionActive = false
     @Volatile private var wiredStartSentAtNanos: Long? = null
     @Volatile private var wirelessPublishedAddress: InetAddress? = null
-    @Volatile private var wirelessAlternateAddress: InetAddress? = null
     @Volatile private var wirelessAddressRecovery: HotspotAddressRecovery? = null
     private val startupTimer = java.util.concurrent.ScheduledThreadPoolExecutor(1) { task ->
         Thread(task, "diplay-first-tcp-timeout").apply { isDaemon = true }
@@ -1320,25 +1319,21 @@ class CarPlayController(
                 log = { if (!isStaleWirelessRun(generation)) debugLog(it) },
             )
             val candidates = addressRecovery.awaitCandidates(hotspotCandidates(hotspotInfo), preferredFamily)
-            val hostAddress = HotspotAddressPolicy.select(candidates, preferredFamily)
-                ?: hotspotInfo.hostAddress
-                ?: throw IOException(
-                    "Wireless hotspot did not provide a usable host address",
-                )
-            synchronized(wirelessResourceLock) {
-                if (isStaleWirelessRun(generation)) return
-                wirelessPublishedAddress = hostAddress
-                wirelessAlternateAddress = HotspotAddressPolicy.alternateFamilyCandidate(candidates, hostAddress)
-                wirelessAddressRecovery = addressRecovery
+            // Existing Wi-Fi is pinned to the manager's explicit link selection. For a new
+            // hotspot retain the existing late-family preference on its named interface.
+            val selected = if (hotspotInfo.backend == WirelessHotspotBackend.EXISTING_WIFI) {
+                hotspotInfo.hostAddresses
+            } else {
+                listOfNotNull(HotspotAddressPolicy.select(candidates, preferredFamily)) + hotspotInfo.hostAddresses
             }
-            if (
-                hostAddress is Inet6Address &&
-                (!hostAddress.isLinkLocalAddress || hostAddress.scopeId == 0)
-            ) {
-                throw IOException(
-                    "Wireless hotspot link-local IPv6 address is not scoped",
-                )
+            fun selectedListeners(): List<InetAddress> {
+                val iface = hotspotInfo.interfaceName?.let { NetworkInterface.getByName(it) }
+                    ?: throw IOException("Selected wireless interface unavailable")
+                return HotspotAddressPolicy.listenerAddresses(
+                    selected, iface.inetAddresses.toList(), iface.index, preferredFamily,
+                ).ifEmpty { throw IOException("Selected wireless addresses unavailable") }
             }
+            val hostAddress = selectedListeners().first()
             val hostAddressText = hostAddressText(hostAddress)
             val deviceIdentifier = hotspotInfo.bssid
                 ?.takeUnless { it.equals(ADAPTER_ADDRESS_PLACEHOLDER, ignoreCase = true) }
@@ -1348,7 +1343,6 @@ class CarPlayController(
                     "iface=${hotspotInfo.interfaceName ?: "unknown"} " +
                     "family=${if (hostAddress is Inet6Address) "IPv6" else "IPv4"} " +
                     "preference=${preferredFamily ?: "default"} " +
-                    "alternate=${wirelessAlternateAddress != null} " +
                     "identitySource=${if (deviceIdentifier == hotspotInfo.bssid) "interface" else "saved"} " +
                     "host=$hostAddressText " +
                     "band=${hotspotInfo.bandLabel} channel=${hotspotInfo.channel} " +
@@ -1411,12 +1405,13 @@ class CarPlayController(
             onStatus(CarPlayStatus.AttachingNetwork)
             val service = awaitVpnService()
                 ?: throw IOException("Could not bind the CarPlay AirPlay service")
-            synchronized(wirelessResourceLock) {
+            val served = synchronized(wirelessResourceLock) {
                 if (isStaleWirelessRun(generation)) return
                 startedHotspot?.validateReady()
+                val listeners = selectedListeners()
                 when (
                     val result = service.attachWireless(
-                        bindAddress = hostAddress,
+                        bindAddress = listeners.first(),
                         config = wirelessAirPlayConfig,
                         identity = identity,
                         pairings = pairings,
@@ -1424,7 +1419,7 @@ class CarPlayController(
                         listener = wirelessSessionListener(generation, watchdog, diagnostics),
                         listenerIdentity = watchdog.listener,
                         media = media,
-                        additionalBindAddresses = hotspotInfo.hostAddresses.filter { it != hostAddress },
+                        additionalBindAddresses = listeners.drop(1),
                     )
                 ) {
                     CarPlayVpnService.AttachResult.Started -> Unit
@@ -1435,11 +1430,17 @@ class CarPlayController(
                         throw IOException(result.message)
                     }
                 }
+                val bound = service.servedWireless(watchdog.listener)
+                    ?: throw IOException("Wireless listener attachment retired")
+                if (isStaleWirelessRun(generation)) return
+                wirelessPublishedAddress = bound.primary
+                wirelessAddressRecovery = addressRecovery
+                bound
             }
-            val listenerPort = service.boundPort() ?: wirelessAirPlayConfig.port
+            val listenerPort = served.port
             val advertisedAirPlayConfig = wirelessAirPlayConfig.copy(port = listenerPort)
             debugLog(
-                "wireless AirPlay listener attached bind=$hostAddressText " +
+                "wireless AirPlay listener attached bind=${served.iapAddress} " +
                     "port=$listenerPort" +
                     (if (listenerPort != airPlayConfig.port) " (preferred ${airPlayConfig.port} in use)" else ""),
             )
@@ -1451,16 +1452,17 @@ class CarPlayController(
                 context = appContext,
                 config = advertisedAirPlayConfig,
                 identity = identity,
-                advertisedHost = hostAddress.hostAddress,
+                advertisedHost = served.primary.hostAddress,
                 // Bind discovery and its connect probe to the same AP/address family as AirPlay.
                 // The car hotspot previously used system NSD, which could resolve another interface
                 // or IPv6 while the listener/probe was bound to the AP's IPv4 address.
                 useInterfaceMdns = true,
                 onEvent = { event -> debugLog("wireless bonjour: ${event.diagnosticSummary()}") },
-                additionalAddresses = hotspotInfo.hostAddresses.filter { it != hostAddress },
+                additionalAddresses = served.additional,
             )
             synchronized(wirelessResourceLock) {
                 if (isStaleWirelessRun(generation)) return
+                if (service.servedWireless(watchdog.listener) !== served) throw IOException("Wireless listener retired")
                 bonjour = bonjourClient
                 startedHotspot?.validateReady()
                 bonjourClient.start()
@@ -1550,18 +1552,22 @@ class CarPlayController(
                 passphrase = hotspotInfo.passphrase,
                 channel = hotspotInfo.channel,
                 security = hotspotInfo.security,
-                ipAddresses = listOf(hostAddressText),
+                ipAddresses = listOf(served.iapAddress),
                 airPlayPort = listenerPort,
                 deviceIdentifier = deviceIdentifier,
                 publicKey = identity.publicKeyHex,
                 sourceVersion = airPlayConfig.sourceVersion,
                 accessPointBssid = hotspotInfo.accessPointBssid,
             )
-            wirelessRuntimeIdentification = runtimeIdentification
-            wirelessAirPlayEndpoint = endpoint
+            synchronized(wirelessResourceLock) {
+                if (isStaleWirelessRun(generation)) return
+                if (service.servedWireless(watchdog.listener) !== served) throw IOException("Wireless listener retired")
+                wirelessRuntimeIdentification = runtimeIdentification
+                wirelessAirPlayEndpoint = endpoint
+            }
             debugLog(
                 "wireless endpoint addressCount=${endpoint.ipAddresses.size} " +
-                    "family=${if (hostAddress is Inet6Address) "IPv6" else "IPv4"} " +
+                    "family=${if (served.primary is Inet6Address) "IPv6" else "IPv4"} " +
                     "port=${endpoint.airPlayPort} channel=${endpoint.channel} security=${endpoint.security}",
             )
             media.setIapTunnelHandler(::startWirelessTunnelControl)
@@ -2751,7 +2757,6 @@ class CarPlayController(
             wirelessRuntimeIdentification = null
             wirelessAirPlayEndpoint = null
             wirelessPublishedAddress = null
-            wirelessAlternateAddress = null
             wirelessAddressRecovery = null
             wirelessHandoffRequested.set(false)
             wirelessTunnelReady.set(false)
