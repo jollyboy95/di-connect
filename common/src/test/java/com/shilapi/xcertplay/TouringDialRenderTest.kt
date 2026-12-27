@@ -98,13 +98,23 @@ class TouringDialRenderTest {
             }
             val missing = render(data.copy(odometerKm = null))
             val grand = theme.id == "grand-tourer"
-            if (grand) changed(missing, 140, 81, 276, 105) else changed(missing, 8, 320, 146, 345)
+            if (grand) changed(missing, 5, 218, 74, 240) else changed(missing, 8, 320, 146, 345)
+            if (grand) {
+                changed(long, 5, 218, 74, 240)
+                for (y in 80*scale until 273*scale) for (x in 100*scale until 310*scale)
+                    if (active.getPixel(x,y) != missing.getPixel(x,y)) fail("$prefix ODO inside dial")
+                changed(long, 865, 175, 957, 208)
+            }
+            for (x in 690*scale until 800*scale) {
+                val y = 353*scale
+                assertNotEquals("$prefix lower trim $x", map.getPixel(x,y), active.getPixel(x,y))
+            }
             missing.recycle()
             val stopped = render(data.copy(speedKph = 0f))
             changed(stopped, 85, 130, 280, 190)
             stopped.recycle()
             val noFuel = render(data.copy(fuelPercent = null, rangeKm = null))
-            if (grand) changed(noFuel, 145, 230, 263, 277) else changed(noFuel, 146, 320, 289, 350)
+            if (grand) changed(noFuel, 5, 107, 64, 174) else changed(noFuel, 146, 320, 289, 350)
             noFuel.recycle()
             changed(idle, 770, 175, 960, 240)
             val top = if (grand) 4 else 78

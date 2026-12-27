@@ -64,10 +64,31 @@ internal class TouringDialDashboard(context: Context, private val theme: Cluster
         })
         canvas.scale(out.width / 960f, out.height / 360f)
         val opening = Path().apply {
-            moveTo(435f, 110f); lineTo(600f, 110f)
-            cubicTo(625f, 212f, 798f, 302f, 970f, 263f)
-            lineTo(970f, 370f); lineTo(725f, 370f)
-            cubicTo(602f, 348f, 624f, 265f, 435f, 260f)
+            // Remove only residual alpha along the route inside the transparent aperture.
+            addOval(429f, 72f, 531f, 303f, Path.Direction.CW)
+            // Follow the leather seam, carbon bevel or crystal facet out to the edge.
+            // Each throat begins inside the open map, leaving the lower rail intact.
+            when {
+                grand -> {
+                    moveTo(720f, 258f)
+                    cubicTo(808f, 297f, 854f, 319f, 968f, 292f)
+                    lineTo(968f, 366f); lineTo(835f, 366f)
+                    cubicTo(811f, 344f, 801f, 306f, 720f, 296f)
+                }
+                turbo -> {
+                    moveTo(753f, 279f)
+                    lineTo(968f, 279f); lineTo(968f, 365f); lineTo(815f, 365f)
+                    cubicTo(815f, 349f, 838f, 333f, 838f, 321f)
+                    quadTo(838f, 311f, 820f, 308f)
+                    lineTo(753f, 304f)
+                }
+                else -> {
+                    moveTo(735f, 258f)
+                    cubicTo(805f, 272f, 879f, 315f, 968f, 305f)
+                    lineTo(968f, 365f); lineTo(837f, 365f)
+                    cubicTo(815f, 343f, 787f, 312f, 735f, 295f)
+                }
+            }
             close()
         }
         canvas.drawPath(opening, Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -105,19 +126,31 @@ internal class TouringDialDashboard(context: Context, private val theme: Cluster
         val range = frame.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { "${it.roundToInt()} km" }
         val odo = StandardClusterVehicleReadouts.formatOdometer(frame.odometerKm)
         if (fuel != null || range != null) {
-            val px = if (grand) 173f else 161f
-            val py = if (grand) 245f else 334f
+            val px = if (grand) 32f else 161f
+            val py = if (grand) 116f else 334f
             if (frame.fuelDoorLeft) marker.drawLeftOfPump(c, px, py, 5f, theme.text)
             val icon = c.save()
             c.translate(px, py - 5f)
             c.drawPath(pump, pumpInk)
             c.restoreToCount(icon)
             if (grand) {
-                label(c, fuel, 215f, 250f, 16f, 52f)
-                label(c, range, 208f, 271f, 15f, 84f)
+                label(c, fuel, 34f, 146f, 18f, 58f)
+                label(c, range, 33f, 171f, 15f, 60f, numeric = true)
             } else label(c, listOfNotNull(fuel, range).joinToString("  "), 231f, 339f, 14f, 106f)
         }
-        label(c, odo, if (grand) 208f else 76f, if (grand) 99f else 339f, 15f, 134f)
+        if (grand) {
+            odo?.let {
+                label(c, "ODO", 36f, 214f, 12f, 54f, theme.accent)
+                val total = it.removePrefix("ODO ").removeSuffix(" km")
+                ink.typeface = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+                ink.textSize = 15f
+                ink.textScaleX = (66f / ink.measureText(total)).coerceAtMost(1f)
+                ink.color = theme.text
+                c.drawText(total, 39f, 235f, ink)
+                ink.textScaleX = 1f
+                label(c, "km", 42f, 251f, 12f, 36f)
+            }
+        } else label(c, odo, 76f, 339f, 15f, 134f)
         clock.timeZone = TimeZone.getDefault()
         line.color = when {
             grand -> 0xf31b110b.toInt()
@@ -129,13 +162,25 @@ internal class TouringDialDashboard(context: Context, private val theme: Cluster
         label(c, frame.outsideTempC?.takeIf(Float::isFinite)?.let { "${it.roundToInt()}°C" },
             686f, 24f, 15f, 61f)
         frame.guidance?.let { g ->
-            val cx = if (grand) 911f else 858f
-            val cy = if (grand) 203f else 204f
-            val width = if (grand) 88f else 151f
-            arrow?.invoke(c, RectF(cx - 37f, cy - 23f, cx - 17f, cy - 3f))
-            label(c, g.distance, cx + 14f, cy - 7f, 16f, 57f)
-            label(c, g.road, cx, cy + 12f, 14f, width)
-            label(c, g.trip, cx, cy + 30f, 14f, width)
+            if (grand) {
+                arrow?.invoke(c, RectF(879f, 130f, 901f, 152f))
+                label(c, g.distance, 929f, 147f, 16f, 54f, numeric = true)
+                g.road?.trim()?.takeIf { it.isNotEmpty() }?.let { road ->
+                    ink.typeface = face
+                    ink.textSize = 14f
+                    val fit = ink.breakText(road, true, 91f, null)
+                    val split = if (fit == road.length) fit else
+                        road.lastIndexOf(' ', fit).takeIf { it > 0 } ?: fit
+                    label(c, road.take(split), 910f, 187f, 14f, 92f)
+                    label(c, road.drop(split).trimStart(), 910f, 204f, 14f, 92f)
+                }
+                label(c, g.trip, 910f, 230f, 14f, 94f, numeric = true)
+            } else {
+                arrow?.invoke(c, RectF(821f, 181f, 841f, 201f))
+                label(c, g.distance, 872f, 197f, 16f, 57f)
+                label(c, g.road, 858f, 216f, 14f, 151f)
+                label(c, g.trip, 858f, 234f, 14f, 151f)
+            }
         }
         frame.media?.let { m ->
             val cover = m.cover?.takeUnless { it.isRecycled }
