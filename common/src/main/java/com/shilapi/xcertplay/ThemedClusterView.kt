@@ -1185,7 +1185,31 @@ internal class ThemedClusterView(
                 }
             }
         }
-        drawImportedOdo(canvas,w,h,.243f,.889f,.140f,muted)
+        StandardClusterVehicleReadouts.from(snapshot).odometer?.let { label ->
+            // Leave space for the contrast edge beyond the stock signs (through x233 at 960).
+            val x = .248f * w
+            val y = .889f * h
+            val scale = h / 360f
+            val custom = ClusterThemeStore.textColor(context, false)
+            type(.028f * h, custom ?: muted, 500)
+            val width = text.measureText(label)
+            if (width > .134f * w) text.textSize *= .134f * w / width
+            if (custom == null) {
+                val edge = Paint(text).apply {
+                    style = Paint.Style.STROKE
+                    strokeJoin = Paint.Join.ROUND
+                    strokeWidth = 2f * scale
+                    color = Color.BLACK
+                }
+                canvas.drawText(label, x, y, edge)
+            } else if (ClusterThemeStore.textOutline(context, false) == 0) {
+                fill.color = ProjectedTextFinish.edge(custom, hud = false)
+                canvas.drawRoundRect(x - 3f * scale, .855f * h,
+                    x + text.measureText(label) + 3f * scale, .895f * h,
+                    3f * scale, 3f * scale, fill)
+            }
+            ProjectedTextFinish.draw(context, false, canvas, label, x, y, text)
+        }
         canvas.restoreToCount(saved)
     }
 
