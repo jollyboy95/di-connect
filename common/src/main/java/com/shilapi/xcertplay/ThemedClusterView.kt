@@ -911,8 +911,11 @@ internal class ThemedClusterView(
     private val monoShelf by lazy {
         // Continuous open edge beside the right credit and warning lamps.
         Path().apply {
-            moveTo(0f, 246f); lineTo(898f, 246f); lineTo(898f, 299f)
-            cubicTo(898f, 321f, 839f, 301f, 816f, 330f)
+            moveTo(0f, 246f); lineTo(960f, 246f); lineTo(960f, 267f)
+            lineTo(903f, 267f)
+            cubicTo(895f, 267f, 898f, 280f, 896f, 296f)
+            cubicTo(895f, 304f, 892f, 311f, 882f, 312f)
+            cubicTo(862f, 314f, 832f, 310f, 816f, 330f)
             cubicTo(803f, 346f, 798f, 360f, 768f, 360f)
             lineTo(0f, 360f); close()
         }
