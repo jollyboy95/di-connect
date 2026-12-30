@@ -29,6 +29,7 @@ import kotlin.math.roundToInt
  * Factory telltales are not redrawn or moved. Verify their clearances on the OFF-ROAD theme.
  */
 internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
+    private val h7FuelDoorLeft = H7FuelDoorSide.leftForBuild()
     private var snapshot: GwmVehicleData.Snapshot? = null
     private var guidance: ClusterTurnGuidance? = null
     private var music = ClusterMusicState.Snapshot()
@@ -207,19 +208,20 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
             lineTo(pumpX-h*.007f, baseline-icon*.24f)
             close()
         }
-        canvas.drawPath(triangle, fill)
+        val fuelPercent = data.fuelPercent?.takeIf { it in 0f..100f }
+        if (h7FuelDoorLeft && fuelPercent != null) canvas.drawPath(triangle, fill)
         val barLeft = pumpX+icon*1.15f
         val barWidth = w*.05f
         val barY = baseline-icon*.42f
         rect.set(barLeft, barY-h*.004f, barLeft+barWidth, barY+h*.004f)
         canvas.drawRoundRect(rect, h*.004f, h*.004f, track)
-        data.fuelPercent?.let {
+        fuelPercent?.let {
             rect.right=barLeft+barWidth*(it/100f).coerceIn(0f,1f)
             canvas.drawRoundRect(rect,h*.004f,h*.004f,if(it<15f) low else accentFill)
         }
         valuePaint(size)
         text.textAlign=Paint.Align.LEFT
-        ProjectedTextFinish.draw(context, false, canvas, data.fuelPercent?.let { "${it.roundToInt()}%" } ?: "—%",
+        ProjectedTextFinish.draw(context, false, canvas, fuelPercent?.let { "${it.roundToInt()}%" } ?: "—%",
             barLeft+barWidth+w*.012f,baseline,text)
         text.textAlign=Paint.Align.RIGHT
         ProjectedTextFinish.draw(context, false, canvas, data.rangeKm?.let { "${it.roundToInt()} km" } ?: "— km",

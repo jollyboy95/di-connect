@@ -892,9 +892,8 @@ internal class ThemedClusterView(
         type(.022f * h, theme.secondary, 500); ProjectedTextFinish.draw(context, false, canvas, "km/h", .2f * w + sw + 8f * s, y, text)
         val kw = kwNow()
         type(.026f * h, theme.accent, 500); ProjectedTextFinish.draw(context, false, canvas, kw?.let { GwmAndroidAutoClusterView.formatKw(it) } ?: "—", .29f * w, y, text)
-        type(.026f * h, theme.secondary, 500)
-        val fuel = listOfNotNull(data?.fuelPercent?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" }).joinToString(" · ")
-        ProjectedTextFinish.draw(context, false, canvas, fuel, .36f * w, y, text)
+        val fuel = listOfNotNull(data?.fuelPercent?.takeIf { it in 0f..100f }?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" }).joinToString(" · ")
+        studioFuel(canvas, fuel, .36f * w, y, .026f * h, theme.secondary)
         if (showMusic) music.info.title?.takeIf { it.isNotBlank() }?.let { title ->
             type(.026f * h, theme.text, 500)
             ProjectedTextFinish.draw(context, false, canvas, fit(listOfNotNull(title, music.info.artist).joinToString(" — "), .2f * w), .58f * w, y, text)
@@ -1049,10 +1048,9 @@ internal class ThemedClusterView(
         divider(canvas, left, inner, .53f * h)
         // Fuel and range.
         sideLabel(canvas, "FUEL", left, .58f * h)
-        val fuel = data?.fuelPercent
-        type(.036f * h, theme.text, 700, Paint.Align.RIGHT)
-        ProjectedTextFinish.draw(context, false, canvas, listOfNotNull(fuel?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" })
-            .joinToString("  ").ifEmpty { "—" }, inner, .585f * h, text)
+        val fuel = data?.fuelPercent?.takeIf { it in 0f..100f }
+        studioFuel(canvas, listOfNotNull(fuel?.let { "${it.roundToInt()}%" }, data?.rangeKm?.let { "${it.roundToInt()} km" })
+            .joinToString("  ").ifEmpty { "—" }, inner, .585f * h, .036f * h, weight = 700, align = Paint.Align.RIGHT)
         rect.set(left, .62f * h, inner, .62f * h + 10f * s); fill.color = Color.argb(46, 255, 255, 255)
         canvas.drawRoundRect(rect, 5f * s, 5f * s, fill)
         if (fuel != null) {
@@ -2042,8 +2040,8 @@ internal class ThemedClusterView(
         }
         fill.color = theme.text; canvas.drawRect(mid - 1.5f * s, .345f * h, mid + 1.5f * s, .355f * h + 20f * s, fill)
         sideLabel(canvas, "FUEL", col, .46f * h)
-        val fuel = data?.fuelPercent
-        type(.05f * h, theme.text, 700); ProjectedTextFinish.draw(context, false, canvas, fuel?.let { "${it.roundToInt()}%" } ?: "—", col, .53f * h, text)
+        val fuel = data?.fuelPercent?.takeIf { it in 0f..100f }
+        studioFuel(canvas, fuel?.let { "${it.roundToInt()}%" } ?: "—", col, .53f * h, .05f * h, weight = 700)
         data?.rangeKm?.let { type(.032f * h, theme.secondary, 500, Paint.Align.RIGHT); ProjectedTextFinish.draw(context, false, canvas, "${it.roundToInt()} km", right, .53f * h, text) }
         rect.set(col, .565f * h, right, .565f * h + 10f * s); fill.color = withAlpha(theme.text, 46); canvas.drawRoundRect(rect, 5f * s, 5f * s, fill)
         if (fuel != null) {
@@ -2193,14 +2191,19 @@ internal class ThemedClusterView(
     private fun showFuelDoor() = h7FuelDoorLeft &&
         snapshot?.fuelPercent?.let { it in 0f..100f } == true
 
-    // The three text-only fuel readouts have no pump. Anchor to the fitted text,
+    // These text-only fuel readouts have no pump. Anchor to the fitted text,
     // leaving the fuel, range and surrounding live content at their original positions.
     private fun studioFuel(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
-        color: Int = theme.text, weight: Int = 500, width: Float, align: Paint.Align) {
+        color: Int = theme.text, weight: Int = 500, width: Float = Float.MAX_VALUE,
+        align: Paint.Align = Paint.Align.LEFT) {
         type(size, color, weight, align)
         val label = fit(value, width)
         if (showFuelDoor()) {
-            val left = x - text.measureText(label) * (if (align == Paint.Align.CENTER) .5f else 1f)
+            val left = when (align) {
+                Paint.Align.LEFT -> x
+                Paint.Align.CENTER -> x - text.measureText(label) / 2f
+                Paint.Align.RIGHT -> x - text.measureText(label)
+            }
             val scale = size / 13f
             canvas.save()
             canvas.translate(left, y - size * .36f)
@@ -3243,7 +3246,7 @@ internal class ThemedClusterView(
             fill.shader = null
             line.shader = null; line.color = 0xff57646a.toInt(); line.strokeWidth = .002f * h
             canvas.drawLine(.078f * w, top, .212f * w, top, line)
-            studioText(canvas, footer.joinToString("  ·  "), .146f * w, .723f * h, .026f * h,
+            studioFuel(canvas, footer.joinToString("  ·  "), .146f * w, .723f * h, .026f * h,
                 theme.secondary, width = .146f * w, align = Paint.Align.CENTER)
         }
         val next = guidance?.takeIf { showGuidance && it.icon != 0 }

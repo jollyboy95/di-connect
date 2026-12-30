@@ -99,4 +99,51 @@ class H7FuelDoorThemeIntegrationTest {
             bmp.recycle()
         }
     }
+
+    @Test fun legacyFuelMarkersRequireRecognisedVehicleAndValidPercentage() {
+        val app = RuntimeEnvironment.getApplication()
+        val maker = android.os.Build.MANUFACTURER
+        val model = android.os.Build.MODEL
+        try {
+            for (id in listOf("mono-line", "tower", "command", "split-test", "forged-touring", "modern")) {
+                val theme = requireNotNull(ClusterThemes.byId(id))
+                val bmp = Bitmap.createBitmap(960, 360, Bitmap.Config.ARGB_8888)
+                fun pixels(h7: Boolean, level: Float?): IntArray {
+                    org.robolectric.shadows.ShadowBuild.setManufacturer(if (h7) "Haval" else "Other")
+                    org.robolectric.shadows.ShadowBuild.setModel(if (h7) "H7" else "Unknown")
+                    val snap = GwmVehicleData.Snapshot(68f, "D", level, 456f, 22f,
+                        SystemClock.elapsedRealtime(), 1987654f)
+                    val view = if (id == "modern") GwmAndroidAutoClusterView(app).apply { setSnapshot(snap) }
+                        else ThemedClusterView(app, theme, ClusterConnection.ANDROID_AUTO, preview = true)
+                            .apply { setSnapshot(snap); setMapWindow(theme.projectionWindow) }
+                    bmp.eraseColor(android.graphics.Color.BLACK)
+                    view.layout(0, 0, 960, 360)
+                    view.draw(Canvas(bmp))
+                    return IntArray(960*360).also { bmp.getPixels(it, 0, 960, 0, 0, 960, 360) }
+                }
+                for (level in listOf(null, Float.NaN, -1f, 101f, 0f, 100f)) {
+                    val known = pixels(true, level)
+                    val other = pixels(false, level)
+                    // Only compare the fuel row, excluding the live clock.
+                    val rows = when (id) {
+                        "modern" -> 330..345
+                        "mono-line" -> 298..313
+                        "forged-touring" -> 250..264
+                        "split-test" -> 171..195
+                        else -> 196..214
+                    }
+                    var changes = 0
+                    for (y in rows) for (x in 0 until 960) {
+                        if (known[y*960+x] != other[y*960+x]) changes++
+                    }
+                    if (level == null || level !in 0f..100f) assertEquals(id, 0, changes)
+                    else assertTrue("$id $level", changes in 5..150)
+                }
+                bmp.recycle()
+            }
+        } finally {
+            org.robolectric.shadows.ShadowBuild.setManufacturer(maker)
+            org.robolectric.shadows.ShadowBuild.setModel(model)
+        }
+    }
 }
