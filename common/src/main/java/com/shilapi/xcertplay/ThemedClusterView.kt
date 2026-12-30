@@ -1807,7 +1807,8 @@ internal class ThemedClusterView(
             // Outside the provider-credit band and the factory centre/right indicators.
             data?.odometerKm?.takeIf { it.isFinite() && it >= 0f }?.let {
                 val total = NumberFormat.getIntegerInstance().format(it.roundToInt())
-                // Vector and Solar put pale type directly over the live map.
+                // Clear the lower-left stock signs, staying left of READY.
+                val right = 380f
                 type(13f, theme.text, 500, Paint.Align.RIGHT)
                 val label = "ODO  $total km"
                 val width = text.measureText(label)
@@ -1817,12 +1818,19 @@ internal class ThemedClusterView(
                     text.style = Paint.Style.STROKE
                     text.strokeWidth = 2f
                     text.color = Color.BLACK
-                    canvas.drawText(label, 245f, 321f, text)
+                    canvas.drawText(label, right, 321f, text)
                     text.style = Paint.Style.FILL
                     text.strokeWidth = previousWidth
                     text.color = theme.text
+                } else if (ClusterThemeStore.textOutline(context, false) == 0) {
+                    // Respect the no-outline choice even when the map matches the custom ink.
+                    val ink = text.color
+                    text.color = ProjectedTextFinish.edge(ink, hud = false)
+                    canvas.drawRoundRect(right - text.measureText(label) - 5f, 307f,
+                        right + 5f, 325f, 5f, 5f, text)
+                    text.color = ink
                 }
-                ProjectedTextFinish.draw(context, false, canvas, label, 245f, 321f, text)
+                ProjectedTextFinish.draw(context, false, canvas, label, right, 321f, text)
             }
             if (title != null || artist != null) {
                 cover?.let { canvas.drawBitmap(it,null,RectF(769f,54f,808f,93f),art) }
@@ -2347,6 +2355,8 @@ internal class ThemedClusterView(
         val bounds = map.pixels(width,height)
         val start = bounds.bottom.toFloat()
         val top = bounds.top.toFloat()
+        // The shared album paint can leave a translucent alpha on the next frame.
+        fill.alpha = 255
         fill.shader = LinearGradient(0f,0f,0f,top,0xff1c2028.toInt(),0xff090f16.toInt(),Shader.TileMode.CLAMP)
         canvas.drawRect(0f,0f,w,top,fill)
         fill.shader = LinearGradient(0f,start,0f,h,0xff2b2e34.toInt(),0xff0e1015.toInt(),Shader.TileMode.CLAMP)
@@ -2396,6 +2406,7 @@ internal class ThemedClusterView(
         val map = theme.projectionWindow
         if (!preview && attachedMapWindow != map) return
         val start = map.pixels(width,height).right.toFloat()
+        fill.alpha = 255
         fill.shader = LinearGradient(start,0f,w,h,0xff222829.toInt(),0xff0b1115.toInt(),Shader.TileMode.CLAMP)
         canvas.drawRect(start,0f,w,h,fill)
         val shoulder = Path().apply {
@@ -2451,6 +2462,7 @@ internal class ThemedClusterView(
         val map = theme.projectionWindow
         if (!preview && attachedMapWindow != map) return
         val bounds = map.pixels(width,height)
+        fill.alpha = 255
         fill.shader = LinearGradient(0f,0f,0f,h,
             intArrayOf(0xff34312d.toInt(),0xff141617.toInt(),0xff0b1012.toInt()),
             floatArrayOf(0f,.49f,1f),Shader.TileMode.CLAMP)
@@ -2536,6 +2548,7 @@ internal class ThemedClusterView(
         val edge = px.right.toFloat()
         val top = px.top.toFloat()
         val bottom = px.bottom.toFloat()
+        fill.alpha = 255
         fill.shader = LinearGradient(0f,0f,0f,h,0xff263831.toInt(),0xff0d1716.toInt(),Shader.TileMode.CLAMP)
         canvas.drawRect(0f,0f,w,top,fill)
         canvas.drawRect(0f,bottom,w,h,fill)
@@ -2816,6 +2829,7 @@ internal class ThemedClusterView(
         val edge = px.left.toFloat()
         val top = px.top.toFloat()
         val bottom = px.bottom.toFloat()
+        fill.alpha = 255
         fill.shader = LinearGradient(0f, 0f, .42f * w, h, 0xff141f2b.toInt(), 0xff060d17.toInt(), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, top, fill)
         canvas.drawRect(0f, bottom, w, h, fill)
@@ -2904,6 +2918,7 @@ internal class ThemedClusterView(
         val edge = px.right.toFloat()
         val top = px.top.toFloat()
         val bottom = px.bottom.toFloat()
+        fill.alpha = 255
         fill.shader = LinearGradient(0f, 0f, w, h, 0xff17192c.toInt(), 0xff100e20.toInt(), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, top, fill)
         canvas.drawRect(0f, bottom, w, h, fill)
@@ -3034,6 +3049,7 @@ internal class ThemedClusterView(
             addRect(0f, 0f, w, h, Path.Direction.CW)
             addPath(outline)
         })
+        fill.alpha = 255
         fill.shader = LinearGradient(0f, 0f, 0f, h, 0xff121b29.toInt(), 0xff060d15.toInt(), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, fill)
         fill.shader = null

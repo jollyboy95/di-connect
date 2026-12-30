@@ -83,9 +83,12 @@ class ApprovedArcsTest {
                     durationMillis=240_000L,elapsedMillis=102_000L)))
 
                 var odoChanges=0
-                for (y in 309*s..323*s) for (x in 106*s..246*s)
+                for (y in 309*s..323*s) for (x in 241*s..381*s)
                     if (noOdo.getPixel(x,y)!=present.getPixel(x,y)) odoChanges++
                 assertTrue("$id $connection odometer absent",odoChanges>24)
+                // WideWindowStudyTest's conservative lower-left stock sign area.
+                for (y in 277*s..345*s) for (x in 14*s..233*s)
+                    assertEquals(noOdo.getPixel(x,y),present.getPixel(x,y))
                 val out=File("build/reports/gwm-cluster/approved-arcs").apply { mkdirs() }
                 val fixture=Bitmap.createBitmap(width,h,Bitmap.Config.ARGB_8888)
                 val canvas=Canvas(fixture)
