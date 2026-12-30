@@ -34,6 +34,7 @@ import kotlin.math.roundToInt
  * The car's own lamps (READY, gear, drive mode, warnings) draw above this layer.
  */
 internal class GwmClusterHudView(context: Context) : View(context) {
+    private val fuelMarker = if (H7FuelDoorSide.leftForBuild()) FuelDoorMarker() else null
     private var snapshot: GwmVehicleData.Snapshot? = null
     private var guidance: ClusterTurnGuidance? = null
     private var music = ClusterMusicState.Snapshot()
@@ -187,9 +188,18 @@ internal class GwmClusterHudView(context: Context) : View(context) {
         }
 
         // Fuel and range between the car's lane icon (about 18 %) and the speed.
-        val fuelLeft = w * 0.24f
+        // Keep the H7 marker beyond the stock sign zone (through x=233 at 960 wide).
+        val fuelLeft = w * (if (fuelMarker != null) 0.26f else 0.24f)
         val icon = h * 0.042f
-        data.fuelPercent?.let { fuel ->
+        data.fuelPercent?.takeIf { it in 0f..100f }?.let { fuel ->
+            fuelMarker?.let {
+                canvas.save()
+                canvas.translate(fuelLeft, baseline - icon * 0.45f)
+                val scale = h / 360f
+                canvas.scale(scale, scale)
+                it.drawLeftOfPump(canvas, 0f, 0f, 6f, fill.color)
+                canvas.restore()
+            }
             drawPump(canvas, fuelLeft, baseline - icon * 0.95f, icon)
             val barLeft = fuelLeft + icon * 1.25f
             val barW = w * 0.07f
