@@ -77,8 +77,9 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
     }
 
     fun setSnapshot(next: GwmVehicleData.Snapshot?) {
-        if (next == snapshot) return
-        snapshot = next
+        val valid = next.withValidOdometer()
+        if (valid == snapshot) return
+        snapshot = valid
         invalidate()
     }
 
@@ -226,7 +227,7 @@ internal class GwmAndroidAutoClusterView(context: Context) : View(context) {
         text.textAlign=Paint.Align.LEFT
 
         // The car owns the drive mode (ECO, NORMAL, SPORT) between 75 % and 82 %. Start right of it.
-        val odoValue = data.odometerKm?.let { "${NumberFormat.getIntegerInstance().format(it.roundToInt())} km" } ?: "— km"
+        val odoValue = data.odometerKm?.let { "${NumberFormat.getIntegerInstance().format(it.roundToInt())} km" } ?: return
         labelPaint(h*.022f)
         val odoLabel = text.measureText("ODO")
         valuePaint(size)

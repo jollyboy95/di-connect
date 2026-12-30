@@ -78,8 +78,9 @@ internal class ThemedClusterView(
     }
 
     fun setSnapshot(next: GwmVehicleData.Snapshot?) {
-        if (next == snapshot) return
-        snapshot = next
+        val valid = next.withValidOdometer()
+        if (valid == snapshot) return
+        snapshot = valid
         smoothAt = SystemClock.uptimeMillis()
         invalidate()
     }
@@ -1806,7 +1807,22 @@ internal class ThemedClusterView(
             // Outside the provider-credit band and the factory centre/right indicators.
             data?.odometerKm?.takeIf { it.isFinite() && it >= 0f }?.let {
                 val total = NumberFormat.getIntegerInstance().format(it.roundToInt())
-                studioText(canvas,"ODO  $total km",245f,321f,13f,theme.text,width=135f,align=Paint.Align.RIGHT)
+                // Vector and Solar put pale type directly over the live map.
+                type(13f, theme.text, 500, Paint.Align.RIGHT)
+                val label = "ODO  $total km"
+                val width = text.measureText(label)
+                if (width > 135f) text.textSize *= 135f / width
+                if (ClusterThemeStore.textColor(context, false) == null) {
+                    val previousWidth = text.strokeWidth
+                    text.style = Paint.Style.STROKE
+                    text.strokeWidth = 2f
+                    text.color = Color.BLACK
+                    canvas.drawText(label, 245f, 321f, text)
+                    text.style = Paint.Style.FILL
+                    text.strokeWidth = previousWidth
+                    text.color = theme.text
+                }
+                ProjectedTextFinish.draw(context, false, canvas, label, 245f, 321f, text)
             }
             if (title != null || artist != null) {
                 cover?.let { canvas.drawBitmap(it,null,RectF(769f,54f,808f,93f),art) }
@@ -2315,6 +2331,16 @@ internal class ThemedClusterView(
             guidance = route, media = media, fuelDoorLeft = h7FuelDoorLeft), System.currentTimeMillis(), arrow = arrow)
     }
 
+    /** Keep the complete total inside the instrument bay, even with local digit grouping. */
+    private fun instrumentOdometer(canvas: Canvas, x: Float, baseline: Float, h: Float) {
+        val label = StandardClusterVehicleReadouts.formatOdometer(snapshot?.odometerKm) ?: return
+        type(.034f * h, theme.text, 500, Paint.Align.CENTER)
+        val maxWidth = .35f * h
+        val measured = text.measureText(label)
+        if (measured > maxWidth) text.textSize *= maxWidth / measured
+        ProjectedTextFinish.draw(context, false, canvas, label, x, baseline, text)
+    }
+
     private fun drawPanoramaGt(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         val map = theme.projectionWindow
         if (!preview && attachedMapWindow != map) return
@@ -2343,6 +2369,7 @@ internal class ThemedClusterView(
         // Text remains above the lower central READY mark; neutral material can sit underneath it.
         studioText(canvas,currentRoadSpeed(),.503f*w,.821f*h,.156f*h,weight=700,width=.17f*w,align=Paint.Align.CENTER)
         studioText(canvas,"km/h",.503f*w,.866f*h,.033f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+        instrumentOdometer(canvas, .302f * w, .937f * h, h)
         val next = guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
         if (next != null) {
             val left = .742f*w
@@ -2391,6 +2418,7 @@ internal class ThemedClusterView(
         }
         studioText(canvas,currentRoadSpeed(),.822f*w,.476f*h,.216f*h,weight=800,width=.18f*w,align=Paint.Align.CENTER)
         studioText(canvas,"km/h",.822f*w,.511f*h,.038f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+        instrumentOdometer(canvas, .863f * w, .246f * h, h)
         kwNow()?.takeIf { it.isFinite() }?.let { power ->
             val magnitude=(kotlin.math.abs(power)/GwmAndroidAutoClusterView.BATTERY_FULL_SCALE_KW).coerceIn(0f,1f)
             repeat(8) { i ->
@@ -2472,6 +2500,7 @@ internal class ThemedClusterView(
         }
         studioText(canvas,currentRoadSpeed(),left,.516f*h,.155f*h,weight=700,width=.177f*w,align=Paint.Align.CENTER)
         studioText(canvas,"km/h",left,.561f*h,.036f*h,theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+        instrumentOdometer(canvas, .124f * w, .653f * h, h)
 
         snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { fuel ->
             val r = radius*.739f
@@ -2539,6 +2568,7 @@ internal class ThemedClusterView(
             weight=800,width=.177f*w,align=Paint.Align.CENTER)
         studioText(canvas,"km/h",.865f*w,.475f*h,.039f*h,
             theme.secondary,width=.13f*w,align=Paint.Align.CENTER)
+        instrumentOdometer(canvas, .865f * w, .216f * h, h)
 
         val next = guidance?.takeIf { showGuidance && it.icon != 0 && it.distanceMeters >= 0 }
         if (next != null) {
@@ -2819,6 +2849,7 @@ internal class ThemedClusterView(
             weight = 730, width = .141f * w, align = Paint.Align.CENTER)
         studioText(canvas, "km/h", speedX, .646f * h, .047f * h, theme.secondary,
             width = .095f * w, align = Paint.Align.CENTER)
+        instrumentOdometer(canvas, .276f * w, .738f * h, h)
 
         // The isolated media column starts to the right of the stock mid-left warning position.
         if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
@@ -2931,6 +2962,7 @@ internal class ThemedClusterView(
             weight = 740, width = .186f * w, align = Paint.Align.CENTER)
         studioText(canvas, "km/h", .85f * w, .51f * h, .046f * h, theme.secondary,
             width = .11f * w, align = Paint.Align.CENTER)
+        instrumentOdometer(canvas, .850f * w, .237f * h, h)
 
         val next = guidance?.takeIf { showGuidance }
         if (next != null) {
@@ -3097,6 +3129,7 @@ internal class ThemedClusterView(
             weight = 790, width = .153f * w, align = Paint.Align.CENTER, metallic = true)
         junctionText(canvas, "km/h", .104f * w, .64f * h, .047f * h,
             theme.secondary, width = .107f * w, align = Paint.Align.CENTER)
+        instrumentOdometer(canvas, .104f * w, .735f * h, h)
         if (next != null) {
             val x = if (near) .839f * w else .808f * w
             val y = if (near) .334f * h else .366f * h
@@ -4110,7 +4143,7 @@ internal class ThemedClusterView(
     }
 
     private fun nineOdo(canvas: Canvas, right: Float, y: Float, size: Float) {
-        val odo = snapshot?.odometerKm?.let { NumberFormat.getIntegerInstance().format(it.roundToInt()) } ?: "—"
+        val odo = snapshot?.odometerKm?.let { NumberFormat.getIntegerInstance().format(it.roundToInt()) } ?: return
         val value = "$odo km"
         studioText(canvas, value, right, y, size, weight = 500, align = Paint.Align.RIGHT)
         type(size, theme.text, 500); val vw = text.measureText(value)
@@ -5057,9 +5090,11 @@ internal class ThemedClusterView(
 
     private fun sigFooter(canvas: Canvas, w: Float, h: Float, colour: Int, secondary: Int) {
         val y = .935f * h
-        studioText(canvas, "ODO", .035f * w, y, .032f * h, secondary, 500)
-        val odo = snapshot?.odometerKm?.let { NumberFormat.getIntegerInstance().format(it.roundToInt()) } ?: "—"
-        studioText(canvas, "$odo km", .075f * w, y, .042f * h, colour, 500)
+        snapshot?.odometerKm?.let { km ->
+            studioText(canvas, "ODO", .035f * w, y, .032f * h, secondary, 500)
+            val odo = NumberFormat.getIntegerInstance().format(km.roundToInt())
+            studioText(canvas, "$odo km", .075f * w, y, .042f * h, colour, 500)
+        }
         // Fuel: pump, range, a long bar and the percentage, bottom right.
         drawPump(canvas, .70f * w, y - .045f * h, .045f * h)
         studioText(canvas, snapshot?.rangeKm?.let { "${it.roundToInt()} km" } ?: "— km", .74f * w, y - .012f * h, .042f * h, colour, 500)

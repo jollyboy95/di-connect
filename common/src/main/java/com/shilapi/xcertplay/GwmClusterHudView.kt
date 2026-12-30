@@ -74,8 +74,9 @@ internal class GwmClusterHudView(context: Context) : View(context) {
     private val tick = Runnable { invalidate() }
 
     fun setSnapshot(next: GwmVehicleData.Snapshot?) {
-        if (next == snapshot) return
-        snapshot = next
+        val valid = next.withValidOdometer()
+        if (valid == snapshot) return
+        snapshot = valid
         invalidate()
     }
 

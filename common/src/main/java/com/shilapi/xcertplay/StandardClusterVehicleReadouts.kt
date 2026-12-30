@@ -23,3 +23,9 @@ internal data class StandardClusterVehicleReadouts(
         )
     }
 }
+
+/** Match the vehicle snapshot limits before any renderer rounds or formats a total. */
+internal fun GwmVehicleData.Snapshot?.withValidOdometer(): GwmVehicleData.Snapshot? {
+    val km = this?.odometerKm ?: return this
+    return if (km in 0f..2_000_000f) this else copy(odometerKm = null)
+}
