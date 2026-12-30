@@ -127,7 +127,7 @@ class H7FuelDoorThemeIntegrationTest {
                     // Only compare the fuel row, excluding the live clock.
                     val rows = when (id) {
                         "modern" -> 330..345
-                        "mono-line" -> 298..313
+                        "mono-line" -> 273..287
                         "forged-touring" -> 250..264
                         "split-test" -> 171..195
                         else -> 196..214

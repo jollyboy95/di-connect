@@ -57,7 +57,14 @@ class ClusterThemesRenderTest {
             // Google's card is hidden with the turn-card flag, so every Android Auto theme draws
             // Di-Connect's own directions somewhere; nothing needs keeping clear for Google.
             val approvedRibbon = theme.id in setOf("ribbon", "neon-ribbon")
-            if (theme.layout == ClusterTheme.Layout.TOURING_DIAL) {
+            if (theme.id == "mono-line") {
+                assertNotEquals(background, bitmap.getPixel(630 * 2, 36 * 2))
+                assertEquals(background, bitmap.getPixel(801 * 2, 187 * 2))
+                view.setGuidance(null)
+                bitmap.eraseColor(background)
+                view.draw(Canvas(bitmap))
+                assertEquals(background, bitmap.getPixel(630 * 2, 36 * 2))
+            } else if (theme.layout == ClusterTheme.Layout.TOURING_DIAL) {
                 view.setGuidance(null)
                 val idle = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                 idle.eraseColor(background)
@@ -157,7 +164,7 @@ class ClusterThemesRenderTest {
                     bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
             }
             // Touring dials already compare live versus idle guidance on both connections above.
-            if (!approvedRibbon && theme.layout != ClusterTheme.Layout.TOURING_DIAL && connection == ClusterConnection.CARPLAY && theme.layout !in conceptLayouts) {
+            if (!approvedRibbon && theme.id != "mono-line" && theme.layout != ClusterTheme.Layout.TOURING_DIAL && connection == ClusterConnection.CARPLAY && theme.layout !in conceptLayouts) {
                 assertNotEquals("${theme.id} draws the CarPlay directions card", background,
                     bitmap.getPixel((width * .77f).toInt(), (height * .45f).toInt()))
             }
@@ -470,9 +477,9 @@ class ClusterThemesRenderTest {
         }
         val mono = ClusterThemes.byId("mono-line")!!
         ClusterThemeStore.setDirectionsCard(context, false)
-        // Older full-map layouts put the turn card on the right, where Google's card used to be.
-        val cardX = (width * .835f).toInt()
-        val cardY = (height * .52f).toInt()
+        // Mono Line uses the compact upper-right turn banner on both connections.
+        val cardX = 630 * 2
+        val cardY = 36 * 2
         draw(mono).let { assertEquals(Color.MAGENTA, it.getPixel(cardX, cardY)); it.recycle() }
         ClusterThemeStore.setDirectionsCard(context, true)
         draw(mono).let { assertNotEquals(Color.MAGENTA, it.getPixel(cardX, cardY)); it.recycle() }

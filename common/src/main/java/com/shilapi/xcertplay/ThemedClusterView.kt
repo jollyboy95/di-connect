@@ -219,7 +219,17 @@ internal class ThemedClusterView(
                     ClusterThemeStore.directionsCard(context))
                 return
             }
-            ClusterTheme.Layout.MONO_LINE -> drawMonoLine(canvas, w, h, showMusic)
+            ClusterTheme.Layout.MONO_LINE -> if (theme.id == "mono-line" && monoPlate != null) {
+                drawMonoShelf(canvas, w, h, showMusic)
+                if (connection == ClusterConnection.CARPLAY || preview || NavDemo.active || ClusterThemeStore.directionsCard(context)) {
+                    guidance?.takeIf { it.icon != 0 }?.let {
+                        if (ClusterThemeStore.guidanceOffset(context, theme.id) == (0 to 0)) drawMonoTurn(canvas, w, h, it)
+                        else if (connection == ClusterConnection.CARPLAY) drawCard(canvas, w, h, it)
+                        else drawDirections(canvas, w, h, it)
+                    }
+                }
+                return
+            } else drawMonoLine(canvas, w, h, showMusic)
             ClusterTheme.Layout.TWIN_DIALS -> drawTwinDials(canvas, w, h, showMusic)
             ClusterTheme.Layout.SIDEBAR -> drawSidebar(canvas, w, h, showMusic)
             ClusterTheme.Layout.DECK -> drawDeck(canvas, w, h, showMusic)
@@ -877,6 +887,145 @@ internal class ThemedClusterView(
     }
 
     // ---- one-line layout ------------------------------------------------------------------
+
+    // Imported MONO_LINE combinations retain their own original renderer and card.
+    private val monoPlate by lazy {
+        android.graphics.BitmapFactory.decodeResource(resources, R.drawable.mono_line_plate)
+    }
+    private val monoStage by lazy { ArtworkThemeStage(960f, 360f) }
+    private val monoTrim by lazy {
+        // Lower just the far left end of the silver lip below the map credit.
+        FloatArray(49 * 4).also { vertices ->
+            for (column in 0..48) {
+                val x = column * 20f
+                val t = ((220f - x) / 140f).coerceIn(0f, 1f)
+                val drop = 19f * t * t * (3f - 2f * t)
+                for (row in 0..1) {
+                    val i = (49 * row + column) * 2
+                    vertices[i] = x
+                    vertices[i + 1] = 50f + row * 310f + drop
+                }
+            }
+        }
+    }
+    private val monoShelf by lazy {
+        // Continuous open edge beside the right credit and warning lamps.
+        Path().apply {
+            moveTo(0f, 246f); lineTo(898f, 246f); lineTo(898f, 299f)
+            cubicTo(898f, 321f, 839f, 301f, 816f, 330f)
+            cubicTo(803f, 346f, 798f, 360f, 768f, 360f)
+            lineTo(0f, 360f); close()
+        }
+    }
+
+    private fun monoLabel(c: Canvas, value: String, x: Float, y: Float, size: Float, width: Float,
+                          align: Paint.Align = Paint.Align.LEFT, secondary: Boolean = false,
+                          truncate: Boolean = false) {
+        val custom = ClusterThemeStore.textColor(context, false)
+        type(size, custom ?: if (secondary) 0xffc9c6c1.toInt() else Color.WHITE, 400, align)
+        val label = if (truncate) fit(value, width) else value
+        val measured = text.measureText(label)
+        if (measured > width) text.textSize *= width / measured
+        // Dark custom ink needs separation from the black brushed metal, even with edging off.
+        if (custom != null && ProjectedTextFinish.edge(custom, false) == Color.WHITE &&
+            ClusterThemeStore.textOutline(context, false) == 0) {
+            val length = text.measureText(label)
+            val left = when (align) {
+                Paint.Align.CENTER -> x - length / 2f
+                Paint.Align.RIGHT -> x - length
+                else -> x
+            }
+            fill.shader = null
+            fill.color = Color.WHITE
+            val bounds = android.graphics.Rect()
+            text.getTextBounds(label, 0, label.length, bounds)
+            c.drawRoundRect(left - 1f, y + bounds.top - 1f, left + length + 1f, y + bounds.bottom + 1f, 2f, 2f, fill)
+        }
+        ProjectedTextFinish.draw(context, false, c, label, x, y, text)
+    }
+
+    private fun drawMonoShelf(c: Canvas, w: Float, h: Float, showMusic: Boolean) {
+        monoStage.draw(c, w, h, decorate = {
+            val saved = c.save()
+            c.clipPath(monoShelf)
+            c.drawBitmapMesh(requireNotNull(monoPlate), 48, 1, monoTrim, 0, null, 0, art)
+            c.restoreToCount(saved)
+        }, live = { _, _ ->
+            val data = snapshot
+            val centre = Paint.Align.CENTER
+            line.shader = null
+            val fuel = data?.fuelPercent?.takeIf { it in 0f..100f }
+            val range = data?.rangeKm?.takeIf { it in 0f..3000f }
+            val total = StandardClusterVehicleReadouts.formatOdometer(data?.odometerKm)
+            if (fuel != null) {
+                drawPump(c, 260f, 273f, 14f)
+                monoLabel(c, "${fuel.roundToInt()}%", 281f, 285f, 14f, 39f)
+            }
+            range?.let { monoLabel(c, "${it.roundToInt()} km", 325f, 285f, 12f, 48f, secondary = true) }
+            total?.let { monoLabel(c, it, 308f, 313f, 13f, 126f, centre) }
+            data?.speedKph?.takeIf { it in 0f..400f }?.let {
+                monoLabel(c, it.roundToInt().toString(), 500f, 303f, 65f, 111f, Paint.Align.RIGHT)
+                monoLabel(c, "km/h", 509f, 299f, 18f, 60f, secondary = true)
+            }
+            if (data?.batteryCurrentA?.let { it in -1000f..1000f } == true) {
+                kwNow()?.takeIf(Float::isFinite)?.let {
+                    monoLabel(c, GwmAndroidAutoClusterView.formatKw(it), 536f, 314f, 10f, 61f, centre, true)
+                }
+            }
+            val clock = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(luxuryWallClockMillis()))
+            monoLabel(c, clock, 629f, 298f, 15f, 78f, centre)
+            data?.outsideTempC?.takeIf { it in -60f..80f }?.let {
+                monoLabel(c, "${it.roundToInt()}°C", 706f, 298f, 15f, 54f, centre)
+            }
+            if (showMusic) drawMonoMusic(c)
+        })
+    }
+
+    private fun drawMonoMusic(c: Canvas) {
+        val title = music.info.title?.takeIf(String::isNotBlank)
+        val artist = music.info.artist?.takeIf(String::isNotBlank)
+        val first = title ?: artist ?: return
+        val cover = music.artwork?.takeUnless { it.isRecycled }
+        if (cover != null) c.drawBitmap(cover, null, RectF(748f, 269f, 791f, 312f), art)
+        val x = if (cover == null) 748f else 799f
+        val second = artist?.takeIf { title != null }
+        monoLabel(c, first, x, if (second == null) 294f else 283f, 14f, 890f - x, truncate = true)
+        second?.let { monoLabel(c, it, x, 300f, 12f, 890f - x, secondary = true, truncate = true) }
+        if ((music.info.elapsedMillis ?: -1L) >= 0L) progress()?.let {
+            line.shader = null
+            line.strokeWidth = 2f
+            line.color = 0x55ffffff
+            c.drawLine(x, 308f, 887f, 308f, line)
+            line.color = Color.WHITE
+            if (it > 0f) c.drawLine(x, 308f, x + (887f - x) * it, 308f, line)
+        }
+    }
+
+    private fun drawMonoTurn(c: Canvas, w: Float, h: Float, next: ClusterTurnGuidance) {
+        val parts = journeyParts(next).toMutableList()
+        if ((next.arrivalEpochSeconds ?: 0L) <= 0L) next.arrivalText?.takeIf(String::isNotBlank)?.let { parts.add(it) }
+        monoStage.draw(c, w, h, decorate = {
+            fill.shader = null
+            fill.color = 0xed0b0b0c.toInt()
+            c.drawRoundRect(562f, 16f, 842f, if (parts.isEmpty()) 55f else 74f, 10f, 10f, fill)
+        }, live = { _, _ ->
+            val glyph = RectF(570f, 20f, 600f, 50f)
+            val image = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            if (image != null) c.drawBitmap(image, null, glyph, art) else nineArrow(c, next, glyph, Color.WHITE)
+            line.shader = null
+            line.color = 0x66ffffff
+            line.strokeWidth = .7f
+            c.drawLine(606f, 24f, 606f, 46f, line)
+            val distance = next.distanceMeters.takeIf { it >= 0 }?.let(::distanceLabel)
+            distance?.let { monoLabel(c, it, 616f, 41f, 18f, 68f) }
+            val x = if (distance == null) 616f else 693f
+            monoLabel(c, nineRoad(next), x, 40f, 14f, 831f - x, secondary = true, truncate = true)
+            parts.forEachIndexed { index, part ->
+                val span = 266f / parts.size
+                monoLabel(c, part, 569f + (index + .5f) * span, 65f, 11f, span - 5f, Paint.Align.CENTER)
+            }
+        })
+    }
 
     private fun drawMonoLine(canvas: Canvas, w: Float, h: Float, showMusic: Boolean) {
         val s = h / 720f
