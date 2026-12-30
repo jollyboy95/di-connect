@@ -57,4 +57,46 @@ class H7FuelDoorThemeIntegrationTest {
             }
         }
     }
+
+    @Test fun liveFuelTextHasAnH7OnlyMarkerOutsideTheMapAndStockSymbols() {
+        val app = RuntimeEnvironment.getApplication()
+        for (id in listOf("panorama-gt", "rally-works", "opal-tourer")) for (s in 1..2) {
+            val theme = requireNotNull(ClusterThemes.byId(id))
+            val w = 960*s
+            val h = 360*s
+            val map = theme.projectionWindow.pixels(w, h)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            fun render(left: Boolean, fuel: Float?): IntArray {
+                bmp.eraseColor(android.graphics.Color.WHITE)
+                val v = ThemedClusterView(app, theme, ClusterConnection.ANDROID_AUTO,
+                    preview = true, h7FuelDoorLeft = left)
+                v.setMapWindow(theme.projectionWindow)
+                v.layout(0, 0, w, h)
+                v.setSnapshot(GwmVehicleData.Snapshot(68f, "D", fuel, 456f, 22f,
+                    SystemClock.elapsedRealtime(), 1987654f))
+                v.draw(Canvas(bmp))
+                return IntArray(w*h).also { bmp.getPixels(it, 0, w, 0, 0, w, h) }
+            }
+            for (fuel in listOf(null, Float.NaN, 0f, 100f)) {
+                val known = render(true, fuel)
+                val other = render(false, fuel)
+                var changed = 0
+                for (i in known.indices) if (known[i] != other[i]) {
+                    val x = i % w
+                    val y = i / w
+                    assertFalse("$id map", x in map.left until map.right && y in map.top until map.bottom)
+                    assertFalse("$id right symbol", x >= 900*s && y/s in 269..320)
+                    assertTrue("$id fuel row", when (id) {
+                        "panorama-gt" -> x/s in 700..899 && y/s in 277..295
+                        "rally-works" -> x/s in 660..899 && y/s in 300..316
+                        else -> x/s in 660..899 && y/s in 145..166
+                    })
+                    changed++
+                }
+                if (fuel == null || !fuel.isFinite()) assertEquals(0, changed)
+                else assertTrue("$id $fuel at $w", changed in 12*s*s..160*s*s)
+            }
+            bmp.recycle()
+        }
+    }
 }

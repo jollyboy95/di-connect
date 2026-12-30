@@ -815,14 +815,14 @@ internal class ThemedClusterView(
         }
     }
 
-    private fun drawPump(canvas: Canvas, left: Float, top: Float, size: Float, includeArrow: Boolean = true) {
+    private fun drawPump(canvas: Canvas, left: Float, top: Float, size: Float) {
         line.shader = null; line.color = theme.text; line.strokeWidth = size * .09f
         rect.set(left, top, left + size * .62f, top + size); canvas.drawRoundRect(rect, size * .1f, size * .1f, line)
         fill.shader = null; fill.color = theme.text
         canvas.drawRect(left + size * .15f, top + size * .17f, left + size * .47f, top + size * .38f, fill)
         canvas.drawLine(left + size * .62f, top + size * .3f, left + size * .86f, top + size * .46f, line)
         canvas.drawLine(left + size * .86f, top + size * .46f, left + size * .86f, top + size * .86f, line)
-        if (!includeArrow) return
+        if (!showFuelDoor()) return
         // The H7's filler is on the left; keep the direction visible in every pump style.
         val arrow = Path().apply {
             moveTo(left - size * .55f, top + size * .5f)
@@ -1633,7 +1633,7 @@ internal class ThemedClusterView(
                 studioText(canvas,"${it.roundToInt()}°C",934f,24f,12f,width=58f,align=Paint.Align.RIGHT)
             }
             if(fuel!=null || range!=null) {
-                drawPump(canvas,34f,329f,15f,includeArrow=h7FuelDoorLeft)
+                drawPump(canvas,34f,329f,15f)
                 if(fuel!=null) {
                     fill.shader=null; fill.color=withAlpha(theme.text,55)
                     canvas.drawRoundRect(RectF(57f,333f,112f,340f),3f,3f,fill)
@@ -1798,7 +1798,7 @@ internal class ThemedClusterView(
             }
             val fuelLabel=listOfNotNull(fuel?.let { "${it.roundToInt()}%" },range?.let { "${it.roundToInt()} km" })
             if (fuelLabel.isNotEmpty()) {
-                drawPump(canvas,177f,261f,13f,includeArrow=h7FuelDoorLeft)
+                drawPump(canvas,177f,261f,13f)
                 val saved=canvas.save()
                 canvas.rotate(-90f,271f,172f)
                 studioText(canvas,fuelLabel.joinToString("  ·  "),271f,176f,12f,width=100f,align=centre)
@@ -2188,6 +2188,29 @@ internal class ThemedClusterView(
     private fun currentRoadSpeed(): String =
         snapshot?.speedKph?.takeIf { it.isFinite() && it >= 0f }?.roundToInt()?.toString() ?: "—"
 
+    private val fuelMarker = FuelDoorMarker()
+
+    private fun showFuelDoor() = h7FuelDoorLeft &&
+        snapshot?.fuelPercent?.let { it in 0f..100f } == true
+
+    // The three text-only fuel readouts have no pump. Anchor to the fitted text,
+    // leaving the fuel, range and surrounding live content at their original positions.
+    private fun studioFuel(canvas: Canvas, value: String, x: Float, y: Float, size: Float,
+        color: Int = theme.text, weight: Int = 500, width: Float, align: Paint.Align) {
+        type(size, color, weight, align)
+        val label = fit(value, width)
+        if (showFuelDoor()) {
+            val left = x - text.measureText(label) * (if (align == Paint.Align.CENTER) .5f else 1f)
+            val scale = size / 13f
+            canvas.save()
+            canvas.translate(left, y - size * .36f)
+            canvas.scale(scale, scale)
+            fuelMarker.drawLeftOfPump(canvas, 0f, 0f, 6f, text.color)
+            canvas.restore()
+        }
+        ProjectedTextFinish.draw(context, false, canvas, label, x, y, text)
+    }
+
     private fun tripStatus(): String = listOfNotNull(
         snapshot?.fuelPercent?.takeIf { it.isFinite() && it in 0f..100f }?.let { "${it.roundToInt()}% fuel" },
         snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { "${it.roundToInt()} km" },
@@ -2392,7 +2415,7 @@ internal class ThemedClusterView(
         }
         val trip = tripStatus()
         if (trip.isNotEmpty()) {
-            studioText(canvas,trip,.954f*w,.816f*h,.036f*h,width=.25f*w,align=Paint.Align.RIGHT)
+            studioFuel(canvas,trip,.954f*w,.816f*h,.036f*h,width=.25f*w,align=Paint.Align.RIGHT)
             line.color = 0xff806d55.toInt()
             canvas.drawLine(.738f*w,.848f*h,.955f*w,.848f*h,line)
         }
@@ -2454,7 +2477,7 @@ internal class ThemedClusterView(
             studioMusic(canvas,RectF(.724f*w,.64f*h,.97f*w,.755f*h),large=false,wave=false)
         }
         tripStatus().takeIf { it.isNotEmpty() }?.let {
-            studioText(canvas,it,.972f*w,.876f*h,.034f*h,theme.secondary,width=.29f*w,align=Paint.Align.RIGHT)
+            studioFuel(canvas,it,.972f*w,.876f*h,.034f*h,theme.secondary,width=.29f*w,align=Paint.Align.RIGHT)
         }
     }
 
@@ -2522,7 +2545,7 @@ internal class ThemedClusterView(
                 line.color = theme.charge
                 canvas.drawArc(right-r,y-r,right+r,y+r,195f,150f*fuel/100f,false,line)
             }
-            studioText(canvas,"${fuel.roundToInt()}% fuel",right,.458f*h,.046f*h,
+            studioFuel(canvas,"${fuel.roundToInt()}% fuel",right,.458f*h,.046f*h,
                 theme.text,weight=700,width=.14f*w,align=Paint.Align.CENTER)
         }
         snapshot?.rangeKm?.takeIf { it.isFinite() && it >= 0f }?.let { range ->
