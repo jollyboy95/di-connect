@@ -22,6 +22,20 @@ internal object ThemePacks {
     private const val FILE = "theme-packs.json"
     private const val MAXIMUM_THEMES = 200
 
+    // Reserved starter pack IDs only. Keep old records readable for saved choices and pins.
+    private val retired = setOf(
+        "pack-concept-aurora-plus", "pack-concept-zen", "pack-concept-sport",
+        "pack-concept-horizon", "pack-concept-float", "pack-concept-industrial",
+        "pack-concept-vertical", "pack-concept-split", "pack-concept-stealth",
+        "pack-concept-eclipse", "pack-concept-float-glass", "pack-concept-horizon-plus",
+        "pack-concept-prism", "pack-concept-oval", "pack-concept-dual-dial",
+        "pack-concept-wide-horizon", "pack-concept-elongated", "pack-concept-float-glass-emerald",
+        "pack-concept-float-glass-amber", "pack-concept-float-glass-violet", "pack-concept-float-glass-rose",
+        "pack-concept-float-glass-crimson", "pack-concept-float-glass-ice",
+    )
+
+    fun retiredStarter(theme: ClusterTheme) = theme.id in retired
+
     @Volatile private var loaded: List<ClusterTheme>? = null
 
     data class Result(val added: Int, val updated: Int, val total: Int)
@@ -44,7 +58,7 @@ internal object ThemePacks {
      */
     @Synchronized
     fun install(context: Context, json: String): Result {
-        val incoming = parse(json)
+        val incoming = parse(json).filterNot(::retiredStarter)
         require(incoming.isNotEmpty()) { "No usable themes" }
         val merged = LinkedHashMap<String, ClusterTheme>()
         themes(context).forEach { merged[it.id] = it }

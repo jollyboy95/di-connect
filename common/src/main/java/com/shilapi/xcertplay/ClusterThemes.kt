@@ -360,7 +360,9 @@ internal object ClusterThemes {
     fun defaultFor(connection: ClusterConnection): ClusterTheme =
         byId(if (connection == ClusterConnection.ANDROID_AUTO) MODERN else GLASS)!!
 
-    fun availableFor(connection: ClusterConnection) = all.filter { it.availableFor(connection) }
+    fun availableFor(connection: ClusterConnection) = all.filter {
+        !ThemePacks.retiredStarter(it) && it.availableFor(connection)
+    }
 }
 
 /** Saved choices: one theme per connection, or one for both, plus the Co-Pilot photo. */

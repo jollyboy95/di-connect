@@ -175,6 +175,39 @@ class DiConnectThemesScreenTest {
         }
     }
 
+    @Test fun cachedStarterIsAbsentFromConceptSearchAndPinnedCards() {
+        val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
+        val activity = controller.get()
+        val cache = ThemePacks::class.java.getDeclaredField("loaded").apply { isAccessible = true }
+        val prior = cache.get(null)
+        val old = ClusterTheme("pack-concept-oval", "Oval", ThemeCategory.CONCEPT, layout = ClusterTheme.Layout.OVAL_FRAME)
+        val custom = old.copy(id = "pack-my-oval", name = "My Oval")
+        try {
+            cache.set(null, listOf(old, custom))
+            ClusterThemeStore.setFavourites(activity, mapOf(old.id to true, custom.id to true))
+            ReflectionHelpers.setField(activity, "page", "themes")
+            ReflectionHelpers.setField(activity, "themesTab", 0)
+            ReflectionHelpers.setField(activity, "themesCategory", ThemeCategory.CONCEPT)
+            fun cards(): List<String> {
+                ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")
+                val names = views(activity).filterIsInstance<LinearLayout>().filter { it.isClickable }
+                    .mapNotNull { it.contentDescription?.toString() }.toList()
+                assertTrue(custom.name in names)
+                assertFalse(old.name in names)
+                return names
+            }
+            assertTrue("Forged Touring" in cards())
+            ReflectionHelpers.setField(activity, "themesQuery", "Oval")
+            cards()
+            ReflectionHelpers.setField(activity, "themesQuery", "")
+            ReflectionHelpers.setField(activity, "themesFavouritesOnly", true)
+            cards()
+        } finally {
+            cache.set(null, prior)
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun forgedTouringIsAnOptionalAndroidAutoThemeAndPreservesLinkedCarPlay() {
         val controller = Robolectric.buildActivity(DiPlayActivity::class.java).setup()
         val activity = controller.get()
