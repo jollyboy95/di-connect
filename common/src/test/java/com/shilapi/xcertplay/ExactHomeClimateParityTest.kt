@@ -188,6 +188,12 @@ class ExactHomeClimateParityTest {
             try { assertFalse(mounted.dispatchTouchEvent(down)) } finally { down.recycle() }
             if (label == "light" || label == "green-controls") checkControls(activity, mounted, projection, writes)
             if (width == 1280 && accent == 0) compareReferencePopovers(original, mounted, dark, home, projection, pair)
+            if (label == "green-controls") {
+                mounted.popover = HomeDashboardView.Popover.FAN
+                assertTrue(mounted.isAttachedToWindow)
+                (mounted.parent as android.view.ViewGroup).removeView(mounted)
+                assertFalse(mounted.climatePanelOpen)
+            }
             GwmClimateBar.hideProjection(activity)
             assertNull(mounted.parent)
             assertEquals(0, GwmClimateBar.visibleProjectionContentBottomInset(activity, height, 0))
@@ -332,5 +338,31 @@ class ExactHomeClimateParityTest {
                 assertEquals(action.name, listOf(expected.getValue(action)), writes)
             }
         }
+
+        // Exercise the mounted projection entry point with the existing injected HVAC sink.
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        fun waitMs(ms: Long) = main.idleFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        fun openDriver() {
+            view.draw(canvas)
+            val driver = hits.getValue(HomeClimateShelf.Action.DRIVER)
+            tap(driver.centerX(), driver.centerY())
+            assertEquals(HomeDashboardView.Popover.DRIVER_TEMP, view.popover)
+            view.draw(canvas)
+        }
+        view.sample(false)
+        openDriver()
+        tap(780f, 554f)
+        assertEquals(bar.DRIVER_TEMP to 16f, writes.last())
+        waitMs(2000)
+        assertTrue(bar.dismissProjectionPanel(activity))
+        openDriver()
+        tap(1000f, 554f)
+        assertEquals(bar.DRIVER_TEMP to 24f, writes.last())
+        val count = writes.size
+        waitMs(2999)
+        assertTrue(bar.hasProjectionPanel(activity))
+        waitMs(1)
+        assertFalse(bar.hasProjectionPanel(activity))
+        assertEquals(count, writes.size)
     }
 }
