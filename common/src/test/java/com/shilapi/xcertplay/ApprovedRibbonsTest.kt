@@ -30,7 +30,7 @@ class ApprovedRibbonsTest {
         GwmVehicleData.Snapshot(speed,"D",58f,612f,26f,SystemClock.elapsedRealtime(),odo,amps,1800f)
     private fun render(theme:ClusterTheme,connection:ClusterConnection,width:Int,
         data:GwmVehicleData.Snapshot?,guidance:ClusterTurnGuidance?=null,playing:Boolean=false,
-        progress:Boolean=true):Bitmap {
+        progress:Boolean=true,background:Int=provider):Bitmap {
         val height=width*3/8
         val view=ThemedClusterView(app,theme,connection,preview=false,h7FuelDoorLeft=true)
         view.layout(0,0,width,height);view.setSnapshot(data);view.setGuidance(guidance)
@@ -39,7 +39,7 @@ class ApprovedRibbonsTest {
             playing=false,durationMillis=if(progress)240000L else null,
             elapsedMillis=if(progress)102000L else null)))
         return Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).also {
-            it.eraseColor(provider);view.draw(Canvas(it))
+            it.eraseColor(background);view.draw(Canvas(it))
         }
     }
     private fun diff(a:Bitmap,b:Bitmap,x0:Int,y0:Int,x1:Int,y1:Int):Int {
@@ -47,6 +47,22 @@ class ApprovedRibbonsTest {
         for (y in y0*s until y1*s) for(x in x0*s until x1*s)
             if(a.getPixel(x,y)!=b.getPixel(x,y)) n++
         return n
+    }
+
+    @Test fun neonClockAndTemperatureKeepDarkEdgesOnWhiteMaps() {
+        val theme = requireNotNull(ClusterThemes.byId("neon-ribbon"))
+        for (connection in ClusterConnection.entries) for (scale in 1..2) {
+            val image = render(theme, connection, 960 * scale, snapshot(), background = Color.WHITE)
+            for (end in listOf(865, 934)) {
+                var dark = 0
+                for (x in (end - 36) * scale until end * scale) for (y in 10 * scale until 28 * scale) {
+                    val pixel = image.getPixel(x, y)
+                    if (maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 120) dark++
+                }
+                assertTrue("$connection x$scale edge at $end: $dark", dark > 20 * scale * scale)
+            }
+            image.recycle()
+        }
     }
 
     @Test fun bothBuiltInsRetainRealMapsAndConnectionSpecificGuidance() {

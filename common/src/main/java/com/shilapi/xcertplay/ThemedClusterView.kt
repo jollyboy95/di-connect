@@ -1819,9 +1819,26 @@ internal class ThemedClusterView(
             }
             // The factory gear remains in its own layer at the top centre.
             val clock=SimpleDateFormat("h:mm a",Locale.getDefault()).format(Date())
-            studioText(canvas,clock,865f,24f,12f,width=89f,align=Paint.Align.RIGHT)
+            // Neon has no dark top band. Leave explicit user finishes to ProjectedTextFinish.
+            val edge = neon && ClusterThemeStore.textColor(context, false) == null
+            fun header(value: String, right: Float, width: Float) {
+                type(12f, theme.text, 500, Paint.Align.RIGHT)
+                val label = fit(value, width)
+                if (edge) {
+                    val oldWidth = text.strokeWidth
+                    text.style = Paint.Style.STROKE
+                    text.strokeWidth = 2f
+                    text.color = Color.BLACK
+                    canvas.drawText(label, right, 24f, text)
+                    text.style = Paint.Style.FILL
+                    text.strokeWidth = oldWidth
+                    text.color = theme.text
+                }
+                ProjectedTextFinish.draw(context, false, canvas, label, right, 24f, text)
+            }
+            header(clock, 865f, 89f)
             data?.outsideTempC?.takeIf { it.isFinite() }?.let {
-                studioText(canvas,"${it.roundToInt()}°C",934f,24f,12f,width=58f,align=Paint.Align.RIGHT)
+                header("${it.roundToInt()}°C", 934f, 58f)
             }
             if(fuel!=null || range!=null) {
                 drawPump(canvas,34f,329f,15f)
