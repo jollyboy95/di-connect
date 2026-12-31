@@ -1739,9 +1739,25 @@ internal class ThemedClusterView(
     private val ribbonStage = ArtworkThemeStage(960f, 360f)
     private val ribbonPlate by lazy {
         ArtworkThemeOverlay(resources, if (theme.id == "ribbon") R.drawable.ribbon_approved_plate
-            else R.drawable.neon_ribbon_approved_plate, RectF(0f, 0f, 960f, 360f),
-            protectedPockets=listOf(RectF(0f,253f,65f,279f),RectF(918f,330f,960f,360f)),
-            feather=18f)
+            else R.drawable.neon_ribbon_approved_plate, RectF(0f, 0f, 960f, 360f))
+    }
+    // Follow the instrument and the lower sweep into the map at the edges.
+    // Keep the entire credit and sensor margins open, including on bright maps.
+    private val ribbonContour by lazy {
+        Path().apply {
+            val top = if (theme.id == "ribbon") 265f else 255f
+            moveTo(0f, 0f); lineTo(960f, 0f); lineTo(960f, 80f)
+            lineTo(860f, 80f); lineTo(860f, top)
+            cubicTo(888f, top, 898f, top + 5f, 898f, 289f)
+            cubicTo(898f, 305f, 896f, 313f, 880f, 313f)
+            cubicTo(778f, 313f, 838f, 360f, 724f, 360f)
+            lineTo(0f, 360f); lineTo(0f, 302f)
+            cubicTo(42f, 296f, 82f, 292f, 82f, 269f)
+            cubicTo(82f, 245f, 28f, 254f, 0f, 200f)
+            close()
+            // Exclude even residual translucent pixels in the clear central route.
+            addOval(RectF(320f, 65f, 640f, 255f), Path.Direction.CCW)
+        }
     }
 
     private fun drawApprovedRibbons(canvas: Canvas, w: Float, h: Float, showMusic: Boolean) {
@@ -1761,9 +1777,10 @@ internal class ThemedClusterView(
         if (title != null || artist != null)
             noteMusic(RectF(699f*w/960f,264f*h/360f,914f*w/960f,329f*h/360f))
         ribbonStage.draw(canvas,w,h,decorate={
-            // The cached matte preserves provider attribution pockets with
-            // softly feathered trim. The projection viewport remains untouched.
+            val saved = canvas.save()
+            canvas.clipPath(ribbonContour)
             ribbonPlate.draw(canvas)
+            canvas.restoreToCount(saved)
         },live={ sx,sy ->
             val centre=Paint.Align.CENTER
             canvas.withUniformInstrumentScale(sx,sy,cx,cy) {
@@ -1829,13 +1846,13 @@ internal class ThemedClusterView(
                     val rounded=Path().apply { addRoundRect(bounds,5f,5f,Path.Direction.CW) }
                     canvas.clipPath(rounded); canvas.drawBitmap(it,null,bounds,art); canvas.restoreToCount(saved)
                 }
-                studioText(canvas,title ?: artist.orEmpty(),x,287f,12f,width=906f-x)
-                if(title!=null && artist!=null) studioText(canvas,artist,x,302f,10f,theme.secondary,width=906f-x)
+                studioText(canvas,title ?: artist.orEmpty(),x,287f,12f,width=886f-x)
+                if(title!=null && artist!=null) studioText(canvas,artist,x,302f,10f,theme.secondary,width=886f-x)
                 progress()?.let { done ->
                     line.shader=null; line.strokeWidth=3f; line.strokeCap=Paint.Cap.ROUND
-                    line.color=withAlpha(theme.text,65); canvas.drawLine(x,316f,906f,316f,line)
+                    line.color=withAlpha(theme.text,65); canvas.drawLine(x,311f,886f,311f,line)
                     line.color=if(neon) theme.accent else Color.rgb(255,200,110)
-                    canvas.drawLine(x,316f,x+(906f-x)*done,316f,line)
+                    canvas.drawLine(x,311f,x+(886f-x)*done,311f,line)
                 }
             }
         })

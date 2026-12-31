@@ -71,6 +71,14 @@ class ApprovedRibbonsTest {
                 assertEquals(0,diff(invalid,off,250,329,420,349))
                 for((x,y) in listOf(360 to 140,480 to 173,570 to 240,40 to 266,920 to 341,958 to 358))
                     assertEquals("$id $c map ($x,$y)",provider,active.getPixel(x*s,y*s))
+                for ((l, top, r, bottom) in listOf(listOf(0,253,65,279), listOf(850,315,960,360),
+                    listOf(900,269,960,320), listOf(440,130,520,245))) {
+                    for (y in top*s until bottom*s) for (x in l*s until r*s)
+                        if (active.getPixel(x,y) != provider) throw AssertionError("$id $c covered map at $x,$y")
+                }
+                // Both clearances flow into a curved edge beyond the old square corners.
+                for ((x,y) in listOf(8 to 235, 12 to 292, 940 to 300, 900 to 350))
+                    assertEquals(provider, active.getPixel(x*s,y*s))
                 val noDuration=render(theme,c,w,snapshot(),turn,true,false)
                 assertTrue(diff(active,noDuration,715,311,907,320)>20)
                 val noTurn=render(theme,c,w,snapshot(),turn.copy(icon=0),true)
