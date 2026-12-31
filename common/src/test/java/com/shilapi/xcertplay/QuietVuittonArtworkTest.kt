@@ -61,6 +61,17 @@ class QuietVuittonArtworkTest {
                 val active=render(true)
                 val idle=render(false)
                 val later=render(true,140_000)
+                for (frame in listOf(active,idle,later)) {
+                    fun clear(left:Int,top:Int,right:Int,bottom:Int) {
+                        for (y in top*s until bottom*s) for (x in left*s until right*s)
+                            assertEquals("$id protected map at $x,$y",source.getPixel(x,y),frame.getPixel(x,y))
+                    }
+                    clear(440,130,520,245)
+                    clear(0,253,65,360)
+                    clear(900,269,960,320)
+                    clear(850,315,960,360)
+                    assertNotEquals("retain trim below media",source.getPixel(796*s,319*s),frame.getPixel(796*s,319*s))
+                }
                 val probeX=if(noir) 602 else 512
                 for(y in 270*s until 287*s)for(x in (probeX-10)*s until (probeX+10)*s)
                     assertEquals("quiet attribution gutter clear",source.getPixel(x,y),active.getPixel(x,y))

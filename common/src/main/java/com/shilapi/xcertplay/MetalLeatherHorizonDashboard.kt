@@ -25,6 +25,24 @@ internal class MetalLeatherHorizonDashboard(
     private val chromaticRoseInlay: Bitmap? = null,
     private val exactQuietArt: ArtworkThemeOverlay? = null,
 ) {
+    // Only clip the two restrained photo plates. Carry the credit clearances
+    // out to the lower edge and keep the live overlay outside this clip.
+    private val quietContour by lazy {
+        Path().apply {
+            moveTo(0f,0f)
+            lineTo(960f,0f)
+            lineTo(960f,222f)
+            cubicTo(949f,248f,901f,239f,898f,267f)
+            cubicTo(895f,295f,838f,323f,742f,360f)
+            if (noir) {
+                lineTo(131f,360f)
+                cubicTo(62f,339f,80f,267f,67f,252f)
+                lineTo(0f,252f)
+            } else lineTo(0f,360f)
+            close()
+        }
+    }
+
     private val a=PlatinumHorizonLayout
     private val n=NoirHorizonLayout
     private val aluminiumMaterial by lazy { PlatinumHorizonMaterial() }
@@ -120,6 +138,7 @@ internal class MetalLeatherHorizonDashboard(
         } else if (quietPhoto) {
             val layer=c.save()
             c.scale(w/960f,h/360f)
+            c.clipPath(quietContour)
             requireNotNull(exactQuietArt).draw(c)
             c.restoreToCount(layer)
         } else if(noir) noirMaterial.draw(c,w,h,noirFinish) else aluminiumMaterial.draw(c,w,h)
@@ -277,7 +296,7 @@ internal class MetalLeatherHorizonDashboard(
             }
             if (quietPhoto) media.progress?.takeIf { it.isFinite() && it in 0f..1f }?.let { progress ->
                 val from=if (noir) 732f else 714f
-                val to=if (noir) 932f else 880f
+                val to=if (noir) 890f else 880f
                 val y=if (noir) 272f else 259f
                 progressInk.color=0xff30343a.toInt()
                 c.drawLine(from,y,to,y,progressInk)

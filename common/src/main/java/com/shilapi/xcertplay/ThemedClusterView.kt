@@ -2446,9 +2446,9 @@ internal class ThemedClusterView(
                 android.graphics.BitmapFactory.decodeResource(resources, R.drawable.chromatic_rose_inlay) else null,
             exactQuietArt = when (theme.id) {
                 ClusterThemes.PLATINUM_HORIZON -> ArtworkThemeOverlay(resources,R.drawable.private_quiet_platinum_art,
-                    RectF(0f,0f,960f,360f),protectedPockets=listOf(RectF(0f,253f,65f,279f),RectF(918f,330f,960f,360f)),feather=18f)
+                    RectF(0f,0f,960f,360f))
                 ClusterThemes.NOIR_HORIZON -> ArtworkThemeOverlay(resources,R.drawable.private_quiet_noir_art,
-                    RectF(0f,0f,960f,360f),protectedPockets=listOf(RectF(0f,253f,65f,279f),RectF(918f,330f,960f,360f)),feather=18f)
+                    RectF(0f,0f,960f,360f))
                 else -> null
             })
     }
