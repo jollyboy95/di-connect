@@ -32,6 +32,72 @@ import org.robolectric.annotation.LooperMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class ExactHomeClimateParityTest {
+    @Test fun climatePanelsWaitForIdleAndRetireWithTheirView() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        fun waitMs(ms: Long) = main.idleFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        for (overlay in listOf(false, true)) {
+            val writes = mutableListOf<Pair<String, Float>>()
+            val view = HomeDashboardView(app, climateOnly = overlay, climateOutput = { writes.addAll(it) })
+            val image = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
+            fun touch(action: Int, x: Float = 489f) {
+                val event = MotionEvent.obtain(0, 1, action, x, 554f, 0)
+                try { view.dispatchTouchEvent(event) } finally { event.recycle() }
+            }
+            try {
+                view.layout(0, 0, 1280, 720)
+                view.fan = 3
+                view.airflowKey = null
+                view.popover = HomeDashboardView.Popover.FAN
+                view.draw(Canvas(image))
+                touch(MotionEvent.ACTION_DOWN)
+                touch(MotionEvent.ACTION_UP)
+                assertEquals(4, view.fan)
+                waitMs(2500)
+                assertTrue(view.climatePanelOpen)
+                touch(MotionEvent.ACTION_DOWN, 569f)
+                touch(MotionEvent.ACTION_UP, 569f)
+                assertEquals(5, view.fan)
+                waitMs(2999)
+                assertTrue(view.climatePanelOpen)
+                val count = writes.size
+                waitMs(1)
+                assertFalse(view.climatePanelOpen)
+                assertEquals(count, writes.size)
+
+                view.popover = HomeDashboardView.Popover.FAN
+                view.draw(Canvas(image))
+                touch(MotionEvent.ACTION_DOWN)
+                waitMs(3500)
+                touch(MotionEvent.ACTION_MOVE, 649f)
+                assertTrue(view.climatePanelOpen)
+                touch(MotionEvent.ACTION_UP, 649f)
+                assertEquals(6, view.fan)
+                waitMs(2000)
+                assertTrue(view.dismissClimatePanel())
+                view.popover = HomeDashboardView.Popover.DRIVER_TEMP
+                waitMs(1000)
+                assertTrue(view.climatePanelOpen)
+                waitMs(2000)
+                assertFalse(view.climatePanelOpen)
+                view.popover = HomeDashboardView.Popover.PASSENGER_TEMP
+                touch(MotionEvent.ACTION_DOWN)
+                touch(MotionEvent.ACTION_CANCEL)
+                waitMs(3000)
+                assertFalse(view.climatePanelOpen)
+                view.popover = HomeDashboardView.Popover.FAN
+                view.stop()
+                assertFalse(view.climatePanelOpen)
+                view.popover = HomeDashboardView.Popover.SETTINGS
+                waitMs(3500)
+                assertEquals(HomeDashboardView.Popover.SETTINGS, view.popover)
+            } finally {
+                view.stop()
+                image.recycle()
+            }
+        }
+    }
+
     private fun HomeDashboardView.sample(dark: Boolean) {
         night = dark
         rightHandDrive = true

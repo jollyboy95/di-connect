@@ -163,7 +163,13 @@ internal class HomeDashboardView(
     /** Sources that can play right now; a missing one is not shown at all. */
     var sources: List<HomeSources.Source> = listOf(HomeSources.Source.RADIO); set(v) { if (field != v) { field = v; invalidate() } }
     var turn: Turn? = null; set(v) { if (field != v) { field = v; invalidate() } }
-    var popover = Popover.NONE; set(v) { if (field != v) { field = v; invalidate() } }
+    var popover = Popover.NONE
+        set(v) {
+            if (field == v) return
+            field = v
+            resetClimateTimeout()
+            invalidate()
+        }
     /** Shown in the map zone; the preview names itself a placeholder, the car says what is coming. */
     var mapNote = "Tap to show Android Auto in Home"
     private var expandProjection: (() -> Unit)? = null
@@ -330,6 +336,7 @@ internal class HomeDashboardView(
     }
 
     fun stop() {
+        dismissClimatePanel()
         if (!running) return
         running = false
         lifecycleGeneration++
@@ -338,7 +345,6 @@ internal class HomeDashboardView(
         if (climateOnly) {
             main.removeCallbacks(climateOnlyPoll)
             climateReadInFlight = false
-            dismissClimatePanel()
             return
         }
         main.removeCallbacks(tick)
@@ -1170,6 +1176,19 @@ internal class HomeDashboardView(
     val climatePanelOpen: Boolean
         get() = popover == Popover.DRIVER_TEMP || popover == Popover.PASSENGER_TEMP || popover == Popover.FAN
 
+    // The main looper serializes panel changes, touch delivery and timeout dismissal.
+    private val climateTimeout = Runnable { dismissClimatePanel() }
+
+    private fun resetClimateTimeout() {
+        main.removeCallbacks(climateTimeout)
+        if (climatePanelOpen) main.postDelayed(climateTimeout, 3_000L)
+    }
+
+    override fun onDetachedFromWindow() {
+        dismissClimatePanel()
+        super.onDetachedFromWindow()
+    }
+
     fun dismissClimatePanel(): Boolean {
         if (!climatePanelOpen) return false
         popover = Popover.NONE
@@ -1403,16 +1422,19 @@ internal class HomeDashboardView(
                 if (climateOnly && popover == Popover.NONE && hits.none { it.first.contains(x, y) }) return false
                 if (expandProjection != null && popover == Popover.NONE && zone.contains(x, y) &&
                     !projectionExpandBounds().contains(x, y)) return false
+                if (climatePanelOpen) main.removeCallbacks(climateTimeout)
                 dragging = sl != null && abs(y - sl.y) < 32f && x in (sl.x0 - 24f)..(sl.x1 + 24f)
                 if (dragging) slide(sl!!, x)
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> if (climateOnly) {
+            MotionEvent.ACTION_CANCEL -> {
                 dragging = false
-                return true
-            } else return super.onTouchEvent(event)
+                if (climatePanelOpen) resetClimateTimeout()
+                return climateOnly || super.onTouchEvent(event)
+            }
             MotionEvent.ACTION_MOVE -> { if (dragging) slide(sl ?: return true, x); return true }
             MotionEvent.ACTION_UP -> {
+                if (climatePanelOpen) resetClimateTimeout()
                 if (dragging) { dragging = false; slide(sl ?: return true, x, force = true); return true }
                 hits.lastOrNull { it.first.contains(x, y) }?.second?.invoke()
                 invalidate()
