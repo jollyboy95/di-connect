@@ -146,9 +146,9 @@ class SoftApCredentialsProvider internal constructor(
         owner.autoEnabled = false
         // Publish the cancellable job before starting it outside the receiver's critical section.
         return scope.launch(io + CoroutineName("SoftApCredentials-Reenable"), start = CoroutineStart.LAZY) {
-            if (!settings.autoEnableHotspot) return@launch
-            // Admission is final. Stop can retire the result but cannot revoke platform IO.
+            // Check consent after waiting for admission, outside the provider monitor.
             if (!synchronized(this@SoftApCredentialsProvider) { active === owner && isActive }) return@launch
+            if (!settings.autoEnableHotspot || active !== owner || !isActive) return@launch
             AppLog.i("SoftApCredentials: Re-enabling the hotspot we started, once.")
             enable()
             synchronized(this@SoftApCredentialsProvider) {
@@ -287,7 +287,9 @@ class SoftApCredentialsProvider internal constructor(
                                     true
                                 }
                             }
-                            if (admitted) {
+                            // Consent may change while waiting for the monitor. Never hold it
+                            // over preference or radio IO. An admitted call cannot be revoked.
+                            if (admitted && settings.autoEnableHotspot && active === owner && scope.isActive) {
                                 AppLog.i("SoftApCredentials: No access point after ${waited / 1000}s — trying to switch this device's hotspot on.")
                                 val enabled = enable()
                                 // An ordinary refresh cancels this resolver, not the admitted

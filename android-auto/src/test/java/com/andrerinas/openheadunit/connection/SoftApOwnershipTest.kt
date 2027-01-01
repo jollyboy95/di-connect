@@ -30,7 +30,10 @@ class SoftApOwnershipTest {
     private val scope = CoroutineScope(SupervisorJob() + io)
     private var receiver: BroadcastReceiver? = null
     private val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
-        override fun registerReceiver(r: BroadcastReceiver?, filter: IntentFilter, flags: Int): Intent? {
+        override fun registerReceiver(
+            r: BroadcastReceiver?, filter: IntentFilter, permission: String?,
+            scheduler: android.os.Handler?, flags: Int
+        ): Intent? {
             receiver = r
             return null
         }
@@ -53,6 +56,7 @@ class SoftApOwnershipTest {
         settings.autoEnableHotspot = true
         provider.setInvalidatedListener { invalidations++ }
         provider.start()
+        assertNotNull(receiver)
         time += 5000
     }
 
@@ -185,6 +189,36 @@ class SoftApOwnershipTest {
 
     @Test fun optOutBeforeRetryAdmission() {
         drain(); disabled(); settings.autoEnableHotspot = false; drain()
+        assertEquals(1, calls)
+    }
+
+    private fun optOutWhileWaitingForAdmission(name: String) {
+        val task = tasks.first { it.first == name }
+        check(tasks.remove(task))
+        val work = FutureTask(task.second, Unit)
+        val worker = Thread(work)
+        synchronized(provider) {
+            worker.start()
+            // Hold the admission monitor until the worker is waiting to acquire it.
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (worker.state != Thread.State.BLOCKED && !work.isDone && System.nanoTime() < deadline) {
+                Thread.yield()
+            }
+            assertEquals(Thread.State.BLOCKED, worker.state)
+            settings.autoEnableHotspot = false
+        }
+        work.get(5, TimeUnit.SECONDS)
+        drain()
+    }
+
+    @Test fun optOutWhileInitialStartWaitsForAdmission() {
+        optOutWhileWaitingForAdmission("SoftApCredentials-Resolve")
+        assertEquals(0, calls)
+    }
+
+    @Test fun optOutWhileRetryWaitsForAdmission() {
+        drain(); disabled()
+        optOutWhileWaitingForAdmission("SoftApCredentials-Reenable")
         assertEquals(1, calls)
     }
 
