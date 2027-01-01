@@ -17,7 +17,7 @@ class ClusterThemeSwitchPreviewTest {
         val aa = ClusterConnection.ANDROID_AUTO
         ClusterThemeStore.select(app, aa, ClusterThemes.FORGED_TOURING)
         val frame = ClusterThemeFrame(app, aa)
-        frame.setMapWindow(ClusterTheme.FORGED_WINDOW)
+        frame.setMapWindow(DiConnectViews.MapWindow.FULL)
         var canPreview = false
         var requested: DiConnectViews.MapWindow? = null
         frame.setMapPreviewRequest {

@@ -7,8 +7,7 @@ import org.junit.Test
 
 class ClusterThemeGalleryArtworkTest {
     @Test fun approvedArtIsScopedToExactThemeAndConnection() {
-        assertEquals(R.drawable.gallery_concept_forged_touring,
-            ClusterThemeGalleryArtwork.drawableFor("forged-touring", ClusterConnection.ANDROID_AUTO))
+        assertNull(ClusterThemeGalleryArtwork.drawableFor("forged-touring", ClusterConnection.ANDROID_AUTO))
         assertEquals(R.drawable.gallery_concept_junction_lens,
             ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.JUNCTION_LENS, ClusterConnection.ANDROID_AUTO))
         assertEquals(R.drawable.gallery_concept_panorama_gt,

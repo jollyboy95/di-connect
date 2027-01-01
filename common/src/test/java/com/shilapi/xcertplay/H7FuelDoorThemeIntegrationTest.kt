@@ -129,7 +129,7 @@ class H7FuelDoorThemeIntegrationTest {
                     val rows = when (id) {
                         "modern" -> 330..345
                         "mono-line" -> 273..287
-                        "forged-touring" -> 250..264
+                        "forged-touring" -> 204..219
                         "split-test" -> 171..195
                         else -> 196..214
                     }

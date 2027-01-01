@@ -237,7 +237,7 @@ class DiConnectThemesScreenTest {
             assertTrue(card()!!.isSelected)
             assertEquals(ClusterThemes.FORGED_TOURING, ClusterThemeStore.selected(activity, aa).id)
             assertEquals("grand-tourer", ClusterThemeStore.selected(activity, cp).id)
-            assertEquals(ClusterTheme.FORGED_WINDOW, ClusterThemeStore.selected(activity, aa).projectionWindow)
+            assertTrue(ClusterThemeStore.selected(activity, aa).projectionWindow.full)
 
             ReflectionHelpers.setField(activity, "themesTab", 1)
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "render")

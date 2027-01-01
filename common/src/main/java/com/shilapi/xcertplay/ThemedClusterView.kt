@@ -3613,9 +3613,127 @@ internal class ThemedClusterView(
     }
 
     /** Forged Touring: real map surface at centre, integrated vehicle and journey wings. */
+    private val forgedPlate by lazy { BitmapFactory.decodeResource(resources, R.drawable.forged_tourer) }
+    private val forgedTrim by lazy { Path().apply {
+        // Roll the lower corners away from provider credits and the sensor strip.
+        moveTo(0f, 0f)
+        lineTo(960f, 0f)
+        lineTo(960f, 247f)
+        cubicTo(824f, 258f, 848f, 312f, 762f, 360f)
+        lineTo(186f, 360f)
+        cubicTo(80f, 329f, 119f, 234f, 0f, 230f)
+        close()
+        // Exclude even residual translucent pixels in the clear centre of the plate.
+        addOval(RectF(370f, 89f, 616f, 292f), Path.Direction.CCW)
+    } }
+
+    private fun drawForgedCarbon(c: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val saved = c.save()
+        c.scale(w / 960f, h / 360f)
+        val trim = c.save()
+        c.clipPath(forgedTrim)
+        c.drawBitmap(requireNotNull(forgedPlate), null, RectF(0f, 0f, 960f, 360f), art)
+        c.restoreToCount(trim)
+        val data = snapshot
+        val lime = 0xffd5fc18.toInt()
+        val ink = ClusterThemeStore.textColor(context, false) ?: theme.text
+        fun label(value: String, x: Float, y: Float, size: Float, span: Float, shorten: Boolean = false) {
+            type(size, ink, if (size > 40f) 700 else 500, Paint.Align.CENTER)
+            val shown = if (shorten) fit(value, span) else value
+            val measured = text.measureText(shown)
+            if (measured > span) text.textSize *= span / measured
+            text.style = Paint.Style.STROKE
+            text.strokeWidth = if (size > 40f) 3f else 1.8f
+            text.color = ProjectedTextFinish.edge(ink, false)
+            c.drawText(shown, x, y, text)
+            text.style = Paint.Style.FILL
+            text.color = ink
+            ProjectedTextFinish.draw(context, false, c, shown, x, y, text)
+        }
+        label(SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(luxuryWallClockMillis())), 214f, 28f, 19f, 110f)
+        data?.outsideTempC?.takeIf { it in -60f..80f }?.let {
+            label("${it.roundToInt()}°C", 320f, 28f, 18f, 70f)
+        }
+        data?.speedKph?.takeIf { it in 0f..400f }?.let {
+            label(it.roundToInt().toString(), 137f, 149f, 84f, 147f)
+            label("km/h", 245f, 141f, 19f, 60f)
+        }
+        fill.shader = null
+        if (data?.batteryCurrentA?.let { it in -1000f..1000f } == true) {
+            kwNow()?.takeIf(Float::isFinite)?.let {
+                label(GwmAndroidAutoClusterView.formatKw(it), 164f, 181f, 15f, 112f)
+                fill.color = lime
+                c.drawRect(65f, 175f, 101f, 177f, fill)
+                c.drawRect(227f, 175f, 263f, 177f, fill)
+            }
+        }
+        data?.fuelPercent?.takeIf { it in 0f..100f }?.let {
+            drawPump(c, 71f, 204f, 15f)
+            label("${it.roundToInt()}%", 111f, 218f, 16f, 46f)
+            fill.color = 0xff414443.toInt()
+            c.drawRoundRect(142f, 210f, 242f, 216f, 3f, 3f, fill)
+            fill.color = lime
+            if (it > 0f) c.drawRoundRect(142f, 210f, 142f + it, 216f, 3f, 3f, fill)
+        }
+        data?.rangeKm?.takeIf { it in 0f..3000f }?.let {
+            label("${it.roundToInt()} km", 146f, 242f, 16f, 98f)
+        }
+        StandardClusterVehicleReadouts.formatOdometer(data?.odometerKm)?.let {
+            label(it, 152f, 267f, 14f, 129f)
+        }
+        if (showMusic) {
+            val cover = music.artwork?.takeUnless { it.isRecycled }
+            if (cover != null) c.drawBitmap(cover, null, RectF(772f, 117f, 832f, 177f), art)
+            val centre = if (cover == null) 858f else 891f
+            val span = if (cover == null) 166f else 102f
+            music.info.title?.let { label(it, centre, 142f, 17f, span, true) }
+            music.info.artist?.let { label(it, centre, 163f, 14f, span, true) }
+            if ((music.info.elapsedMillis ?: -1L) >= 0) progress()?.let {
+                fill.color = 0xff535353.toInt()
+                c.drawRect(758f, 196f, 936f, 199f, fill)
+                val thumb = 758f + 178f * it
+                fill.color = lime
+                c.drawRect(758f, 196f, thumb, 199f, fill)
+                fill.color = Color.WHITE
+                c.drawCircle(thumb, 197.5f, 3.5f, fill)
+                music.info.durationMillis?.takeIf { duration -> duration > 0L }?.let { duration ->
+                    fun clock(ms: Long) = "%d:%02d".format(Locale.getDefault(), ms / 60000L, ms / 1000L % 60L)
+                    label(clock((it.toDouble() * duration).toLong()), 776f, 218f, 12f, 54f)
+                    label(clock(duration), 913f, 218f, 12f, 54f)
+                }
+            }
+        }
+        guidance?.takeIf { showGuidance }?.let { next ->
+            fill.color = 0xee090b0a.toInt()
+            if (next.distanceMeters >= 0 || nineRoad(next).isNotBlank()) {
+                c.drawRoundRect(390f, 62f, 650f, 104f, 19f, 19f, fill)
+                val glyph = RectF(405f, 69f, 433f, 97f)
+                val image = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+                if (image != null) c.drawBitmap(image, null, glyph, art) else nineArrow(c, next, glyph, lime)
+                if (next.distanceMeters >= 0) label(distanceLabel(next.distanceMeters), 478f, 89f, 18f, 75f)
+                label(nineRoad(next), 579f, 88f, 14f, 113f, true)
+            }
+            val trip = journeyParts(next).toMutableList()
+            if ((next.arrivalEpochSeconds ?: 0L) <= 0L) next.arrivalText?.takeIf(String::isNotBlank)?.let(trip::add)
+            if (trip.isNotEmpty()) {
+                fill.color = 0xee090b0a.toInt()
+                c.drawRoundRect(315f, 276f, 645f, 309f, 15f, 15f, fill)
+                val span = 308f / trip.size
+                trip.forEachIndexed { index, part ->
+                    label(part, 326f + (index + .5f) * span, 298f, 14f, span - 6f, true)
+                }
+            }
+        }
+        c.restoreToCount(saved)
+    }
+
     private fun drawForgedTouring(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         val map = theme.projectionWindow
         val fits = preview || attachedMapWindow == map
+        if (theme.id == ClusterThemes.FORGED_TOURING) {
+            if (fits) drawForgedCarbon(canvas, w, h, showMusic, showGuidance)
+            return
+        }
         val bounds = map.pixels(width,height)
         if (fits) {
             fill.shader = LinearGradient(0f,0f,0f,h,0xff323c3f.toInt(),0xff0b1116.toInt(),Shader.TileMode.CLAMP)

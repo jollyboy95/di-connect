@@ -44,11 +44,11 @@ class ClusterThemeFrameTest {
         val aa = ClusterConnection.ANDROID_AUTO
         ClusterThemeStore.select(app, aa, ClusterThemes.FORGED_TOURING)
         val frame = ClusterThemeFrame(app, aa)
-        frame.setMapWindow(ClusterTheme.FORGED_WINDOW)
+        frame.setMapWindow(DiConnectViews.MapWindow.FULL)
         assertEquals(ClusterThemes.FORGED_TOURING, frame.displayedThemeId)
 
         ClusterThemeStore.select(app, aa, ClusterThemes.ROADBOOK)
-        frame.setMapWindow(ClusterTheme.FORGED_WINDOW)
+        frame.setMapWindow(DiConnectViews.MapWindow.FULL)
         assertEquals(ClusterThemes.FORGED_TOURING, frame.displayedThemeId)
         frame.setMapWindow(ClusterTheme.ROADBOOK_WINDOW)
         assertEquals(ClusterThemes.ROADBOOK, frame.displayedThemeId)

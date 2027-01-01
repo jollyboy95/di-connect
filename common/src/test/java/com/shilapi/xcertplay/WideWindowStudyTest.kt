@@ -635,7 +635,7 @@ class WideWindowStudyTest {
             unchanged(centreButDisabled,centreReference,0f,0f,1f,1f)
             ForgedTouringInstrument.draw(Canvas(fullWithDockRequested),w,h,64f,480f,-23f)
             save("forged-window-geometry",fullWithDockRequested,withDock)
-            val forgedTheme = ClusterThemes.byId(ClusterThemes.FORGED_TOURING)!!
+            val forgedTheme = ClusterThemes.byId(ClusterThemes.FORGED_TOURING)!!.copy(id = "pack-forged-touring")
             assertEquals(ClusterTheme.FORGED_WINDOW, forgedTheme.projectionWindow)
             val forgeBounds = forgedTheme.projectionWindow.pixels(w,h)
             val forgeReference = base.copy(Bitmap.Config.ARGB_8888,true)

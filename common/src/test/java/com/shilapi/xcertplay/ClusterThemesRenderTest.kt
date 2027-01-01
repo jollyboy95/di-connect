@@ -57,7 +57,7 @@ class ClusterThemesRenderTest {
             // Google's card is hidden with the turn-card flag, so every Android Auto theme draws
             // Di-Connect's own directions somewhere; nothing needs keeping clear for Google.
             val approvedRibbon = theme.id in setOf("ribbon", "neon-ribbon")
-            if (theme.id == ClusterThemes.OPAL_TOURER) {
+            if (theme.id == ClusterThemes.OPAL_TOURER || theme.id == ClusterThemes.FORGED_TOURING) {
                 assertNotEquals(background, bitmap.getPixel(480 * 2, 83 * 2))
                 view.setGuidance(null)
                 bitmap.eraseColor(background)
