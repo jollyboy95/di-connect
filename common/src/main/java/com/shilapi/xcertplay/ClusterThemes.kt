@@ -64,7 +64,7 @@ internal data class ClusterTheme(
      */
     val mapWindow: Pair<Float, Float>? get() = when (layout) {
         Layout.SPLIT, Layout.HYBRID_SPORT, Layout.VAPORWAVE_STEREO, Layout.MUSIC_LOUNGE -> SPLIT_MAP
-        Layout.CENTRE -> CENTRE_MAP
+        Layout.CENTRE -> if (id == ClusterThemes.CO_PILOT_STAGE) null else CENTRE_MAP
         Layout.OPAL_TOURER -> if (id == ClusterThemes.OPAL_TOURER) null else CENTRE_MAP
         Layout.MUSIC_PANORAMA -> .62f to 1f
         Layout.WOODLAND_RETREAT -> .54f to 1f
@@ -97,6 +97,7 @@ internal data class ClusterTheme(
     }
 
     val requiresAttachedMap: Boolean get() = when (layout) {
+        Layout.CENTRE -> id == ClusterThemes.CO_PILOT_STAGE
         Layout.FORGED_TOURING, Layout.JUNCTION_LENS, Layout.PANORAMA_GT, Layout.RALLY_WORKS, Layout.OPAL_TOURER, Layout.MATERIAL_MOTION, Layout.ROADBOOK, Layout.SILVERGLASS, Layout.ONE_DRIVE, Layout.PANORAMIC_HORIZON, Layout.SADDLE_HORIZON,
         Layout.SCARLET_FOIL, Layout.CHAMPAGNE_NOIR, Layout.PLATINUM_HORIZON, Layout.NOIR_HORIZON, Layout.JADE_CANOPY, Layout.DESIGNER_COLLECTION, Layout.OPTICAL_GLASS -> true
         else -> false
@@ -146,6 +147,7 @@ internal object ClusterThemes {
     const val MODERN = "modern"
     const val GLASS = "glass"
     const val CO_PILOT = "co-pilot"
+    const val CO_PILOT_STAGE = "co-pilot-stage"
     const val WIDE_STAGE = "wide-stage"
     const val SKYLINE = "skyline"
     const val FORGED_TOURING = "forged-touring"
@@ -343,11 +345,11 @@ internal object ClusterThemes {
         ClusterTheme("command", "Command", ThemeCategory.NIGHT, layout = ClusterTheme.Layout.SIDEBAR,
             text = Color.rgb(255, 176, 64), secondary = Color.argb(170, 255, 176, 64), accent = Color.rgb(255, 176, 64),
             charge = Color.rgb(120, 200, 255), surface = Color.argb(248, 6, 6, 8), edge = Color.argb(60, 255, 176, 64), dim = 110),
-        ClusterTheme("co-pilot-stage", "Co-Pilot Stage", ThemeCategory.PETS, panel = ClusterTheme.Panel.FROST,
+        ClusterTheme(CO_PILOT_STAGE, "Co-Pilot Atelier", ThemeCategory.PETS, panel = ClusterTheme.Panel.FROST,
             layout = ClusterTheme.Layout.CENTRE, speed = ClusterTheme.Speed.DOG_TAG, text = Color.rgb(255, 246, 232),
             secondary = Color.rgb(233, 203, 160), accent = Color.rgb(255, 150, 60), charge = Color.rgb(120, 210, 255),
             surface = Color.rgb(14, 12, 12), edge = Color.rgb(233, 203, 160)),
-        ClusterTheme(CO_PILOT, "Co-Pilot", ThemeCategory.PETS, panel = ClusterTheme.Panel.BONE,
+        ClusterTheme(CO_PILOT, "Pawstudio", ThemeCategory.PETS, panel = ClusterTheme.Panel.BONE,
             speed = ClusterTheme.Speed.DOG_TAG, flow = ClusterTheme.Flow.PAWS, text = Color.rgb(255, 246, 232),
             secondary = Color.rgb(233, 203, 160), accent = Color.rgb(164, 109, 255), charge = Color.rgb(245, 143, 176),
             surface = Color.rgb(28, 25, 24), edge = Color.rgb(233, 203, 160)),

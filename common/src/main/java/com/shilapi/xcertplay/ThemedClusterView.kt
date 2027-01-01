@@ -144,6 +144,10 @@ internal class ThemedClusterView(
         advanceSmoothing()
         if (theme.dim > 0) canvas.drawColor(Color.argb(theme.dim, 0, 0, 0))
         val showMusic = preview || AirPlayPersistence.loadGwmMusicCard(context)
+        if (theme.id == ClusterThemes.CO_PILOT || atelierPet) {
+            drawPetStage(canvas, w, h, showMusic)
+            return
+        }
         when (theme.layout) {
             ClusterTheme.Layout.WIDE_STAGE -> {
                 drawWideStage(canvas, showMusic, preview || NavDemo.active || ClusterThemeStore.directionsCard(context))
@@ -3613,6 +3617,175 @@ internal class ThemedClusterView(
     }
 
     /** Forged Touring: real map surface at centre, integrated vehicle and journey wings. */
+    // Both approved plates share a 960 x 360 coordinate system. Roll the bottom
+    // corners into the map, leaving the original provider and sensor areas clear.
+    private fun Path.petRightEdge() = cubicTo(877f, 258f, 847f, 300f, 807f, 360f)
+    private fun Path.petLeftEdge() = cubicTo(73f, 317f, 135f, 246f, 0f, 234f)
+
+    private val petTrim by lazy { Path().apply {
+        moveTo(0f, 0f)
+        lineTo(960f, 0f)
+        lineTo(960f, 252f)
+        petRightEdge()
+        lineTo(108f, 360f)
+        petLeftEdge()
+        close()
+        addOval(RectF(365f, 88f, 607f, 286f), Path.Direction.CCW)
+    } }
+    private val atelierPet get() = theme.id == ClusterThemes.CO_PILOT_STAGE
+    private val petPlate by lazy {
+        val id = if (atelierPet) R.drawable.co_pilot_atelier else R.drawable.pawstudio
+        val options = BitmapFactory.Options().apply { inMutable = true }
+        requireNotNull(BitmapFactory.decodeResource(resources, id, options)).also { bitmap ->
+            val c = Canvas(bitmap)
+            c.scale(bitmap.width / 960f, bitmap.height / 360f)
+            val fade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 19f
+                maskFilter = android.graphics.BlurMaskFilter(7f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+            }
+            // Feather only the inner side of the curved edges, never the map.
+            c.clipRect(-20f, 216f, 980f, 382f)
+            c.drawPath(Path().apply {
+                moveTo(960f, 252f)
+                petRightEdge()
+                moveTo(108f, 360f)
+                petLeftEdge()
+            }, fade)
+        }
+    }
+    private val portraitOpening by lazy { Path().apply {
+        if (atelierPet) {
+            // Leave the raised paw at the bottom of the bezel in front of the photograph.
+            addCircle(845f, 132f, 75f, Path.Direction.CW)
+            op(Path().apply {
+                moveTo(765f, 192f)
+                cubicTo(816f, 207f, 826f, 187f, 848f, 187f)
+                cubicTo(870f, 187f, 885f, 206f, 925f, 188f)
+                lineTo(925f, 220f)
+                lineTo(765f, 220f)
+                close()
+            }, Path.Op.DIFFERENCE)
+        } else {
+            moveTo(733f, 250f)
+            cubicTo(759f, 169f, 791f, 78f, 817f, 51f)
+            cubicTo(841f, 22f, 892f, 23f, 933f, 24f)
+            cubicTo(954f, 25f, 955f, 32f, 954f, 121f)
+            cubicTo(953f, 196f, 957f, 221f, 829f, 230f)
+            cubicTo(771f, 235f, 762f, 229f, 733f, 250f)
+            close()
+        }
+    } }
+
+    private fun drawPetStage(c: Canvas, w: Float, h: Float, showMusic: Boolean) {
+        if (!preview && attachedMapWindow != theme.projectionWindow) return
+        val save = c.save()
+        c.scale(w / 960f, h / 360f)
+        val gold = atelierPet
+        val data = snapshot
+        val trim = c.save()
+        c.clipPath(petTrim)
+        c.drawBitmap(petPlate, null, RectF(0f, 0f, 960f, 360f), art)
+        c.restoreToCount(trim)
+        // Keep private photos out of cached gallery pictures. The plate itself is the fallback.
+        if (!preview) ClusterThemeStore.coPilot(context)?.let { photo ->
+            val saved = c.save()
+            c.clipPath(portraitOpening)
+            val box = if (gold) RectF(770f, 57f, 920f, 207f) else RectF(730f, 22f, 958f, 250f)
+            c.drawBitmap(photo, null, box, art)
+            c.restoreToCount(saved)
+        }
+        val accent = if (gold) 0xffffd699.toInt() else 0xffb6adff.toInt()
+        val ink = ClusterThemeStore.textColor(context, false) ?: if (gold) 0xffffebcd.toInt() else Color.WHITE
+        fun label(value: String, x: Float, y: Float, size: Float, span: Float, shorten: Boolean = false) {
+            type(size, ink, 500, Paint.Align.CENTER)
+            if (gold) text.typeface = Typeface.SERIF else if (size > 40f) text.textSkewX = -.16f
+            val shown = if (shorten) fit(value, span) else value
+            val measured = text.measureText(shown)
+            if (measured > span) text.textSize *= span / measured
+            text.style = Paint.Style.STROKE
+            text.strokeWidth = if (size > 40f) 3f else 2f
+            text.color = ProjectedTextFinish.edge(ink, false)
+            c.drawText(shown, x, y, text)
+            text.style = Paint.Style.FILL
+            text.color = ink
+            ProjectedTextFinish.draw(context, false, c, shown, x, y, text)
+        }
+        fill.shader = null
+        label(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(luxuryWallClockMillis())),
+            if (gold) 167f else 283f, 26f, 19f, 79f)
+        data?.outsideTempC?.takeIf { it in -60f..80f }?.let {
+            label("${it.roundToInt()}°C", if (gold) 287f else 370f, 26f, 17f, 62f)
+        }
+        data?.speedKph?.takeIf { it in 0f..400f }?.let {
+            label(it.roundToInt().toString(), if (gold) 137f else 103f, if (gold) 184f else 139f,
+                if (gold) 94f else 78f, if (gold) 149f else 126f)
+            label("km/h", if (gold) 137f else 100f, if (gold) 212f else 167f, 15f, 65f)
+        }
+        data?.fuelPercent?.takeIf { it in 0f..100f }?.let { fuel ->
+            val x = if (gold) 246f else 69f
+            val y = if (gold) 318f else 207f
+            drawPump(c, x, y - 15f, 15f)
+            label("${fuel.roundToInt()}%", x + 43f, y, 17f, 49f)
+            fill.color = 0x66ffffff
+            c.drawRoundRect(x, y + 6f, x + 72f, y + 10f, 2f, 2f, fill)
+            fill.color = accent
+            if (fuel > 0f) c.drawRoundRect(x, y + 6f, x + .72f * fuel, y + 10f, 2f, 2f, fill)
+        }
+        data?.rangeKm?.takeIf { it in 0f..3000f }?.let {
+            label("${it.roundToInt()} km", if (gold) 353f else 105f, if (gold) 320f else 241f, 15f, 64f)
+        }
+        StandardClusterVehicleReadouts.formatOdometer(data?.odometerKm)?.let {
+            label(it, if (gold) 686f else 310f, if (gold) 326f else 346f, 15f, 136f)
+        }
+        if (showMusic) {
+            val y = if (gold) 228f else 243f
+            val cover = music.artwork?.takeUnless { it.isRecycled }
+            val left = if (gold) 705f else 740f
+            val side = if (gold) 41f else 35f
+            if (cover != null) c.drawBitmap(cover, null, RectF(left, y, left + side, y + side), art)
+            val start = if (cover != null) left + side + 6f else left
+            val end = if (gold) 871f else 851f
+            val centre = (start + end) / 2f
+            music.info.title?.let { label(it, centre, y + 14f, 15f, end - start, true) }
+            music.info.artist?.let { label(it, centre, y + 31f, 13f, end - start, true) }
+            if ((music.info.elapsedMillis ?: -1L) >= 0L) progress()?.let {
+                fill.color = 0x66ffffff
+                c.drawRect(start, y + 38f, end, y + 41f, fill)
+                fill.color = accent
+                c.drawRect(start, y + 38f, start + (end - start) * it, y + 41f, fill)
+            }
+        }
+        val showTurn = connection == ClusterConnection.CARPLAY || preview || NavDemo.active || ClusterThemeStore.directionsCard(context)
+        guidance?.takeIf { showTurn && it.icon != 0 }?.let { next ->
+            fun panel(left: Float, top: Float, right: Float, bottom: Float) {
+                fill.color = accent
+                c.drawRoundRect(left, top, right, bottom, 10f, 10f, fill)
+                fill.color = if (gold) 0xff1f160f.toInt() else 0xff252956.toInt()
+                c.drawRoundRect(left + 1f, top + 1f, right - 1f, bottom - 1f, 9f, 9f, fill)
+            }
+            val (dx, dy) = ClusterThemeStore.guidanceOffset(context, theme.id)
+            val turn = c.save()
+            c.translate((9.6f * dx).coerceIn(-104f, 80f), (3.6f * dy).coerceIn(-2f, 20f))
+            panel(355f, 62f, 605f, 106f)
+            val glyph = RectF(368f, 69f, 398f, 99f)
+            val image = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            if (image != null) c.drawBitmap(image, null, glyph, art) else nineArrow(c, next, glyph, ink)
+            if (next.distanceMeters >= 0) label(distanceLabel(next.distanceMeters), 442f, 90f, 18f, 74f)
+            label(nineRoad(next), 539f, 89f, 14f, 109f, true)
+            c.restoreToCount(turn)
+            val trip = journeyParts(next).toMutableList()
+            if ((next.arrivalEpochSeconds ?: 0L) <= 0L) next.arrivalText?.takeIf(String::isNotBlank)?.let(trip::add)
+            if (trip.isNotEmpty()) {
+                panel(312f, 257f, 648f, 288f)
+                val span = 324f / trip.size
+                trip.forEachIndexed { i, part -> label(part, 318f + (i + .5f) * span, 278f, 14f, span - 6f) }
+            }
+        }
+        c.restoreToCount(save)
+    }
+
     private val forgedPlate by lazy {
         val options = BitmapFactory.Options().apply { inMutable = true }
         requireNotNull(BitmapFactory.decodeResource(resources, R.drawable.forged_tourer, options)).also { plate ->

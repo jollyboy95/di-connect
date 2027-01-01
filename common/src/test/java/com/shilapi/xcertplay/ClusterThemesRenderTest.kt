@@ -57,7 +57,8 @@ class ClusterThemesRenderTest {
             // Google's card is hidden with the turn-card flag, so every Android Auto theme draws
             // Di-Connect's own directions somewhere; nothing needs keeping clear for Google.
             val approvedRibbon = theme.id in setOf("ribbon", "neon-ribbon")
-            if (theme.id == ClusterThemes.OPAL_TOURER || theme.id == ClusterThemes.FORGED_TOURING) {
+            if (theme.id == ClusterThemes.OPAL_TOURER || theme.id == ClusterThemes.FORGED_TOURING ||
+                theme.id == ClusterThemes.CO_PILOT || theme.id == ClusterThemes.CO_PILOT_STAGE) {
                 assertNotEquals(background, bitmap.getPixel(480 * 2, 83 * 2))
                 view.setGuidance(null)
                 bitmap.eraseColor(background)
@@ -169,8 +170,8 @@ class ClusterThemesRenderTest {
                 assertNotEquals("${theme.id} draws directions on the right", background,
                     bitmap.getPixel((width * .835f).toInt(), (height * .52f).toInt()))
             }
-            // Touring dials already compare live versus idle guidance on both connections above.
-            if (!approvedRibbon && theme.id != "mono-line" && theme.layout != ClusterTheme.Layout.TOURING_DIAL && connection == ClusterConnection.CARPLAY && theme.layout !in conceptLayouts) {
+            // Touring dials and Pawstudio already compare live versus idle guidance on both connections above.
+            if (theme.id != ClusterThemes.CO_PILOT && !approvedRibbon && theme.id != "mono-line" && theme.layout != ClusterTheme.Layout.TOURING_DIAL && connection == ClusterConnection.CARPLAY && theme.layout !in conceptLayouts) {
                 assertNotEquals("${theme.id} draws the CarPlay directions card", background,
                     bitmap.getPixel((width * .77f).toInt(), (height * .45f).toInt()))
             }
@@ -419,8 +420,10 @@ class ClusterThemesRenderTest {
     }
 
     @Test fun centreStageLeavesTheMiddleToTheMap() {
-        for (id in listOf("centre-stage", "co-pilot-stage")) {
-            val theme = ClusterThemes.byId(id)!!
+        // The built-in Atelier now uses FULL. Imported CENTRE layouts retain the original aperture.
+        for (theme in listOf(ClusterThemes.byId("centre-stage")!!,
+            ClusterThemes.byId(ClusterThemes.CO_PILOT_STAGE)!!.copy(id = "pack-co-pilot-stage"))) {
+            val id = theme.id
             assertEquals(.25f to .75f, theme.mapWindow)
             assertTrue(!theme.availableFor(ClusterConnection.CARPLAY))
             val (width, height) = 1920 to 720
