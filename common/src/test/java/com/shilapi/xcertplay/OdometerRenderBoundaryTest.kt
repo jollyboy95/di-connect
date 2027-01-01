@@ -59,7 +59,7 @@ class OdometerRenderBoundaryTest {
             "junction-lens" to android.graphics.Rect(34, 245, 166, 273),
             "panorama-gt" to android.graphics.Rect(224, 318, 356, 345),
             "rally-works" to android.graphics.Rect(762, 70, 895, 96),
-            "opal-tourer" to android.graphics.Rect(53, 217, 186, 243),
+            "opal-tourer" to android.graphics.Rect(114, 216, 278, 250),
             "material-motion" to android.graphics.Rect(764, 59, 897, 85),
             "silverglass" to android.graphics.Rect(199, 247, 332, 273),
             "one-drive" to android.graphics.Rect(750, 67, 883, 93),
@@ -89,6 +89,9 @@ class OdometerRenderBoundaryTest {
                     // Vector and Solar draw a live wall clock at the top. Exclude just that field.
                     if (id == "vector" || id == "solar") for (y in 0 until 32 * scale) {
                         pixels.fill(0, y * w + 490 * scale, y * w + 580 * scale)
+                    }
+                    if (id == "opal-tourer") for (y in 10 * scale until 37 * scale) {
+                        pixels.fill(0, y * w + 556 * scale, y * w + 632 * scale)
                     }
                     return pixels
                 }

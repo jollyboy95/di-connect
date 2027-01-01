@@ -84,12 +84,13 @@ class H7FuelDoorThemeIntegrationTest {
                 for (i in known.indices) if (known[i] != other[i]) {
                     val x = i % w
                     val y = i / w
-                    assertFalse("$id map", x in map.left until map.right && y in map.top until map.bottom)
+                    if (id != "opal-tourer") assertFalse("$id map", x in map.left until map.right && y in map.top until map.bottom)
                     assertFalse("$id right symbol", x >= 900*s && y/s in 269..320)
                     assertTrue("$id fuel row", when (id) {
                         "panorama-gt" -> x/s in 700..899 && y/s in 277..295
                         "rally-works" -> x/s in 660..899 && y/s in 300..316
-                        else -> x/s in 660..899 && y/s in 145..166
+                        "opal-tourer" -> x/s in 893..909 && y/s in 44..70
+                        else -> error(id)
                     })
                     changed++
                 }

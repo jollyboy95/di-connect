@@ -2694,9 +2694,188 @@ internal class ThemedClusterView(
         }
     }
 
+    private val opalPlate by lazy { BitmapFactory.decodeResource(resources, R.drawable.opal_tourer) }
+    private val opalDial by lazy { Path().apply {
+        // Follow the clear wedges between the dial and the two rails.
+        moveTo(0f, 18f); lineTo(218f, 18f); lineTo(335f, 91f)
+        lineTo(335f, 294f); lineTo(226f, 333f); lineTo(0f, 337f); close()
+    } }
+    private val opalFade by lazy {
+        Paint().apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            shader = LinearGradient(0f, 282f, 0f, 304f, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        }
+    }
+    private val opalRailFade by lazy {
+        Paint().apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            shader = LinearGradient(260f, 0f, 720f, 0f,
+                intArrayOf(0, Color.BLACK, Color.BLACK, 0), floatArrayOf(0f, .1f, .86f, 1f), Shader.TileMode.CLAMP)
+        }
+    }
+    private val opalCover by lazy { Path().apply {
+        addRoundRect(RectF(741f, 84f, 814f, 152f), 9f, 9f, Path.Direction.CW)
+    } }
+
+    // Source coordinates are normalized to 960 x 360. Sample the original components
+    // independently so the dial clears the left lamps and the trip rail sits above READY.
+    private fun drawOpalGlass(c: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val saved = c.save()
+        c.scale(w / 960f, h / 360f)
+        val data = snapshot
+        val next = guidance?.takeIf { showGuidance }
+        val trip = next?.let { journeyParts(it).toMutableList().apply {
+            if ((it.arrivalEpochSeconds ?: 0L) <= 0L) it.arrivalText?.takeIf(String::isNotBlank)?.let(::add)
+        } }.orEmpty()
+        val hasTurn = next != null && (next.distanceMeters >= 0 || nineRoad(next).isNotBlank())
+        val bounds = RectF(0f, 0f, 960f, 360f)
+        fun plate() = c.drawBitmap(requireNotNull(opalPlate), null, bounds, art)
+        val dial = c.save()
+        c.translate(66f, 0f)
+        c.scale(.80f, .80f)
+        c.clipPath(opalDial)
+        plate()
+        c.restoreToCount(dial)
+        val header = c.save()
+        c.clipRect(237f, 0f, 640f, 49f)
+        plate()
+        c.restoreToCount(header)
+        // Feather only the plate, never the projected map below it.
+        val media = c.save()
+        c.scale(1f, .88f)
+        c.clipRect(640f, 0f, 960f, 304f)
+        c.saveLayer(640f, 0f, 960f, 304f, null)
+        plate()
+        c.drawRect(640f, 281f, 960f, 304f, opalFade)
+        c.restoreToCount(media)
+        if (hasTurn) {
+            val turn = c.save()
+            c.translate(0f, 7f)
+            c.clipRect(357f, 50f, 630f, 110f)
+            plate()
+            c.restoreToCount(turn)
+        }
+        if (trip.isNotEmpty()) {
+            val rail = c.save()
+            c.translate(0f, -34f)
+            c.clipRect(260f, 308f, 720f, 351f)
+            c.saveLayer(260f, 308f, 720f, 351f, null)
+            plate()
+            c.drawRect(260f, 308f, 720f, 351f, opalRailFade)
+            c.restoreToCount(rail)
+        }
+
+        val ink = ClusterThemeStore.textColor(context, false) ?: 0xfffffaf0.toInt()
+        val edge = ProjectedTextFinish.edge(ink, false)
+        fun label(value: String, x: Float, y: Float, size: Float, span: Float, shorten: Boolean = false) {
+            type(size, ink, 500, Paint.Align.CENTER)
+            val shown = if (shorten) fit(value, span) else value
+            val measured = text.measureText(shown)
+            if (measured > span) text.textSize *= span / measured
+            text.style = Paint.Style.STROKE
+            text.strokeWidth = if (size > 30f) 3f else 1.8f
+            text.color = edge
+            c.drawText(shown, x, y, text)
+            text.style = Paint.Style.FILL
+            text.color = ink
+            ProjectedTextFinish.draw(context, false, c, shown, x, y, text)
+        }
+        label(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(luxuryWallClockMillis())), 594f, 30f, 16f, 66f)
+        data?.outsideTempC?.takeIf { it in -60f..80f }?.let {
+            label("${it.roundToInt()}°C", 387f, 30f, 16f, 56f)
+        }
+        line.shader = null
+        val speed = data?.speedKph?.takeIf { it in 0f..400f }
+        // Keep the pointer on the rim, away from the numeric speed. Above the
+        // graduated scale show the true digital value without pinning a false tick.
+        fun tick(angle: Float, radius: Float, length: Float, width: Float, color: Int) {
+            val a = Math.toRadians(angle.toDouble())
+            val dx = cos(a).toFloat()
+            val dy = sin(a).toFloat()
+            line.strokeWidth = width
+            line.color = color
+            c.drawLine(201f + dx * radius, 152f + dy * radius,
+                201f + dx * (radius - length), 152f + dy * (radius - length), line)
+        }
+        for (i in 0..24) {
+            val angle = 146f + i * 248f / 24f
+            val major = i % 2 == 0
+            tick(angle, 108f, if (major) 9f else 5f, 1.3f, Color.WHITE)
+            if (major) {
+                val radians = Math.toRadians(angle.toDouble())
+                label((i * 10).toString(), 201f + cos(radians).toFloat() * 83f,
+                    156f + sin(radians).toFloat() * 83f, 13f, 29f)
+            }
+        }
+        speed?.let {
+            if (it <= 240f) {
+                val angle = 146f + it * 248f / 240f
+                tick(angle, 111f, 18f, 6f, 0xff482e21.toInt())
+                tick(angle, 111f, 18f, 3f, 0xffffd6ab.toInt())
+            }
+            label(it.roundToInt().toString(), 201f, 164f, 55f, 108f)
+            label("km/h", 201f, 185f, 15f, 64f)
+        }
+        StandardClusterVehicleReadouts.formatOdometer(data?.odometerKm)?.let {
+            label(it, 196f, 232f, 14f, 142f)
+        }
+
+        fill.shader = null
+        data?.fuelPercent?.takeIf { it in 0f..100f }?.let { fuel ->
+            drawPump(c, 906f, 50f, 14f)
+            label("${fuel.roundToInt()}%", 909f, 83f, 14f, 41f)
+            if (fuel > 0f) {
+                val save = c.save()
+                c.clipRect(887f, 242f - fuel * 1.50f, 930f, 242f)
+                fill.color = 0xffbcf3ed.toInt()
+                c.drawRoundRect(888f, 92f, 929f, 242f, 20f, 20f, fill)
+                c.restoreToCount(save)
+            }
+        }
+        data?.rangeKm?.takeIf { it in 0f..3000f }?.let {
+            label("${it.roundToInt()} km", 862f, 285f, 15f, 68f)
+        }
+        val coverSave = c.save()
+        c.clipPath(opalCover)
+        c.drawColor(0xff10262d.toInt())
+        if (showMusic) music.artwork?.takeUnless { it.isRecycled }?.let {
+            c.drawBitmap(it, null, RectF(741f, 84f, 814f, 152f), art)
+        }
+        c.restoreToCount(coverSave)
+        if (showMusic) {
+            music.info.title?.let { label(it, 778f, 182f, 16f, 177f, true) }
+            music.info.artist?.let { label(it, 778f, 202f, 13f, 177f, true) }
+            if ((music.info.elapsedMillis ?: -1L) >= 0) progress()?.let {
+                line.strokeWidth = 2.5f
+                line.color = 0x66ffffff
+                c.drawLine(710f, 221f, 846f, 221f, line)
+                line.color = Color.WHITE
+                if (it > 0f) c.drawLine(710f, 221f, 710f + 136f * it, 221f, line)
+                fill.color = Color.WHITE
+                c.drawCircle(710f + 136f * it, 221f, 3.5f, fill)
+            }
+        }
+        if (next != null && hasTurn) {
+            val glyph = RectF(393f, 70f, 425f, 102f)
+            val image = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            if (image != null) c.drawBitmap(image, null, glyph, art) else nineArrow(c, next, glyph, Color.WHITE)
+            if (next.distanceMeters >= 0) label(distanceLabel(next.distanceMeters), 514f, 83f, 18f, 152f)
+            label(nineRoad(next), 514f, 100f, 13f, 152f, true)
+        }
+        trip.forEachIndexed { index, part ->
+            val span = 308f / trip.size
+            label(part, 337f + (index + .5f) * span, 300f, 14f, span - 6f)
+        }
+        c.restoreToCount(saved)
+    }
+
     private fun drawOpalTourer(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         val map = theme.projectionWindow
         if (!preview && attachedMapWindow != map) return
+        if (theme.id == ClusterThemes.OPAL_TOURER) {
+            drawOpalGlass(canvas, w, h, showMusic, showGuidance)
+            return
+        }
         val bounds = map.pixels(width,height)
         fill.alpha = 255
         fill.shader = LinearGradient(0f,0f,0f,h,

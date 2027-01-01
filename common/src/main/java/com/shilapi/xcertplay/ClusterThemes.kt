@@ -64,7 +64,8 @@ internal data class ClusterTheme(
      */
     val mapWindow: Pair<Float, Float>? get() = when (layout) {
         Layout.SPLIT, Layout.HYBRID_SPORT, Layout.VAPORWAVE_STEREO, Layout.MUSIC_LOUNGE -> SPLIT_MAP
-        Layout.CENTRE, Layout.OPAL_TOURER -> CENTRE_MAP
+        Layout.CENTRE -> CENTRE_MAP
+        Layout.OPAL_TOURER -> if (id == ClusterThemes.OPAL_TOURER) null else CENTRE_MAP
         Layout.MUSIC_PANORAMA -> .62f to 1f
         Layout.WOODLAND_RETREAT -> .54f to 1f
         else -> null
