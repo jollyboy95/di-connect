@@ -1311,7 +1311,7 @@ class NativeAaHandshakeManager(
         } finally {
             // Only clear the stamps if this handshake still owns them — a superseding handshake
             // has already taken over and set its own.
-            if (activeHandshakeSocket === socket) {
+            generation.finishHandshake({ activeHandshakeSocket === socket }) {
                 activeHandshakeSocket = null
                 activeHandshakeJob = null
                 handshakeStartedAt = 0L

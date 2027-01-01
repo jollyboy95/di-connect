@@ -148,4 +148,28 @@ class NativeListenerGenerationTest {
         pending.finish()
         check(!active())
     }
+
+    @Test fun finishChecksAndClearsUnderTheClaimMonitor() {
+        val first = FakeSocket()
+        val next = FakeSocket()
+        var owner: FakeSocket? = null
+        check(aa().claim { owner = first })
+        check(aa().claim { owner = next })
+        cycle.finishHandshake({ owner === first }) { error("stale cleanup") }
+        cycle.retire(handoff = true)
+        cycle.finishHandshake({
+            check(Thread.holdsLock(cycle))
+            owner === next
+        }) {
+            check(Thread.holdsLock(cycle))
+            owner = null
+        }
+        check(owner == null)
+    }
+
+    @Test fun stoppedGenerationCannotClearRestartedManager() {
+        check(aa().claim {})
+        cycle.retire(handoff = false)
+        cycle.finishHandshake({ true }) { error("retired cleanup") }
+    }
 }

@@ -62,6 +62,12 @@ internal class NativeListenerGeneration {
         }
     }
 
+    // Share the claim monitor so a replacement cannot arrive between the identity
+    // check and cleanup. Only manager field updates belong here, never socket I/O.
+    @Synchronized fun finishHandshake(owns: () -> Boolean, clear: () -> Unit) {
+        if (!stopped && owns()) clear()
+    }
+
     fun retire(handoff: Boolean) {
         val retired = synchronized(this) {
             if (handoff) handedOff = true else stopped = true
