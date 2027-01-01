@@ -52,7 +52,24 @@ class OpalTourerTest {
             }
             val blank = frame(null)
             assertArrayEquals(blank, frame(bad))
+            val zero = frame(normal.copy(fuelPercent = 0f))
+            val full = frame(normal.copy(fuelPercent = 100f))
             val active = frame(normal, true)
+            // A 72% tank starts at y=134. The same grain stays fixed below the level.
+            val shades = mutableSetOf<Int>()
+            for (y in 100*s until 234*s) {
+                val i = y*w + 909*s
+                assertEquals(blank[i], zero[i])
+                assertNotEquals(zero[i], full[i])
+                assertEquals(if (y < 134*s) zero[i] else full[i], active[i])
+                shades.add(full[i])
+            }
+            assertTrue("Missing opal grain", shades.size > 16)
+            // Sample only the silver lip. The dial rim crosses x=237 below it.
+            for (y in 11*s until 18*s) {
+                val i = y*w + 237*s
+                assertTrue("Hard rail edge", kotlin.math.abs(Color.red(active[i]) - Color.red(active[i - 1])) < 12)
+            }
             assertEquals(Color.MAGENTA, active[120*s*w + 778*s])
             assertArrayEquals(blank, frame(null))
             for (i in active.indices) {

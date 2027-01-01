@@ -2700,6 +2700,21 @@ internal class ThemedClusterView(
         moveTo(0f, 18f); lineTo(218f, 18f); lineTo(335f, 91f)
         lineTo(335f, 294f); lineTo(226f, 333f); lineTo(0f, 337f); close()
     } }
+    private val opalHeaderFade by lazy {
+        Paint().apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            shader = LinearGradient(237f, 0f, 277f, 0f, Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP)
+        }
+    }
+    private val opalFuel by lazy {
+        // Fixed unmarked slice of the dial interior. Only the level moves, never the grain.
+        val texture = android.graphics.BitmapShader(requireNotNull(opalPlate), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        texture.setLocalMatrix(android.graphics.Matrix().apply {
+            setRectToRect(RectF(145f, 245f, 233f, 565f), RectF(888f, 92f, 929f, 242f),
+                android.graphics.Matrix.ScaleToFit.FILL)
+        })
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = texture }
+    }
     private val opalFade by lazy {
         Paint().apply {
             xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
@@ -2738,7 +2753,9 @@ internal class ThemedClusterView(
         c.restoreToCount(dial)
         val header = c.save()
         c.clipRect(237f, 0f, 640f, 49f)
+        c.saveLayer(237f, 0f, 640f, 49f, null)
         plate()
+        c.drawRect(237f, 0f, 277f, 49f, opalHeaderFade)
         c.restoreToCount(header)
         // Feather only the plate, never the projected map below it.
         val media = c.save()
@@ -2827,8 +2844,7 @@ internal class ThemedClusterView(
             if (fuel > 0f) {
                 val save = c.save()
                 c.clipRect(887f, 242f - fuel * 1.50f, 930f, 242f)
-                fill.color = 0xffbcf3ed.toInt()
-                c.drawRoundRect(888f, 92f, 929f, 242f, 20f, 20f, fill)
+                c.drawRoundRect(888f, 92f, 929f, 242f, 20f, 20f, opalFuel)
                 c.restoreToCount(save)
             }
         }
