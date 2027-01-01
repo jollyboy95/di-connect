@@ -761,8 +761,65 @@ class WideWindowStudyTest {
             listOf(centreComposite,emptyComposite,beforeReconnect,centreReference,forgeReference,withDock,
                 fullWithDockRequested,centreButDisabled,cruise,near,idleLens,lensPlaying,lensUnmatched,
                 lensBackground).forEach(Bitmap::recycle)
+            // Opal overlays an unscaled provider stream. Compare the open map to the
+            // original pixels and the stock zones to the same plate without live data.
+            run {
+                val opal = requireNotNull(ClusterThemes.byId(ClusterThemes.OPAL_TOURER))
+                val full = opal.projectionWindow
+                assertEquals(DiConnectViews.MapWindow.FULL, full)
+                assertTrue(full.valid && full.full)
+                assertTrue(opal.availableFor(ClusterConnection.ANDROID_AUTO))
+                assertTrue(!opal.availableFor(ClusterConnection.CARPLAY))
+                val s = w / 960
+                fun render(source: Bitmap, live: Boolean, mismatch: Boolean = false): Bitmap {
+                    val frame = source.copy(Bitmap.Config.ARGB_8888, true)
+                    ThemedClusterView(app, opal, ClusterConnection.ANDROID_AUTO, preview = !mismatch).apply {
+                        layout(0, 0, w, h)
+                        setMapWindow(if (mismatch) centreWindow else full)
+                        if (live) {
+                            setSnapshot(snapshot)
+                            setGuidance(turn.copy(remainingSeconds = 2520L, remainingMeters = 38000L,
+                                arrivalEpochSeconds = 1_800_012_000L))
+                            setPreviewMusic(musicSnapshot)
+                        }
+                        draw(Canvas(frame))
+                    }
+                    return frame
+                }
+                val active = render(route, true)
+                val neutral = render(route, false)
+                val parked = render(base, false)
+                val unmatched = render(route, true, mismatch = true)
+                save("opal-tourer-candidate", active, parked, unmatched)
+                assertTrue("Opal must wait for the full window", unmatched.sameAs(route))
+                assertEquals(coverColour, active.getPixel(778*s, 120*s))
+                assertNotEquals(coverColour, parked.getPixel(778*s, 120*s))
+                fun regionEqual(a: Bitmap, b: Bitmap, box: Rect): Boolean {
+                    for (y in box.top*s until box.bottom*s) for (x in box.left*s until box.right*s)
+                        if (a.getPixel(x, y) != b.getPixel(x, y)) return false
+                    return true
+                }
+                for (box in listOf(Rect(440,130,521,246), Rect(0,253,66,280),
+                    Rect(850,315,960,360), Rect(900,269,960,321))) {
+                    assertTrue("Opal active map $box", regionEqual(active, route, box))
+                    assertTrue("Opal idle map $box", regionEqual(parked, base, box))
+                }
+                for (box in listOf(Rect(14,277,234,346), Rect(430,318,555,360),
+                    Rect(715,331,808,360), Rect(420,0,555,59))) {
+                    assertTrue("Opal stock zone $box", regionEqual(active, neutral, box))
+                }
+                for (box in listOf(Rect(151,125,251,170), Rect(125,218,266,240),
+                    Rect(889,140,928,232), Rect(700,168,855,226))) {
+                    assertTrue("Opal live reading $box", !regionEqual(active, neutral, box))
+                }
+                for (box in listOf(Rect(370,63,615,110), Rect(340,280,636,309))) {
+                    assertTrue("Opal route shown $box", !regionEqual(active, neutral, box))
+                    assertTrue("Opal idle route hidden $box", regionEqual(parked, base, box))
+                }
+                listOf(active, neutral, parked, unmatched).forEach(Bitmap::recycle)
+            }
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
-                ClusterThemes.RALLY_WORKS to "rally-works", ClusterThemes.OPAL_TOURER to "opal-tourer",
+                ClusterThemes.RALLY_WORKS to "rally-works",
                 ClusterThemes.MATERIAL_MOTION to "material-motion", ClusterThemes.ROADBOOK to "roadbook",
                 ClusterThemes.SILVERGLASS to "silverglass", ClusterThemes.ONE_DRIVE to "one-drive")) {
                 val theme = ClusterThemes.byId(id)!!
