@@ -3613,26 +3613,70 @@ internal class ThemedClusterView(
     }
 
     /** Forged Touring: real map surface at centre, integrated vehicle and journey wings. */
-    private val forgedPlate by lazy { BitmapFactory.decodeResource(resources, R.drawable.forged_tourer) }
+    private val forgedPlate by lazy {
+        val options = BitmapFactory.Options().apply { inMutable = true }
+        requireNotNull(BitmapFactory.decodeResource(resources, R.drawable.forged_tourer, options)).also { plate ->
+            // Feather only the two outside curves, once on the private bitmap. The
+            // original clip still enforces exact zero coverage beyond each curve.
+            val canvas = Canvas(plate)
+            canvas.scale(plate.width / 960f, plate.height / 360f)
+            val fade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 22f
+                strokeCap = Paint.Cap.ROUND
+                maskFilter = android.graphics.BlurMaskFilter(8f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+            }
+            canvas.drawPath(Path().apply {
+                moveTo(960f, 247f)
+                forgedRightCorner()
+                moveTo(186f, 360f)
+                forgedLeftCorner()
+            }, fade)
+        }
+    }
+
+    private fun Path.forgedRightCorner() = cubicTo(824f, 258f, 848f, 312f, 762f, 360f)
+    private fun Path.forgedLeftCorner() = cubicTo(80f, 329f, 119f, 234f, 0f, 230f)
+
     private val forgedTrim by lazy { Path().apply {
         // Roll the lower corners away from provider credits and the sensor strip.
         moveTo(0f, 0f)
         lineTo(960f, 0f)
         lineTo(960f, 247f)
-        cubicTo(824f, 258f, 848f, 312f, 762f, 360f)
+        forgedRightCorner()
         lineTo(186f, 360f)
-        cubicTo(80f, 329f, 119f, 234f, 0f, 230f)
+        forgedLeftCorner()
         close()
         // Exclude even residual translucent pixels in the clear centre of the plate.
         addOval(RectF(370f, 89f, 616f, 292f), Path.Direction.CCW)
     } }
+
+    private val forgedEdge by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.1f
+            shader = LinearGradient(315f, 0f, 650f, 0f,
+                intArrayOf(0xff827b70.toInt(), 0xffece4d7.toInt(), 0xff716e66.toInt(),
+                    0xffbccd61.toInt(), 0xffeee4d2.toInt(), 0xff79756d.toInt()), null, Shader.TileMode.MIRROR)
+        }
+    }
+    private val forgedCover by lazy { Path().apply {
+        addRoundRect(RectF(772f, 117f, 832f, 177f), 4f, 4f, Path.Direction.CW)
+    } }
+
+    private fun forgedPanel(c: Canvas, left: Float, top: Float, right: Float, bottom: Float) {
+        fill.color = 0xee090b0a.toInt()
+        c.drawRoundRect(left, top, right, bottom, 10f, 10f, fill)
+        c.drawRoundRect(left, top, right, bottom, 10f, 10f, forgedEdge)
+    }
 
     private fun drawForgedCarbon(c: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         val saved = c.save()
         c.scale(w / 960f, h / 360f)
         val trim = c.save()
         c.clipPath(forgedTrim)
-        c.drawBitmap(requireNotNull(forgedPlate), null, RectF(0f, 0f, 960f, 360f), art)
+        c.drawBitmap(forgedPlate, null, RectF(0f, 0f, 960f, 360f), art)
         c.restoreToCount(trim)
         val data = snapshot
         val lime = 0xffd5fc18.toInt()
@@ -3683,7 +3727,13 @@ internal class ThemedClusterView(
         }
         if (showMusic) {
             val cover = music.artwork?.takeUnless { it.isRecycled }
-            if (cover != null) c.drawBitmap(cover, null, RectF(772f, 117f, 832f, 177f), art)
+            if (cover != null) {
+                val layer = c.save()
+                c.clipPath(forgedCover)
+                c.drawBitmap(cover, null, RectF(772f, 117f, 832f, 177f), art)
+                c.restoreToCount(layer)
+                c.drawPath(forgedCover, forgedEdge)
+            }
             val centre = if (cover == null) 858f else 891f
             val span = if (cover == null) 166f else 102f
             music.info.title?.let { label(it, centre, 142f, 17f, span, true) }
@@ -3704,9 +3754,8 @@ internal class ThemedClusterView(
             }
         }
         guidance?.takeIf { showGuidance }?.let { next ->
-            fill.color = 0xee090b0a.toInt()
             if (next.distanceMeters >= 0 || nineRoad(next).isNotBlank()) {
-                c.drawRoundRect(390f, 62f, 650f, 104f, 19f, 19f, fill)
+                forgedPanel(c, 390f, 62f, 650f, 104f)
                 val glyph = RectF(405f, 69f, 433f, 97f)
                 val image = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
                 if (image != null) c.drawBitmap(image, null, glyph, art) else nineArrow(c, next, glyph, lime)
@@ -3716,8 +3765,7 @@ internal class ThemedClusterView(
             val trip = journeyParts(next).toMutableList()
             if ((next.arrivalEpochSeconds ?: 0L) <= 0L) next.arrivalText?.takeIf(String::isNotBlank)?.let(trip::add)
             if (trip.isNotEmpty()) {
-                fill.color = 0xee090b0a.toInt()
-                c.drawRoundRect(315f, 276f, 645f, 309f, 15f, 15f, fill)
+                forgedPanel(c, 315f, 276f, 645f, 309f)
                 val span = 308f / trip.size
                 trip.forEachIndexed { index, part ->
                     label(part, 326f + (index + .5f) * span, 298f, 14f, span - 6f, true)
