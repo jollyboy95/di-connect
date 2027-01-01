@@ -3746,15 +3746,16 @@ internal class ThemedClusterView(
             val side = if (gold) 41f else 35f
             if (cover != null) c.drawBitmap(cover, null, RectF(left, y, left + side, y + side), art)
             val start = if (cover != null) left + side + 6f else left
-            val end = if (gold) 871f else 851f
+            val end = if (gold) 871f else 865f
             val centre = (start + end) / 2f
             music.info.title?.let { label(it, centre, y + 14f, 15f, end - start, true) }
             music.info.artist?.let { label(it, centre, y + 31f, 13f, end - start, true) }
             if ((music.info.elapsedMillis ?: -1L) >= 0L) progress()?.let {
+                val barEnd = if (gold) end else 851f
                 fill.color = 0x66ffffff
-                c.drawRect(start, y + 38f, end, y + 41f, fill)
+                c.drawRect(start, y + 38f, barEnd, y + 41f, fill)
                 fill.color = accent
-                c.drawRect(start, y + 38f, start + (end - start) * it, y + 41f, fill)
+                c.drawRect(start, y + 38f, start + (barEnd - start) * it, y + 41f, fill)
             }
         }
         val showTurn = connection == ClusterConnection.CARPLAY || preview || NavDemo.active || ClusterThemeStore.directionsCard(context)
