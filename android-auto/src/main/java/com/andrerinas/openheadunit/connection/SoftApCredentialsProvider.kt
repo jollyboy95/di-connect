@@ -25,8 +25,10 @@ import com.andrerinas.openheadunit.utils.NetworkAddresses
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.SoftApStateReader
 import com.andrerinas.openheadunit.utils.ToastUtils
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,11 +52,19 @@ import java.net.NetworkInterface
  * daemons. Reading a hotspot the user configured is the load-bearing path, switching one on is
  * best effort. Same contract as [WifiDirectManager] so a launcher can treat both transports alike.
  */
-class SoftApCredentialsProvider(
+class SoftApCredentialsProvider internal constructor(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val settings: Settings
+    private val settings: Settings,
+    private val io: CoroutineDispatcher,
+    private val now: () -> Long,
+    private val enable: () -> Boolean,
+    private val findAp: SoftApCredentialsProvider.() -> ChosenInterface?
 ) {
+    constructor(context: Context, scope: CoroutineScope, settings: Settings) : this(
+        context, scope, settings, Dispatchers.IO, System::currentTimeMillis,
+        { HotspotManager.setHotspotEnabled(context, true) }, { pickApInterface() }
+    )
 
     companion object {
         /** Tethering that is not the car hotspot: USB, Bluetooth PAN and Ethernet sharing. */
@@ -81,20 +91,9 @@ class SoftApCredentialsProvider(
     private var resolveJob: Job? = null
     /** Fences blocking interface/MAC reads from a resolver superseded by refresh or stop. */
     private var resolveGeneration = 0L
-    @Volatile private var isRunning = false
-    @Volatile private var isReceiverRegistered = false
-    /** Whether *we* turned the hotspot on, and so may turn it back on if it drops. */
-    @Volatile private var autoEnabled = false
-
-    /**
-     * Whether switching the hotspot on has already been tried since [start].
-     *
-     * A field rather than a local in [beginResolve], because [refresh] restarts that loop and the
-     * handshake calls it every time it has been waiting too long — which used to re-arm auto-enable
-     * on each one, so a slow access point got a second start sweep on top of the first, racing it
-     * band for band. One attempt per run is the whole of the best effort on offer.
-     */
-    @Volatile private var triedAutoEnable = false
+    // A refresh replaces the resolver but keeps this receiver and its one-shot budgets.
+    @Volatile private var active: Lifetime? = null
+    private val isRunning get() = active != null
 
     /** So the once-per-second poll reports "nothing here" once, not thirty times. */
     @Volatile private var reportedNoInterface = false
@@ -123,29 +122,39 @@ class SoftApCredentialsProvider(
      */
     @Volatile private var reportedConfigUnreadable = false
 
-    private val apStateReceiver = object : BroadcastReceiver() {
+    private inner class Lifetime : BroadcastReceiver() {
+        var registered = false
+        @Volatile var triedAutoEnable = false
+        var autoEnabled = false
+        var retry: Job? = null
+
         override fun onReceive(context: Context, intent: Intent) {
-            if (!isRunning) return
             val state = intent.getIntExtra(EXTRA_WIFI_AP_STATE, -1)
-            if (state == WIFI_AP_STATE_ENABLED) {
-                AppLog.i("SoftApCredentials: The hotspot came up — resolving its current interface and credentials.")
-                refresh()
-                return
-            }
-            if (state != WIFI_AP_STATE_DISABLED) return
-            AppLog.w("SoftApCredentials: The hotspot went down — the credentials the phone was given are no longer valid.")
-            refresh()
-            if (autoEnabled && isRunning) {
-                AppLog.i("SoftApCredentials: Re-enabling the hotspot we started, once.")
-                autoEnabled = false
-                // Off the main thread: setHotspotEnabled waits for the access point to actually
-                // come up, and onReceive() has an ANR budget measured in seconds.
-                scope.launch(Dispatchers.IO + CoroutineName("SoftApCredentials-Reenable")) {
-                    HotspotManager.setHotspotEnabled(context, true)
-                    refresh()
-                }
-            }
+            if (state != WIFI_AP_STATE_ENABLED && state != WIFI_AP_STATE_DISABLED) return
+            onApState(this, state)?.start()
         }
+    }
+
+    @Synchronized
+    private fun onApState(owner: Lifetime, state: Int): Job? {
+        if (active !== owner) return null
+        val disabled = state == WIFI_AP_STATE_DISABLED
+        if (disabled) AppLog.w("SoftApCredentials: The hotspot went down — the credentials the phone was given are no longer valid.")
+        else AppLog.i("SoftApCredentials: The hotspot came up — resolving its current interface and credentials.")
+        refresh()
+        if (active !== owner || !disabled || !owner.autoEnabled) return null
+        owner.autoEnabled = false
+        // Publish the cancellable job before starting it outside the receiver's critical section.
+        return scope.launch(io + CoroutineName("SoftApCredentials-Reenable"), start = CoroutineStart.LAZY) {
+            if (!settings.autoEnableHotspot) return@launch
+            // Admission is final. Stop can retire the result but cannot revoke platform IO.
+            if (!synchronized(this@SoftApCredentialsProvider) { active === owner && isActive }) return@launch
+            AppLog.i("SoftApCredentials: Re-enabling the hotspot we started, once.")
+            enable()
+            synchronized(this@SoftApCredentialsProvider) {
+                if (active === owner && isActive) refresh()
+            }
+        }.also { owner.retry = it }
     }
 
     fun setCredentialsListener(callback: (String, String, String, String) -> Unit) {
@@ -162,22 +171,20 @@ class SoftApCredentialsProvider(
             refresh()
             return
         }
-        isRunning = true
-        runStartedAt = System.currentTimeMillis()
-        triedAutoEnable = false
+        val owner = Lifetime()
+        active = owner
+        runStartedAt = now()
         reportedConfigUnreadable = false
         reportedBudgetExhausted = false
-        if (!isReceiverRegistered) {
-            try {
-                // A system broadcast, so EXPORTED: NOT_EXPORTED silently never fires on API 34+.
-                ContextCompat.registerReceiver(
-                    context, apStateReceiver, IntentFilter(WIFI_AP_STATE_CHANGED),
-                    ContextCompat.RECEIVER_EXPORTED
-                )
-                isReceiverRegistered = true
-            } catch (e: Exception) {
-                AppLog.w("SoftApCredentials: Could not watch the hotspot state: ${e.message}")
-            }
+        try {
+            // A system broadcast, so EXPORTED: NOT_EXPORTED silently never fires on API 34+.
+            ContextCompat.registerReceiver(
+                context, owner, IntentFilter(WIFI_AP_STATE_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            owner.registered = true
+        } catch (e: Exception) {
+            AppLog.w("SoftApCredentials: Could not watch the hotspot state: ${e.message}")
         }
         beginResolve()
     }
@@ -191,19 +198,16 @@ class SoftApCredentialsProvider(
 
     @Synchronized
     fun stop() {
-        isRunning = false
+        val owner = active ?: return
+        active = null
+        owner.retry?.cancel()
         resolveGeneration++
         resolveJob?.cancel()
         resolveJob = null
-        autoEnabled = false
-        triedAutoEnable = false
         reportedConfigUnreadable = false
         reportedBudgetExhausted = false
-        if (isReceiverRegistered) {
-            // Reset even if unregister throws: a flag set in only one direction is how a
-            // long-lived manager ends up unable to re-arm.
-            try { context.unregisterReceiver(apStateReceiver) } catch (e: Exception) {}
-            isReceiverRegistered = false
+        if (owner.registered) {
+            try { context.unregisterReceiver(owner) } catch (e: Exception) {}
         }
     }
 
@@ -229,6 +233,7 @@ class SoftApCredentialsProvider(
     }
 
     private fun beginResolve() {
+        val owner = active ?: return
         val generation = ++resolveGeneration
         resolveJob?.cancel()
         // Re-resolving is also invalidation: retrying must wait for the new AP, rather than
@@ -237,11 +242,12 @@ class SoftApCredentialsProvider(
         reportedNoInterface = false
         reportedMissingOverride = false
         reportedDualBand = false
-        resolveJob = scope.launch(Dispatchers.IO + CoroutineName("SoftApCredentials-Resolve")) {
-            val deadline = System.currentTimeMillis() + RESOLVE_BUDGET_MS
+        resolveJob = scope.launch(io + CoroutineName("SoftApCredentials-Resolve")) {
+            val deadline = now() + RESOLVE_BUDGET_MS
 
-            while (isActive && isRunning && System.currentTimeMillis() < deadline) {
-                val chosen = pickApInterface()
+            while (isActive && isRunning && now() < deadline) {
+                val chosen = findAp()
+                currentCoroutineContext().ensureActive()
                 val apName = chosen?.iface?.name ?: "the access point"
                 when (if (chosen == null) SoftApCredentialsAttempt.NO_AP_YET else publish(chosen, generation)) {
                     SoftApCredentialsAttempt.PUBLISHED -> return@launch
@@ -270,14 +276,26 @@ class SoftApCredentialsProvider(
                     SoftApCredentialsAttempt.NO_AP_YET -> {
                         // Nothing on air yet, which is exactly what auto-enable is for. Reached only
                         // here, so an access point that is up but unreadable never triggers it.
-                        val waited = System.currentTimeMillis() - runStartedAt
+                        val waited = now() - runStartedAt
                         reportBudgetExhaustedOnce(waited)
-                        if (!triedAutoEnable && waited >= AUTO_ENABLE_AFTER_MS && settings.autoEnableHotspot) {
-                            triedAutoEnable = true
-                            AppLog.i("SoftApCredentials: No access point after ${waited / 1000}s — trying to switch this device's hotspot on.")
-                            // Best effort; most unrooted units lack the permission. Keep polling
-                            // anyway, since the user may switch it on by hand.
-                            autoEnabled = HotspotManager.setHotspotEnabled(context, true)
+                        if (!owner.triedAutoEnable && waited >= AUTO_ENABLE_AFTER_MS && settings.autoEnableHotspot) {
+                            val admitted = synchronized(this@SoftApCredentialsProvider) {
+                                if (active !== owner || generation != resolveGeneration ||
+                                    !isActive || owner.triedAutoEnable) false
+                                else {
+                                    owner.triedAutoEnable = true
+                                    true
+                                }
+                            }
+                            if (admitted) {
+                                AppLog.i("SoftApCredentials: No access point after ${waited / 1000}s — trying to switch this device's hotspot on.")
+                                val enabled = enable()
+                                // An ordinary refresh cancels this resolver, not the admitted
+                                // start. Only the same live provider run may inherit its result.
+                                synchronized(this@SoftApCredentialsProvider) {
+                                    if (active === owner && scope.isActive) owner.autoEnabled = enabled
+                                }
+                            }
                         }
                     }
                 }
@@ -285,7 +303,7 @@ class SoftApCredentialsProvider(
             }
 
             if (isActive && isRunning) {
-                reportBudgetExhaustedOnce(System.currentTimeMillis() - runStartedAt, force = true)
+                reportBudgetExhaustedOnce(now() - runStartedAt, force = true)
                 invalidateIfCurrent(generation)
             }
         }
@@ -316,7 +334,7 @@ class SoftApCredentialsProvider(
     }
 
     /** The interface we settled on, and whether the user named it rather than us guessing. */
-    private data class ChosenInterface(val iface: ApInterfaceCandidate, val namedByUser: Boolean)
+    internal data class ChosenInterface(val iface: ApInterfaceCandidate, val namedByUser: Boolean)
 
     /**
      * The interface our access point is running on, if it is up.
