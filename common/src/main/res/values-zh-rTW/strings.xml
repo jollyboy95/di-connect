@@ -1173,4 +1173,9 @@
     <string name="h7_power_capture">記錄 H7 螢幕電源狀態</string>
     <string name="h7_power_capture_message">請將車輛停在安全地點，保持車輛電源開啟並排入 P 檔，再開始記錄。五秒後關閉車輛電源並打開駕駛座車門。從開始記錄起算 45 秒後，請返回此畫面儲存診斷報告。本次記錄只會讀取螢幕和 Android 車輛電源狀態，不會變更任何設定，且僅在本機 ADB 已獲授權時才會使用。</string>
     <string name="h7_power_capture_started">已要求記錄螢幕電源狀態，請在測試結束後儲存報告。</string>
+    <string name="cp_setup_trace">CarPlay 連線檢查</string>
+    <string name="cp_trace_disconnect">請先中斷投影。</string>
+    <string name="cp_trace_confirm">請確認會一直安全停車。僅手動確認，不使用感測器。請在60秒內連接 CarPlay。僅在記憶體中保留階段、計數和結果五分鐘。中斷後返回此處。不會傳送資料。</string>
+    <string name="cp_trace_read">請在停車時停止並查看一次，隨後清除結果。回應成功不代表支援 Ultra。</string>
+    <string name="cp_trace_parked">已安全停車</string>
 </resources>

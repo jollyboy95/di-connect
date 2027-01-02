@@ -3,6 +3,7 @@
 package com.shilapi.xcertplay
 
 import com.shilapi.xcertplay.diagnostics.VehicleReading
+import com.shilapi.xcertplay.airplay.SetupObservation
 import android.Manifest
 import android.app.AlertDialog
 import android.app.Dialog
@@ -2775,6 +2776,35 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
     }
 
+    private fun showSetupObservation() {
+        fun idle() = !CarPlayBackgroundSession.hasSession() && !CarPlayBackgroundSession.active &&
+            !com.andrerinas.openheadunit.DiConnectAndroidAuto.isConnected(this)
+        if (!idle()) {
+            toast(getString(R.string.cp_trace_disconnect))
+            return
+        }
+        val trace = SetupObservation.local
+        val read = trace.pending()
+        appDialogBuilder().setTitle(R.string.cp_setup_trace)
+            .setMessage(if (read) R.string.cp_trace_read else R.string.cp_trace_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.cp_trace_parked) { _, _ ->
+                if (!idle()) {
+                    toast(getString(R.string.cp_trace_disconnect))
+                } else if (read) {
+                    trace.consume()?.let { report ->
+                        appDialogBuilder().setTitle(R.string.cp_setup_trace).setMessage(report)
+                            .setPositiveButton(android.R.string.ok, null).show()
+                    }
+                } else {
+                    trace.arm()?.let { id ->
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                            { trace.discard(id) }, SetupObservation.RETENTION_MS)
+                    }
+                }
+            }.show()
+    }
+
     private fun diagnosticsSettings(content: LinearLayout) {
         settingsPageTitle(content, getString(R.string.diagnostics), getString(R.string.settings_diagnostics_summary))
         renderSections(content, SettingsInformationArchitecture.sectionsByCategory.getValue(SettingsCategory.DIAGNOSTICS))
@@ -3177,6 +3207,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 saveReportToDownloads()
             }.apply { isEnabled = !exportInProgress }
             card.addView(exportButton, matchButton(10, 60))
+            card.addView(button(getString(R.string.cp_setup_trace), false) {
+                showSetupObservation()
+            }, matchButton(10, 60))
             if (H7FuelDoorSide.leftForBuild()) {
                 card.addView(button(getString(R.string.h7_power_capture), false) {
                     appDialogBuilder().setTitle(getString(R.string.h7_power_capture))

@@ -1186,4 +1186,9 @@
     <string name="settings_aa_hud_remaining_distance">Mostra la distanza rimanente sul display head-up di Android Auto</string>
     <string name="settings_aa_hud_remaining_distance_description">Disattiva questa opzione per ingrandire l’orario di arrivo. La prossima svolta e la relativa distanza restano visibili.</string>
     <string name="haval_connection_report">Report di connessione e del veicolo</string>
+    <string name="cp_setup_trace">Verifica CarPlay</string>
+    <string name="cp_trace_disconnect">Disconnetti prima la proiezione.</string>
+    <string name="cp_trace_confirm">Conferma che resterai in sosta. Conferma manuale senza sensori. Collega CarPlay entro 60 secondi. Solo fasi, conteggi ed esiti in memoria per cinque minuti. Torna dopo la disconnessione. Nessun invio.</string>
+    <string name="cp_trace_read">In sosta, ferma e leggi una volta. I risultati saranno cancellati. Una risposta positiva non conferma Ultra.</string>
+    <string name="cp_trace_parked">Sono in sosta</string>
 </resources>

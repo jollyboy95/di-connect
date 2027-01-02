@@ -1216,4 +1216,9 @@
     <string name="h7_power_capture">Capture H7 display power</string>
     <string name="h7_power_capture_message">While safely parked with the car on and in P, begin the capture. Keep the car on for five seconds, then turn it off and open the driver door. Wait until 45 seconds have elapsed and return to save a diagnostic report. The capture only reads display and Android car-power state. It changes nothing and uses only existing local ADB access, if available.</string>
     <string name="h7_power_capture_started">Display power capture requested; save the report after the test.</string>
+    <string name="cp_setup_trace">CarPlay setup check</string>
+    <string name="cp_trace_disconnect">Disconnect projection first.</string>
+    <string name="cp_trace_confirm">Confirm you are safely parked and will stay parked. Manual confirmation only, no sensor check. Connect CarPlay normally within 60 seconds. Only setup stages, counts and outcomes stay in memory for five minutes. Return here after disconnecting. Nothing is sent.</string>
+    <string name="cp_trace_read">While parked, stop and view once. This clears the results. Handler success does not confirm Ultra.</string>
+    <string name="cp_trace_parked">I am parked</string>
 </resources>

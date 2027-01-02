@@ -1215,4 +1215,9 @@
     <string name="h7_power_capture">H7 のディスプレイ電源状態を記録</string>
     <string name="h7_power_capture_message">安全な場所に駐車し、車両の電源を入れたままシフトを P にして記録を開始します。5 秒後に車両の電源を切り、運転席のドアを開けてください。記録開始から 45 秒経過したら、この画面に戻って診断レポートを保存してください。ディスプレイと Android の車両電源状態を読み取るだけで、設定は変更しません。ローカル ADB は既に許可されている場合のみ使用します。</string>
     <string name="h7_power_capture_started">ディスプレイ電源状態の記録をリクエストしました。テスト後にレポートを保存してください。</string>
+    <string name="cp_setup_trace">CarPlay 接続確認</string>
+    <string name="cp_trace_disconnect">先に投影を切断してください。</string>
+    <string name="cp_trace_confirm">安全に駐車したまま行ってください。手動確認のみでセンサーは使いません。60秒以内に CarPlay を接続してください。段階、件数、結果のみをメモリに5分間保持します。切断後に戻ってください。送信は行いません。</string>
+    <string name="cp_trace_read">駐車中に停止して一度だけ表示し、結果を消去します。応答成功は Ultra 対応を意味しません。</string>
+    <string name="cp_trace_parked">駐車中です</string>
 </resources>

@@ -1146,4 +1146,9 @@
     <string name="settings_aa_hud_remaining_distance">عرض المسافة المتبقية في شاشة العرض الأمامية لـ Android Auto</string>
     <string name="settings_aa_hud_remaining_distance_description">أوقف هذا الخيار لتكبير وقت الوصول. يظل المنعطف التالي والمسافة إليه ظاهرين.</string>
     <string name="haval_connection_report">تقرير الاتصال والمركبة</string>
+    <string name="cp_setup_trace">فحص إعداد CarPlay</string>
+    <string name="cp_trace_disconnect">افصل العرض أولاً.</string>
+    <string name="cp_trace_confirm">أكّد أنك ستبقى متوقفًا في مكان آمن. تأكيد يدوي بلا مستشعرات. اتصل بـ CarPlay خلال 60 ثانية. تُحفظ المراحل والأعداد والنتائج فقط في الذاكرة لخمس دقائق. عُد بعد الفصل. لا يتم إرسال شيء.</string>
+    <string name="cp_trace_read">أثناء الوقوف أوقف الفحص واعرض النتائج مرة واحدة ثم تُمسح. نجاح الاستجابة لا يؤكد Ultra.</string>
+    <string name="cp_trace_parked">أنا متوقف بأمان</string>
 </resources>

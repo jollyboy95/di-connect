@@ -1096,4 +1096,9 @@
     <string name="settings_aa_hud_remaining_distance">Показывать оставшееся расстояние на проекционном дисплее Android Auto</string>
     <string name="settings_aa_hud_remaining_distance_description">Отключите этот параметр, чтобы увеличить время прибытия. Следующий поворот и расстояние до него останутся видимыми.</string>
     <string name="haval_connection_report">Отчёт о подключении и автомобиле</string>
+    <string name="cp_setup_trace">Проверка CarPlay</string>
+    <string name="cp_trace_disconnect">Сначала отключите проекцию.</string>
+    <string name="cp_trace_confirm">Подтвердите, что останетесь на парковке. Проверка вручную, без датчиков. Подключите CarPlay за 60 секунд. Только этапы, счётчики и результаты в памяти на пять минут. Вернитесь после отключения. Ничего не отправляется.</string>
+    <string name="cp_trace_read">На парковке остановите и просмотрите один раз. Результаты удалятся. Успешный ответ не подтверждает Ultra.</string>
+    <string name="cp_trace_parked">Я на парковке</string>
 </resources>

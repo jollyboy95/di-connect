@@ -1096,4 +1096,9 @@
     <string name="settings_aa_hud_remaining_distance">Mostrar la distancia restante en el HUD de Android Auto</string>
     <string name="settings_aa_hud_remaining_distance_description">Desactiva esta opción para ampliar la hora de llegada. El próximo giro y su distancia siguen visibles.</string>
     <string name="haval_connection_report">Informe de conexión y del vehículo</string>
+    <string name="cp_setup_trace">Comprobar CarPlay</string>
+    <string name="cp_trace_disconnect">Desconecta la proyección primero.</string>
+    <string name="cp_trace_confirm">Confirma que seguirás estacionado. Confirmación manual sin sensores. Conecta CarPlay en 60 segundos. Solo etapas, recuentos y resultados en memoria durante cinco minutos. Vuelve al desconectar. No se envía nada.</string>
+    <string name="cp_trace_read">Estacionado, detén y consulta una vez. Se borrarán los resultados. Una respuesta correcta no confirma Ultra.</string>
+    <string name="cp_trace_parked">Estoy estacionado</string>
 </resources>

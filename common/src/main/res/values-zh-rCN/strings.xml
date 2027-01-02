@@ -1156,4 +1156,9 @@
     <string name="settings_aa_hud_remaining_distance">在 Android Auto 抬头显示中显示剩余路程</string>
     <string name="settings_aa_hud_remaining_distance_description">关闭此选项可放大预计到达时间。下一个转弯及距离仍会显示。</string>
     <string name="haval_connection_report">连接与车辆报告</string>
+    <string name="cp_setup_trace">CarPlay 连接检查</string>
+    <string name="cp_trace_disconnect">请先断开投屏。</string>
+    <string name="cp_trace_confirm">请确认会一直安全停车。仅手动确认，不使用传感器。请在60秒内连接 CarPlay。仅在内存中保留阶段、计数和结果五分钟。断开后返回此处。不会发送数据。</string>
+    <string name="cp_trace_read">请在停车时停止并查看一次，随后清除结果。响应成功不代表支持 Ultra。</string>
+    <string name="cp_trace_parked">已安全停车</string>
 </resources>

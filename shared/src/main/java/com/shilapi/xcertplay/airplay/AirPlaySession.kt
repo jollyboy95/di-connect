@@ -89,6 +89,7 @@ class AirPlaySession(
     private var clusterStreamSetups = 0
     @Volatile private var mainScreenToken: Any? = null
 
+    private val observation = SetupObservation.local.claim()
     private val closed = AtomicBoolean(false)
     internal val isClosed: Boolean get() = closed.get()
     private val notified = AtomicBoolean(false)
@@ -143,6 +144,7 @@ class AirPlaySession(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
+        observation?.end()
         mainScreenToken = null
         clearClusterContent()
         safeClose(socket)
@@ -486,6 +488,7 @@ class AirPlaySession(
                         "airplay control rx headers=${request.headers} " +
                             "bodyHex=${request.body.toHex()}",
                     )
+                    if (request.method == "TEARDOWN") observation?.end()
                     val response = try {
                         handle(request)
                     } catch (error: Exception) {
@@ -496,6 +499,7 @@ class AirPlaySession(
                         )
                         RtspMessage.Response(status = 500)
                     }
+                    observation?.handled(request.method, path, response.status ?: 200)
                     debugLog(
                         "airplay tx status=${response.status ?: 200} cseq=$cseq body=${response.body.size}",
                         showInDebugOverlay,
@@ -681,6 +685,7 @@ class AirPlaySession(
         val videoDelivery = videoPlaybackAvailability.setFeatureEnabled(videoPlaybackEnabled)
         debugLog("airplay video playback negotiated=$videoPlaybackEnabled availability=$videoDelivery")
         response["enabledFeatures"] = features
+        observation?.features((dict["features"] as? List<*>)?.size, features.size, "altScreen" in features)
         return RtspMessage.Response(
             headers = mapOf("Content-Type" to PLIST_CONTENT_TYPE),
             body = BplistCodec.encode(response),
@@ -692,6 +697,7 @@ class AirPlaySession(
         for (entry in streams) {
             val stream = asMap(entry) ?: continue
             val type = long(stream["type"])?.toInt() ?: continue
+            val before = result.size
             debugLog("airplay SETUP stream type=$type payload=$stream")
             when (type) {
                 STREAM_TYPE_MAIN_SCREEN, STREAM_TYPE_ALT_SCREEN -> {
@@ -741,6 +747,7 @@ class AirPlaySession(
                 }
                 else -> debugLog("airplay unsupported stream type=$type")
             }
+            observation?.stream(type, result.size > before)
         }
         return result
     }
