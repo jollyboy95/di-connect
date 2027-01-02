@@ -13,7 +13,6 @@ internal object ClusterThemeGalleryArtwork {
             ClusterThemes.PANORAMIC_HORIZON -> R.drawable.gallery_concept_panoramic_horizon
             ClusterThemes.PANORAMA_GT -> R.drawable.gallery_concept_panorama_gt
             ClusterThemes.RALLY_WORKS -> R.drawable.gallery_concept_rally_works
-            ClusterThemes.MATERIAL_MOTION -> R.drawable.gallery_concept_material_motion
             ClusterThemes.ROADBOOK -> R.drawable.gallery_concept_roadbook
             ClusterThemes.SILVERGLASS -> R.drawable.gallery_concept_silverglass
             ClusterThemes.ONE_DRIVE -> R.drawable.gallery_concept_one_drive

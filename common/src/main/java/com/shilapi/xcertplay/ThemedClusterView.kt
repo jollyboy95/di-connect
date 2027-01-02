@@ -2976,9 +2976,108 @@ internal class ThemedClusterView(
         }
     }
 
+    private fun drawMotionPlate(c: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
+        val save = c.save()
+        c.scale(w / 960f, h / 360f)
+        val trim = c.save()
+        c.clipPath(wingTrim)
+        c.drawBitmap(wingPlate, null, RectF(0f, 0f, 960f, 360f), art)
+        c.restoreToCount(trim)
+        val ink = ClusterThemeStore.textColor(context, false) ?: Color.WHITE
+        val teal = 0xff50f5de.toInt()
+        val data = snapshot
+        fun label(value: String, x: Float, y: Float, size: Float, span: Float, shorten: Boolean = false) {
+            type(size, ink, 500, Paint.Align.CENTER)
+            val shown = if (shorten) fit(value, span) else value
+            val measured = text.measureText(shown)
+            if (measured > span) text.textSize *= span / measured
+            text.style = Paint.Style.STROKE
+            text.strokeWidth = if (size > 40f) 3f else 2f
+            text.color = ProjectedTextFinish.edge(ink, false)
+            c.drawText(shown, x, y, text)
+            text.style = Paint.Style.FILL
+            text.color = ink
+            ProjectedTextFinish.draw(context, false, c, shown, x, y, text)
+        }
+        fill.shader = null
+        label(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(luxuryWallClockMillis())), 367f, 24f, 17f, 82f)
+        data?.outsideTempC?.takeIf { it in -60f..80f }?.let {
+            label("${it.roundToInt()}°C", 619f, 24f, 17f, 72f)
+        }
+        data?.speedKph?.takeIf { it in 0f..400f }?.let {
+            label(it.roundToInt().toString(), 134f, 196f, 90f, 140f)
+            label("km/h", 243f, 193f, 18f, 58f)
+        }
+        // Keep fuel above the stock warning row. The segments indicate fuel only.
+        data?.fuelPercent?.takeIf { it in 0f..100f }?.let { fuel ->
+            drawPump(c, 86f, 212f, 16f)
+            label("${fuel.roundToInt()}%", 134f, 227f, 16f, 52f)
+            val bar = c.save()
+            c.translate(78f, 237f)
+            c.skew(-.75f, 0f)
+            repeat(9) { i ->
+                fill.color = 0x55ffffff
+                val x = 24f * i
+                c.drawRect(x, 0f, x + 21f, 7f, fill)
+                fill.color = teal
+                val portion = (fuel * .09f - i).coerceIn(0f, 1f)
+                if (portion > 0f) c.drawRect(x, 0f, x + portion * 21f, 7f, fill)
+            }
+            c.restoreToCount(bar)
+        }
+        data?.rangeKm?.takeIf { it in 0f..3000f }?.let {
+            label("${it.roundToInt()} km", 230f, 227f, 16f, 90f)
+        }
+        StandardClusterVehicleReadouts.formatOdometer(data?.odometerKm)?.let {
+            label(it, 311f, 343f, 15f, 138f)
+        }
+        if (showMusic && (!music.info.title.isNullOrBlank() || !music.info.artist.isNullOrBlank())) {
+            val cover = music.artwork?.takeUnless { it.isRecycled }
+            if (cover != null) {
+                val album = c.save()
+                rect.set(776f, 93f, 840f, 157f)
+                c.clipPath(Path().apply { addRoundRect(rect, 7f, 7f, Path.Direction.CW) })
+                c.drawBitmap(cover, null, rect, art)
+                c.restoreToCount(album)
+            }
+            val left = if (cover == null) 776f else 849f
+            val centre = (left + 949f) / 2f
+            music.info.title?.let { label(it, centre, 116f, 17f, 949f - left, true) }
+            music.info.artist?.let { label(it, centre, 140f, 14f, 949f - left, true) }
+            val elapsed = music.info.elapsedMillis
+            val duration = music.info.durationMillis
+            if (elapsed != null && duration != null && elapsed in 0L..duration) progress()?.let {
+                fill.color = 0x55ffffff
+                c.drawRoundRect(772f, 171f, 946f, 175f, 2f, 2f, fill)
+                fill.color = teal
+                if (it > 0f) c.drawRoundRect(772f, 171f, 772f + 174f * it, 175f, 2f, 2f, fill)
+                fun stamp(ms: Long) = String.format(Locale.ROOT, "%d:%02d", ms / 60000, ms / 1000 % 60)
+                label(stamp((duration * it.toDouble() + .5).toLong()), 795f, 191f, 12f, 52f)
+                label(stamp(duration), 922f, 191f, 12f, 52f)
+            }
+        }
+        guidance?.takeIf { showGuidance && it.icon != 0 }?.let { next ->
+            val glyph = RectF(750f, 216f, 779f, 245f)
+            val image = turnImage?.takeUnless { it.isRecycled || NavDemo.active }
+            if (image != null) c.drawBitmap(image, null, glyph, art) else nineArrow(c, next, glyph, teal)
+            if (next.distanceMeters >= 0) label(distanceLabel(next.distanceMeters), 818f, 230f, 17f, 67f)
+            label(nineRoad(next), 818f, 248f, 13f, 76f, true)
+            val trip = journeyParts(next).toMutableList()
+            if ((next.arrivalEpochSeconds ?: 0L) <= 0L) next.arrivalText?.takeIf(String::isNotBlank)?.let(trip::add)
+            trip.takeLast(2).reversed().forEachIndexed { i, part ->
+                label(part, 905f, 221f + 18f * i, 13f, 88f)
+            }
+        }
+        c.restoreToCount(save)
+    }
+
     private fun drawMaterialMotion(canvas: Canvas, w: Float, h: Float, showMusic: Boolean, showGuidance: Boolean) {
         val map = theme.projectionWindow
         if (!preview && attachedMapWindow != map) return
+        if (theme.id == ClusterThemes.MATERIAL_MOTION) {
+            drawMotionPlate(canvas, w, h, showMusic, showGuidance)
+            return
+        }
         val px = map.pixels(width,height)
         val edge = px.right.toFloat()
         val top = px.top.toFloat()
@@ -3617,24 +3716,32 @@ internal class ThemedClusterView(
     }
 
     /** Forged Touring: real map surface at centre, integrated vehicle and journey wings. */
-    // Both approved plates share a 960 x 360 coordinate system. Roll the bottom
+    // These approved plates share a 960 x 360 coordinate system. Roll the bottom
     // corners into the map, leaving the original provider and sensor areas clear.
-    private fun Path.petRightEdge() = cubicTo(877f, 258f, 847f, 300f, 807f, 360f)
-    private fun Path.petLeftEdge() = cubicTo(73f, 317f, 135f, 246f, 0f, 234f)
+    private fun Path.wingRightEdge() = cubicTo(877f, 258f, 847f, 300f, 807f, 360f)
+    private val wingFoot get() = if (theme.id == ClusterThemes.MATERIAL_MOTION) 178f else 108f
+    private fun Path.wingLeftEdge() {
+        if (theme.id == ClusterThemes.MATERIAL_MOTION) cubicTo(93f, 324f, 142f, 246f, 0f, 234f)
+        else cubicTo(73f, 317f, 135f, 246f, 0f, 234f)
+    }
 
-    private val petTrim by lazy { Path().apply {
+    private val wingTrim by lazy { Path().apply {
         moveTo(0f, 0f)
         lineTo(960f, 0f)
         lineTo(960f, 252f)
-        petRightEdge()
-        lineTo(108f, 360f)
-        petLeftEdge()
+        wingRightEdge()
+        lineTo(wingFoot, 360f)
+        wingLeftEdge()
         close()
         addOval(RectF(365f, 88f, 607f, 286f), Path.Direction.CCW)
     } }
     private val atelierPet get() = theme.id == ClusterThemes.CO_PILOT_STAGE
-    private val petPlate by lazy {
-        val id = if (atelierPet) R.drawable.co_pilot_atelier else R.drawable.pawstudio
+    private val wingPlate by lazy {
+        val id = when (theme.id) {
+            ClusterThemes.MATERIAL_MOTION -> R.drawable.material_motion
+            ClusterThemes.CO_PILOT_STAGE -> R.drawable.co_pilot_atelier
+            else -> R.drawable.pawstudio
+        }
         val options = BitmapFactory.Options().apply { inMutable = true }
         requireNotNull(BitmapFactory.decodeResource(resources, id, options)).also { bitmap ->
             val c = Canvas(bitmap)
@@ -3649,9 +3756,9 @@ internal class ThemedClusterView(
             c.clipRect(-20f, 216f, 980f, 382f)
             c.drawPath(Path().apply {
                 moveTo(960f, 252f)
-                petRightEdge()
-                moveTo(108f, 360f)
-                petLeftEdge()
+                wingRightEdge()
+                moveTo(wingFoot, 360f)
+                wingLeftEdge()
             }, fade)
         }
     }
@@ -3685,8 +3792,8 @@ internal class ThemedClusterView(
         val gold = atelierPet
         val data = snapshot
         val trim = c.save()
-        c.clipPath(petTrim)
-        c.drawBitmap(petPlate, null, RectF(0f, 0f, 960f, 360f), art)
+        c.clipPath(wingTrim)
+        c.drawBitmap(wingPlate, null, RectF(0f, 0f, 960f, 360f), art)
         c.restoreToCount(trim)
         // Keep private photos out of cached gallery pictures. The plate itself is the fallback.
         if (!preview) ClusterThemeStore.coPilot(context)?.let { photo ->

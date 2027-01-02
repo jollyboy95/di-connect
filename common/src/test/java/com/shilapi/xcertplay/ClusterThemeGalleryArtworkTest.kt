@@ -16,7 +16,7 @@ class ClusterThemeGalleryArtworkTest {
             ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.RALLY_WORKS, ClusterConnection.ANDROID_AUTO))
         assertNull(
             ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.OPAL_TOURER, ClusterConnection.ANDROID_AUTO))
-        assertEquals(R.drawable.gallery_concept_material_motion,
+        assertNull(
             ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.MATERIAL_MOTION, ClusterConnection.ANDROID_AUTO))
         assertEquals(R.drawable.gallery_concept_roadbook,
             ClusterThemeGalleryArtwork.drawableFor(ClusterThemes.ROADBOOK, ClusterConnection.ANDROID_AUTO))

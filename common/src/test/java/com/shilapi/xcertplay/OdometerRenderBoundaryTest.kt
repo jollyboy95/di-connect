@@ -60,7 +60,7 @@ class OdometerRenderBoundaryTest {
             "panorama-gt" to android.graphics.Rect(224, 318, 356, 345),
             "rally-works" to android.graphics.Rect(762, 70, 895, 96),
             "opal-tourer" to android.graphics.Rect(114, 216, 278, 250),
-            "material-motion" to android.graphics.Rect(764, 59, 897, 85),
+            "material-motion" to android.graphics.Rect(238, 308, 400, 350),
             "silverglass" to android.graphics.Rect(199, 247, 332, 273),
             "one-drive" to android.graphics.Rect(750, 67, 883, 93),
             "vector" to android.graphics.Rect(236, 302, 390, 330),
@@ -73,7 +73,8 @@ class OdometerRenderBoundaryTest {
             durationMillis = 240_000L, elapsedMillis = 102_000L, playing = true), cover)
         for ((id, slot) in slots) for (scale in 1..2) {
             val theme = requireNotNull(ClusterThemes.byId(id))
-            val view = ClusterThemeFrame.create(app, theme, ClusterConnection.ANDROID_AUTO) as ThemedClusterView
+            val view = if (id == ClusterThemes.MATERIAL_MOTION) ThemedClusterView(app, theme, ClusterConnection.ANDROID_AUTO, luxuryWallClockMillis = { 0L })
+                else ClusterThemeFrame.create(app, theme, ClusterConnection.ANDROID_AUTO) as ThemedClusterView
             view.setMapWindow(theme.projectionWindow)
             val w = 960 * scale
             val h = 360 * scale

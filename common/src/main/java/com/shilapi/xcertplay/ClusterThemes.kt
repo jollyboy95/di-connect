@@ -74,7 +74,7 @@ internal data class ClusterTheme(
     val projectionWindow: DiConnectViews.MapWindow get() = when (layout) {
         Layout.FORGED_TOURING -> if (id == ClusterThemes.FORGED_TOURING) DiConnectViews.MapWindow.FULL else FORGED_WINDOW
         Layout.JUNCTION_LENS -> JUNCTION_WINDOW
-        Layout.MATERIAL_MOTION -> MATERIAL_MOTION_WINDOW
+        Layout.MATERIAL_MOTION -> if (id == ClusterThemes.MATERIAL_MOTION) DiConnectViews.MapWindow.FULL else MATERIAL_MOTION_WINDOW
         Layout.ROADBOOK -> ROADBOOK_WINDOW
         Layout.SILVERGLASS -> SILVERGLASS_WINDOW
         Layout.ONE_DRIVE -> ONE_DRIVE_WINDOW

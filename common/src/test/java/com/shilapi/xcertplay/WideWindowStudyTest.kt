@@ -820,9 +820,10 @@ class WideWindowStudyTest {
             }
             for ((id, name) in listOf(ClusterThemes.PANORAMA_GT to "panorama-gt",
                 ClusterThemes.RALLY_WORKS to "rally-works",
-                ClusterThemes.MATERIAL_MOTION to "material-motion", ClusterThemes.ROADBOOK to "roadbook",
+                ClusterThemes.MATERIAL_MOTION to "material-motion-imported", ClusterThemes.ROADBOOK to "roadbook",
                 ClusterThemes.SILVERGLASS to "silverglass", ClusterThemes.ONE_DRIVE to "one-drive")) {
-                val theme = ClusterThemes.byId(id)!!
+                val original = ClusterThemes.byId(id)!!
+                val theme = if (id == ClusterThemes.MATERIAL_MOTION) original.copy(id = "pack-material-motion") else original
                 val aperture = theme.projectionWindow
                 assertTrue(aperture.valid && !aperture.full)
                 assertTrue(theme.availableFor(ClusterConnection.ANDROID_AUTO))
