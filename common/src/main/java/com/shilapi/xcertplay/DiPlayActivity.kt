@@ -2798,6 +2798,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     }
                 } else {
                     trace.arm()?.let { id ->
+                        toast(getString(R.string.cp_trace_armed))
                         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
                             { trace.discard(id) }, SetupObservation.RETENTION_MS)
                     }

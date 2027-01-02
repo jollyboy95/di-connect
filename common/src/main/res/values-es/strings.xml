@@ -1101,4 +1101,5 @@
     <string name="cp_trace_confirm">Confirma que seguirás estacionado. Confirmación manual sin sensores. Conecta CarPlay en 60 segundos. Solo etapas, recuentos y resultados en memoria durante cinco minutos. Vuelve al desconectar. No se envía nada.</string>
     <string name="cp_trace_read">Estacionado, detén y consulta una vez. Se borrarán los resultados. Una respuesta correcta no confirma Ultra.</string>
     <string name="cp_trace_parked">Estoy estacionado</string>
+    <string name="cp_trace_armed">Listo durante 60 segundos. Conecta CarPlay ahora. Tras desconectar, vuelve aquí antes de cinco minutos.</string>
 </resources>

@@ -1220,4 +1220,5 @@
     <string name="cp_trace_confirm">安全に駐車したまま行ってください。手動確認のみでセンサーは使いません。60秒以内に CarPlay を接続してください。段階、件数、結果のみをメモリに5分間保持します。切断後に戻ってください。送信は行いません。</string>
     <string name="cp_trace_read">駐車中に停止して一度だけ表示し、結果を消去します。応答成功は Ultra 対応を意味しません。</string>
     <string name="cp_trace_parked">駐車中です</string>
+    <string name="cp_trace_armed">60秒間待機します。今すぐ CarPlay を接続し、切断後は5分以内にここに戻ってください。</string>
 </resources>

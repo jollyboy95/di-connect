@@ -1221,4 +1221,5 @@
     <string name="cp_trace_confirm">Confirm you are safely parked and will stay parked. Manual confirmation only, no sensor check. Connect CarPlay normally within 60 seconds. Only setup stages, counts and outcomes stay in memory for five minutes. Return here after disconnecting. Nothing is sent.</string>
     <string name="cp_trace_read">While parked, stop and view once. This clears the results. Handler success does not confirm Ultra.</string>
     <string name="cp_trace_parked">I am parked</string>
+    <string name="cp_trace_armed">Ready for 60 seconds. Connect CarPlay now. After disconnecting, return here within five minutes.</string>
 </resources>

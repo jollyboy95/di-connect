@@ -1178,4 +1178,5 @@
     <string name="cp_trace_confirm">請確認會一直安全停車。僅手動確認，不使用感測器。請在60秒內連接 CarPlay。僅在記憶體中保留階段、計數和結果五分鐘。中斷後返回此處。不會傳送資料。</string>
     <string name="cp_trace_read">請在停車時停止並查看一次，隨後清除結果。回應成功不代表支援 Ultra。</string>
     <string name="cp_trace_parked">已安全停車</string>
+    <string name="cp_trace_armed">已就緒，有效期60秒。請立即連接 CarPlay，中斷後請在五分鐘內返回此處。</string>
 </resources>

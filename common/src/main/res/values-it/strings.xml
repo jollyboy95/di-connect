@@ -1191,4 +1191,5 @@
     <string name="cp_trace_confirm">Conferma che resterai in sosta. Conferma manuale senza sensori. Collega CarPlay entro 60 secondi. Solo fasi, conteggi ed esiti in memoria per cinque minuti. Torna dopo la disconnessione. Nessun invio.</string>
     <string name="cp_trace_read">In sosta, ferma e leggi una volta. I risultati saranno cancellati. Una risposta positiva non conferma Ultra.</string>
     <string name="cp_trace_parked">Sono in sosta</string>
+    <string name="cp_trace_armed">Pronto per 60 secondi. Collega CarPlay ora. Dopo la disconnessione torna qui entro cinque minuti.</string>
 </resources>

@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.shilapi.xcertplay.airplay.AirPlayListenerIdentity
 import com.shilapi.xcertplay.airplay.AirPlayTcpAccepted
+import com.shilapi.xcertplay.airplay.SetupObservation
 import com.shilapi.xcertplay.airplay.isInternalAirPlayPeer
 import com.shilapi.xcertplay.airplay.AirPlayConfig
 import com.shilapi.xcertplay.airplay.AirPlayIdentity
@@ -322,6 +323,7 @@ class CarPlayVpnService : VpnService() {
                             }
                         },
                         media = current.media,
+                        observation = SetupObservation.local.candidate(internalPeer, acceptedAtNanos),
                     ).also(::addSession)
                 }
                 session.start()

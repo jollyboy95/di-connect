@@ -75,6 +75,7 @@ class AirPlaySession(
     private val mfi: MfiAuthenticator?,
     private val listener: AirPlaySessionListener,
     private val media: AirPlayMediaHandler,
+    private val observation: SetupObservation.Ticket? = null,
 ) : Closeable {
     internal val pairSetup = PairSetup(identity, pairings)
     internal val pairVerify = PairVerify(identity, pairings)
@@ -89,7 +90,6 @@ class AirPlaySession(
     private var clusterStreamSetups = 0
     @Volatile private var mainScreenToken: Any? = null
 
-    private val observation = SetupObservation.local.claim()
     private val closed = AtomicBoolean(false)
     internal val isClosed: Boolean get() = closed.get()
     private val notified = AtomicBoolean(false)
@@ -488,7 +488,6 @@ class AirPlaySession(
                         "airplay control rx headers=${request.headers} " +
                             "bodyHex=${request.body.toHex()}",
                     )
-                    if (request.method == "TEARDOWN") observation?.end()
                     val response = try {
                         handle(request)
                     } catch (error: Exception) {
@@ -652,6 +651,7 @@ class AirPlaySession(
             Log.e(TAG, "airplay SETUP plist decode failed body=${request.body.size}", error)
             return RtspMessage.Response(status = 400)
         }
+        observation?.setup()
         debugLog("airplay SETUP keys=${dict.keys.sorted()}")
         val streams = dict["streams"] as? List<*>
         if (streams != null) {
@@ -685,7 +685,7 @@ class AirPlaySession(
         val videoDelivery = videoPlaybackAvailability.setFeatureEnabled(videoPlaybackEnabled)
         debugLog("airplay video playback negotiated=$videoPlaybackEnabled availability=$videoDelivery")
         response["enabledFeatures"] = features
-        observation?.features((dict["features"] as? List<*>)?.size, features.size, "altScreen" in features)
+        observation?.features(dict["features"] as? List<*>, features)
         return RtspMessage.Response(
             headers = mapOf("Content-Type" to PLIST_CONTENT_TYPE),
             body = BplistCodec.encode(response),
@@ -784,6 +784,7 @@ class AirPlaySession(
             null
         }
         val types = teardownStreamTypes(decodedBody)
+        observation?.teardown(types == null)
 
         debugLog(
             "airplay TEARDOWN types=${types ?: "all"} activeBefore=$activeStreams " +
